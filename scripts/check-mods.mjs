@@ -1110,6 +1110,17 @@ const CASES = {
       named, { order: ["work", "lab", "home"], of: { s1: "home", s5: "home", s4: "home", s2: "work", s3: "", "vm/r1": "work", "vm/r2": "lab" } });
   },
 
+  async "folder-groups"() {
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    sharedState.set("space.folders", { order: ["work", "lab", "home"], of: { s1: "home", s2: "work", s3: "", s5: "home", "vm/r2": "lab" } });
+    const list = Object.create(Agents.prototype);
+    const groups = list.byFolder([{ address: "t1", space: "s1" }, { address: "t2", space: "s3" }, { address: "t3", space: "s2" }, { address: "t4", space: "s5" }, { address: "t5", space: "vm/r2" }, { address: "t6", space: "s9" }]);
+    /** @param {any} g */
+    const shown = (g) => [g.label, g.members.map((/** @type {any} */ a) => a.address)];
+    expect("Grouped by folder follows the folders list's order, gathers a folder's spaces, and ends with No folder, a space not shared yet included",
+      groups.map(shown), [["work", ["t3"]], ["lab", ["t5"]], ["home", ["t1", "t4"]], ["No folder", ["t2", "t6"]]]);
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
