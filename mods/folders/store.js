@@ -208,6 +208,18 @@ export async function isFolder(machine, folder) {
   return r?.code === 0;
 }
 
+// A file there that can be read, as a folder's environment file must be.
+/**
+ * @param {string | null} machine
+ * @param {string | null | undefined} file
+ */
+export async function isFile(machine, file) {
+  if (!file) return false;
+
+  const r = await exec("test", ["-f", file, "-a", "-r", file], { on: machine }).catch(() => null);
+  return r?.code === 0;
+}
+
 export const JOB = "folders.job";
 
 // Hands a menu's action to the sidebar (see `job` in `sidebar.js`).

@@ -60,6 +60,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
   - Name.
   - Start new spaces in: the directory its `+` and New space here open a space in, with Choose… and path completion. It may start from a path variable such as `{PROJECTS_DIR}`; typing `{` lists them. A path that is not a directory shows an error.
   - Collect spaces from: comma-separated rules, explained with examples under [Configuration](#configuration). It follows the start folder until you edit it.
+  - Environment file: the full path of a file of `KEY=value` lines, such as an `ANTHROPIC_API_KEY`, that the agents Restore starts in this folder and the first shell of a space its `+` or New space here opens read first. See [Environment files](#environment-files). A path that is not a readable file shows an error.
   - Color: the presets and grey, a `#rrggbb` field, and hue, saturation and lightness sliders, each track drawn in the colors it gives.
   - Restoring an agent's chat from the archive: as in Mod settings, resume it, or start a new one.
   - Tab and Shift+Tab move between fields; Up, Down and Tab pick a completion.
@@ -241,6 +242,18 @@ A restored tab that had an agent either resumes its chat, with the agent's `resu
 
 Shift-click a restore button, or pick from an archived space's right-click menu, to restore the other way once.
 
+### Environment files
+
+A folder can give its agents an environment of their own, such as another API key, from a file named in Edit folder… under Environment file:
+
+```sh
+# ~/.config/herdr-kai/acme.env
+ANTHROPIC_API_KEY=sk-ant-***
+CLAUDE_CONFIG_DIR=$HOME/.claude-c
+```
+
+`sh` reads it with `set -a`, so each line is exported, and `$HOME` and quotes work as in a shell. Restore reads it before each agent it starts in the folder, and a new space its `+`, New space here or `alt-shift-s` opens reads it in its first shell. A resumed chat keeps the values of its agent's `env` names it ran with, since its chat lives only there, so a `CLAUDE_CONFIG_DIR` in the file moves only new chats. The values last while the agent runs: the tab's shell does not keep them once it quits. Tabs Herdr opens later, and chats typed back after a recovery, do not read it. Only the path is saved, never the values, since the folders file is plain JSON. A file that is missing or cannot be read stops the restore or the new space with an error toast; a space with no agent restores without it.
+
 ### Agent commands
 
 <img src="docs/features/settings-agents.png" width="400" alt="The Agent commands section of Mod settings: a search field, the installed agents, Not installed folded with its count, a link to the built-in list, and Open the folder, Add alias, Add agent">
@@ -305,6 +318,7 @@ How often, or 0 for never, is Update check in [Mod settings](#settings). See Upd
 | Path | Holds |
 | --- | --- |
 | `~/.config/herdr-space-folders.json` | Folders, rules, colors, restore choices, archived spaces and path variables (`path_vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
+| A folder's environment file, wherever Edit folder names it | `KEY=value` lines its restored agents and new spaces read first. See [Environment files](#environment-files). |
 | `~/.config/herdr-app/` (or `$XDG_CONFIG_HOME/herdr-app`) | The deployed mods and layout, `keys.json`, `settings.json` |
 | `~/.local/state/herdr-kai/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-kai`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |
 | `~/.cache/herdr-kai/<version>` (or `$XDG_CACHE_HOME/herdr-kai`) | Releases Update downloaded |
