@@ -303,7 +303,7 @@ The folders file, `settings.json` and your `agents.json` carry a `version`. When
 ## Requirements
 
 - The Herdr desktop app with its `herdr-app` CLI. Tested with `herdr-app 0.1.21`; held finish alerts need `herdr-app 0.1.16`, whose layouts name their toast mod; on older versions alerts stay immediate.
-- The `t3-*` mods of [herdr-t3](https://github.com/JinJieBeWater/herdr-t3), installed as its README says: the layout uses its `t3-chrome`, `t3-tabs`, `t3-inbox`, `t3-pane` and `t3-new-menu` mods.
+- The `t3-*` mods of [herdr-t3](https://github.com/JinJieBeWater/herdr-t3), installed as its README says, at commit `c329f3a` or later: the layout uses its `t3-chrome`, `t3-tabs`, `t3-inbox`, `t3-pane`, `t3-actions`, `t3-files`, `t3-menu` and `t3-new-menu` mods. With an older herdr-t3, or a newer one whose layout grew a block the `t3-*` mods rely on, controls such as a tab's close button do nothing; see the layout row under [Where the code comes from](#where-the-code-comes-from).
 - [`just`](https://github.com/casey/just) and [`jq`](https://jqlang.org).
 - Only for `just lint`: Node with `npm`. It installs the `typescript` that `package.json` pins and type checks every mod against the `herdr` and `gpui-kit` declarations of the installed Herdr. `just install` sets up the type checker and, through [`pre-commit`](https://pre-commit.com), a git hook that runs it before every commit.
 
@@ -351,7 +351,7 @@ What the mods kept stays: your folders in `~/.config/herdr-space-folders.json`, 
 | T3 changes in `mods/folders` | [JinJieBeWater/herdr-t3](https://github.com/JinJieBeWater/herdr-t3) `mods/t3-spaces`, fixes synced to | `c329f3aea8d8c501a9ac93b65fc1d84763ff0f43` |
 | `mods/agent-list` base | [JinJieBeWater/herdr-t3](https://github.com/JinJieBeWater/herdr-t3) `mods/t3-agents`, fixes synced to | `c329f3aea8d8c501a9ac93b65fc1d84763ff0f43` |
 | `mods/agent-list` | [herdrdev/herdr-app](https://github.com/herdrdev/herdr-app) `defaults/mods/agents` | tag `v0.1.21` (`4e6c8b3b3a146925aeae9069d4c06d328c2c44a1`) |
-| `layouts/my-t3.json` | [JinJieBeWater/herdr-t3](https://github.com/JinJieBeWater/herdr-t3) `layouts/herdr-t3.json` | `8b8506341a3aa285041f32e757bd48ef67c916bb` |
+| `layouts/my-t3.json` | [JinJieBeWater/herdr-t3](https://github.com/JinJieBeWater/herdr-t3) `layouts/herdr-t3.json` | `c329f3aea8d8c501a9ac93b65fc1d84763ff0f43` |
 | `mods/folders` | [herdrdev/herdr-app](https://github.com/herdrdev/herdr-app) `defaults/mods/spaces`, fixes synced to | tag `v0.1.21` (`4e6c8b3b3a146925aeae9069d4c06d328c2c44a1`) |
 | `layouts/my-t3.json` | [herdrdev/herdr-app](https://github.com/herdrdev/herdr-app) `defaults/layouts/main.json` | tag `v0.1.10` |
 | `mods/toast-filter` and `mods/agent-list/done.mp3` | [herdrdev/herdr-app](https://github.com/herdrdev/herdr-app) `defaults/mods/toast` and `assets/sounds/done.mp3` | tag `v0.1.21` (`4e6c8b3b3a146925aeae9069d4c06d328c2c44a1`) |
