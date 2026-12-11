@@ -350,7 +350,7 @@ const CASES = {
     const row = { w: { id: "s1", name: "acme-api", status: "blocked", tabs: [], active: false }, i: 0, g: null, tree: null, kids: 0, folder: "f1" };
     /** @param {any} root */
     const marks = (root) => [...gpui.walk(root)].filter((el) => el.kids?.includes("●") || el.props?.icon?.endsWith("spinner.svg")).length;
-    const head = bar.folderHead({ id: "f1", name: "work", folded: true }, 0, null, [row], t, false);
+    const head = bar.folderHead({ id: "f1", name: "work", folded: true }, 0, null, [row], t, false, 0);
     /** @param {any} root */
     const blocked = (root) => [...gpui.walk(root)].some((el) => el.props?.bg === "theme.blocked");
     expect("space_status hide shows no state on a row, the rail or a folded folder", [marks(bar.row(row, t)), blocked(bar.row(row, t)), marks(bar.compact(row, t)), blocked(bar.compact(row, t)), marks(head)], [0, false, 0, false, 0]);
