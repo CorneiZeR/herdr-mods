@@ -2,18 +2,22 @@
 
 import { notify, run } from "herdr";
 import { agentSession } from "./sessions.js";
-import { expand, folders, isFolder, localId, panes, setShared, spaces } from "./store.js";
+import { expand, fillVars, folders, isFolder, localId, panes, pathVars, setShared, spaces } from "./store.js";
 
 /** @typedef {import("./types.js").Folder} Folder */
 /** @typedef {import("herdr").SpaceInfo} Space */
 /** @typedef {import("herdr").PaneInfo} Pane */
 
 // A rule of "Collect spaces from" takes a folder and everything in it. "~" is
-// any home, "*" any one folder name, and a rule starting with neither "/" nor
-// "~" is a folder name at any depth ("web").
-/** @param {string} pattern */
-export function rule(pattern) {
-  const p = pattern.trim().replace(/\/+$/, "");
+// any home, "*" any one folder name, "{NAME}" a path variable of `vars`, and a
+// rule starting with neither "/" nor "~" once its variables are filled is a
+// folder name at any depth ("web").
+/**
+ * @param {string} pattern
+ * @param {Record<string, unknown>} vars
+ */
+export function rule(pattern, vars = pathVars()) {
+  const p = fillVars(pattern, vars).trim().replace(/\/+$/, "");
   if (!p) return null;
   const body = p.replace(/^~/, "\u0000").split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")
     .replace("\u0000", "(?:/home/[^/]+|/Users/[^/]+|/root)");
@@ -23,8 +27,9 @@ export function rule(pattern) {
 /**
  * @param {Folder} f
  * @param {string | null} path
+ * @param {Record<string, unknown>} vars
  */
-const collects = (f, path) => Boolean(path) && (f.match ?? "").split(",").some((p) => rule(p)?.test(path ?? ""));
+const collects = (f, path, vars) => Boolean(path) && (f.match ?? "").split(",").some((p) => rule(p, vars)?.test(path ?? ""));
 
 // How deep into the path a folder's rules reach: 0 when none match. A rule
 // that takes ~/code/client wins over one that takes ~/code; a bare "*" reaches
@@ -32,9 +37,10 @@ const collects = (f, path) => Boolean(path) && (f.match ?? "").split(",").some((
 /**
  * @param {Folder} f
  * @param {string | null} path
+ * @param {Record<string, unknown>} vars
  */
-const reach = (f, path) => !path ? 0 : Math.max(0, ...(f.match ?? "").split(",").map((p) => {
-  const m = rule(p)?.exec(path);
+const reach = (f, path, vars) => !path ? 0 : Math.max(0, ...(f.match ?? "").split(",").map((p) => {
+  const m = rule(p, vars)?.exec(path);
   return m ? 1 + m.index + m[0].replace(/\/$/, "").length : 0;
 }));
 
@@ -55,13 +61,14 @@ function deepest(list, score) {
 // the folder whose rules reach deepest into the folder it works in.
 /**
  * @param {Space} s
- * @param {{ list: Folder[], of: Record<string, string> }} folders
+ * @param {{ list: Folder[], of: Record<string, string>, vars?: Record<string, string> }} data
  * @param {Pane[]} ps
  */
-export function folderOf(s, { list, of }, ps) {
-  const id = of[localId(s)];
+export function folderOf(s, data, ps) {
+  const { list, of } = data, id = of[localId(s)];
   if (id !== undefined) return list.some((f) => f.id === id) ? id : null;
-  return deepest(list, (f) => reach(f, place(s, ps)));
+  const vars = pathVars(data);
+  return deepest(list, (f) => reach(f, place(s, ps), vars));
 }
 
 // The folder on this computer that takes in another machine: the first whose
@@ -73,7 +80,8 @@ export function folderOf(s, { list, of }, ps) {
  * @param {Pane[]} ps
  */
 export function machineFolder(m, rows, ps) {
-  return folders(null).list.find((f) => collects(f, m) || rows.some((r) => collects(f, place(r.w, ps))))?.id ?? null;
+  const data = folders(null), vars = pathVars(data);
+  return data.list.find((f) => collects(f, m, vars) || rows.some((r) => collects(f, place(r.w, ps), vars)))?.id ?? null;
 }
 
 // Where a space is now: the folder pinned from its menu, else its first terminal's

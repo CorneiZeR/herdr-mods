@@ -138,7 +138,44 @@ export async function readFolders(machine) {
   return { ...upgraded, version: versionOf(upgraded), list: upgraded.list ?? [], of: upgraded.of ?? {}, archive: upgraded.archive ?? [], at: upgraded.at ?? 0 };
 }
 
-// A machine's home, asked once, for a start folder written with "~".
+// Path variables, as IDEs have them: "{NAME}" in a start folder, a space's folder or a rule stands for a directory
+//  named once under `vars` in the machine's folders file ({ "PROJECTS_DIR": "~/Projects" }), so a path is typed from
+//  there and not from the root each time. {HOME_DIR} is always home. A variable may use another; an unknown one, or
+//  one that loops, is left as written and named by `unknownVar`.
+const VAR = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** @param {Partial<Folders>} [data] */
+export const pathVars = (data) => ({ ...(data?.vars ?? {}), HOME_DIR: "~" });
+/**
+ * @param {string} path
+ * @param {Record<string, unknown>} vars
+ */
+export function fillVars(path, vars) {
+  let out = path;
+  for (let i = 0; i < 8; i++) {
+    const next = out.replace(VAR, (whole, name) => {
+      const value = vars[name];
+      return typeof value === "string" ? value : whole;
+    });
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+// Why a path's variables cannot all be filled, or `null` when they can.
+/**
+ * @param {string} path
+ * @param {Record<string, unknown>} vars
+ */
+export function unknownVar(path, vars) {
+  const left = fillVars(path, vars).match(/\{([A-Za-z_][A-Za-z0-9_]*)\}/);
+  if (!left) return null;
+  return typeof vars[left[1]] === "string"
+    ? `${left[0]} uses itself in "vars" of ${FILE}, so it has no folder.`
+    : `${left[0]} is not a path variable: name its folder under "vars" in ${FILE}.`;
+}
+
+// A machine's home, asked once, for a start folder written with "~" or a path variable.
 /** @type {Record<string, string>} */
 export const homes = {};
 /**
@@ -146,6 +183,7 @@ export const homes = {};
  * @param {string | null | undefined} path
  */
 export async function expand(machine, path) {
+  path = path && fillVars(path, pathVars(folders(machine)));
   if (!path?.startsWith("~")) return path;
   homes[key(machine)] ??= (await exec("sh", ["-c", 'printf %s "$HOME"'], { on: machine })).stdout.trim();
   return homes[key(machine)] + path.slice(1);

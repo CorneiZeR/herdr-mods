@@ -12,7 +12,8 @@
  * @typedef {{ id: string, name: string | null, label: string, folder: string | null, at: number,
  *   restore: string | null, color: string | null, pin: string | null, tabs: ArchivedTab[] }} Archived
  * @typedef {{ list: Folder[], of: Record<string, string>, archive: Archived[], colors?: Record<string, string>,
- *   pins?: Record<string, string>, restores?: Record<string, string>, at: number, version?: number }} Folders
+ *   pins?: Record<string, string>, restores?: Record<string, string>, vars?: Record<string, string>, at: number,
+ *   version?: number }} Folders
  */
 
 // An agent entry, from `providers/` or the user's `agents.json`, as Agent commands in the README describes it.

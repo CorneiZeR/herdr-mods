@@ -3,7 +3,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, SliderState, Slider, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
 import { run, closeOverlay, exec, theme, pickFolder, home } from "herdr";
-import { agents, expand, folders, homes, isFolder, key, localId, paintSpace, panes, pin, saveFolders, shared, sidebarJob, spaces } from "./store.js";
+import { agents, expand, fillVars, folders, homes, isFolder, key, localId, paintSpace, panes, pathVars, pin, saveFolders, shared, sidebarJob, spaces, unknownVar } from "./store.js";
 import { MODE_NAME } from "./restore.js";
 import { HEX, MARK, fillOf, hexHsl, hslHex } from "./colors.js";
 import { agentStartFolder, place } from "./rules.js";
@@ -30,14 +30,30 @@ const NEW_FOLDER = "New folder";
 /** @type {Field[]} */
 const FIELDS = ["name", "path", "match"];
 
-// A path under the home of `machine` written from "~", as the folder picker writes it; `expand` reads it back.
+// A path on `machine` written from the path variable whose folder holds it most closely ("{PROJECTS_DIR}/web"),
+//  else from "~" when it is under the home, else as it is; `expand` reads it back.
 /**
  * @param {string | null} machine
  * @param {string} path
  */
-const homeAsTilde = (machine, path) => {
-  const own = machine ? homes[key(machine)] : home();
-  return own && (path === own || path.startsWith(`${own}/`)) ? `~${path.slice(own.length)}` : path;
+const shortPath = (machine, path) => {
+  const own = machine ? homes[key(machine)] : home(), vars = pathVars(folders(machine));
+  /** @param {string | null | undefined} dir */
+  const under = (dir) => Boolean(dir) && (path === dir || path.startsWith(dir === "/" ? "/" : `${dir}/`));
+  /** @param {string} value */
+  const full = (value) => {
+    const dir = fillVars(value, vars).replace(/(.)\/+$/, "$1");
+    if (!/^~(?=\/|$)/.test(dir)) return dir;
+    return own ? own + dir.slice(1) : null;
+  };
+  /** @type {{ name: string, dir: string } | null} */
+  let best = null;
+  for (const [name, value] of Object.entries(vars)) {
+    const dir = name === "HOME_DIR" || typeof value !== "string" ? null : full(value);
+    if (dir && under(dir) && dir !== own && (!best || dir.length > best.dir.length)) best = { name, dir };
+  }
+  if (best) return `{${best.name}}${path.slice(best.dir.length)}`;
+  return own && under(own) ? `~${path.slice(own.length)}` : path;
 };
 
 // A path's last folder name: "~/Projects/herdr/" gives "herdr"; "~" or "/" give "".
@@ -125,9 +141,9 @@ export class EditDialog {
     /** @type {TextState} */
     this.name = InputState.new({ value: f.name ?? "" });
     /** @type {TextState} */
-    this.path = InputState.new({ value: f.path ?? "", placeholder: "e.g. ~/Documents/github.com/owner/repo" });
+    this.path = InputState.new({ value: f.path ?? "", placeholder: "e.g. {PROJECTS_DIR}/owner/repo or ~/code/repo" });
     /** @type {TextState} */
-    this.match = InputState.new({ value: f.match ?? "", placeholder: "e.g. web, ~/code/client-*" });
+    this.match = InputState.new({ value: f.match ?? "", placeholder: "e.g. web, {PROJECTS_DIR}/client-*" });
     /** @type {string | null} */
     this.chosenMode = f.restore ?? null;
     this.colorState(f.color ?? null, /** @type {Theme} */ (theme()).dim);
@@ -293,9 +309,9 @@ export class EditDialog {
 
     const pinned = space ? folders(machine).pins?.[localId(space)] ?? null : null;
     /** @type {string} */
-    this.live = space ? homeAsTilde(machine, place({ ...space, machine }, panes())) : "";
+    this.live = space ? shortPath(machine, place({ ...space, machine }, panes())) : "";
     /** @type {TextState} */
-    this.path = InputState.new({ value: pinned ? homeAsTilde(machine, pinned) : this.live, placeholder: "Empty: where its first agent started" });
+    this.path = InputState.new({ value: pinned ? shortPath(machine, pinned) : this.live, placeholder: "Empty: where its first agent started" });
     if (space && !pinned) this.fillSessionFolder(space, machine, cx);
 
     /** @type {boolean} */
@@ -329,7 +345,12 @@ export class EditDialog {
     this.problem = null;
 
     for (const field of this.fields) {
-      this[field].on("focus", (_e, cx) => { this.focused = field; cx.notify(); });
+      // An empty folder field offers the path variables to start from.
+      this[field].on("focus", (_e, cx) => {
+        this.focused = field;
+        if (field === "path" && !this[field].value().trim()) this.suggest(field, cx);
+        cx.notify();
+      });
       this[field].on("change", (_e, cx) => { this.problem = null; if (this.focused === field && field !== "name") this.suggest(field, cx); });
       this[field].on("submit", (_e, cx) => save(cx));
     }
@@ -351,7 +372,7 @@ export class EditDialog {
       const folder = await agentStartFolder(machine, terminals);
       if (!folder || this.path.value() !== this.live) return;
 
-      this.live = homeAsTilde(machine, folder);
+      this.live = shortPath(machine, folder);
       this.path.set_value(this.live);
       cx.notify();
     });
@@ -379,7 +400,13 @@ export class EditDialog {
       closeOverlay(overlay);
     };
     if (!folder) return save(null);
-    if (!pinned && folder === this.live && folder === homeAsTilde(machine, place({ ...space, machine }, panes()))) return save(null);
+    if (!pinned && folder === this.live && folder === shortPath(machine, place({ ...space, machine }, panes()))) return save(null);
+    const unknown = unknownVar(folder, pathVars(folders(machine)));
+    if (unknown) {
+      this.problem = unknown;
+      cx.notify();
+      return;
+    }
 
     cx.spawn(async (cx) => {
       const full = await expand(machine, folder).catch(() => null);
@@ -483,6 +510,12 @@ export class EditDialog {
       });
       closeOverlay(overlay);
     };
+    const vars = pathVars(folders(machine)), unknown = [path, match].map((p) => p && unknownVar(p, vars)).find(Boolean);
+    if (unknown) {
+      this.problem = unknown;
+      cx.notify();
+      return;
+    }
     if (!path) return save();
     if (/[*?[]/.test(path)) {
       this.problem = "Start new spaces in takes one folder, not a pattern: patterns go in Collect spaces from.";
@@ -504,7 +537,9 @@ export class EditDialog {
 
   // A field's text completed: the start folder from the folder's machine; the
   // rules' last part the same, or as a bare name from the folders the open
-  // spaces there work in. A slower answer to an older value is dropped.
+  // spaces there work in. An empty folder field, or a part opening a "{", lists
+  // the path variables; a path after one completes as written, variable kept.
+  // A slower answer to an older value is dropped.
   /**
    * @param {Field} field
    * @param {Context} cx
@@ -517,21 +552,23 @@ export class EditDialog {
      * @param {Context} cx
      */
     const show = (hints, cx) => { this.hints = hints; this.hintFor = field; this.hintAt = 0; cx.notify(); };
-    if (!part) return show([], cx);
-    if (!/[\\/~]/.test(part)) {
+    const names = Object.keys(pathVars(folders(machine))).map((n) => `{${n}}`);
+    if (!part) return show(field === "path" ? names : [], cx);
+    if (/^\{[A-Za-z0-9_]*$/.test(part)) return show(names.filter((n) => n.startsWith(part)), cx);
+    if (!/[\\/~{]/.test(part)) {
       if (field !== "match") return show([], cx);
       const ps = panes(), mine = spaces().filter((s) => (s.machine ?? null) === machine);
       return show([...new Set(mine.map((s) => lastPart(place(s, ps) ?? "")))].filter((n) => n && n !== part && n.startsWith(part)).slice(0, 8), cx);
     }
     cx.spawn(async (cx) => {
-      // A string in, a string out: `expand` passes a path not starting with "~" through.
+      // A string in, a string out: `expand` passes a path with no variable and no leading "~" through.
       const full = /** @type {string} */ (await expand(machine, part));
       const r = await exec("sh", ["-c", 'ls -d -- "$1"*/ 2>/dev/null | head -8', "sh", full], { on: machine }).catch(() => null);
       if (seq !== this.hintSeq) return;
-      const home = homes[key(machine)];
+      // Each hint keeps what was typed in front ("~", "{PROJECTS_DIR}") and adds the rest of the folder found.
       /** @param {string} d */
-      const tilde = (d) => part.startsWith("~") && home && d.startsWith(home) ? `~${d.slice(home.length)}` : d;
-      show((r?.stdout ?? "").split("\n").filter(Boolean).map((d) => tilde(d.replace(/\/+$/, ""))).filter((d) => d !== part), cx);
+      const typed = (d) => d.startsWith(full) ? part + d.slice(full.length) : d;
+      show((r?.stdout ?? "").split("\n").filter(Boolean).map((d) => typed(d.replace(/\/+$/, ""))).filter((d) => d !== part), cx);
     });
   }
 
@@ -588,13 +625,13 @@ export class EditDialog {
         .on_click((_e, cx) => this.takeHint(h, cx)).child(h)));
   }
 
-  // The system's folder picker, for this computer: home written as "~".
+  // The system's folder picker, for this computer: written from a path variable, else home as "~".
   /** @param {Context} cx */
   choose(cx) {
     cx.spawn(async (cx) => {
       const picked = await pickFolder({ prompt: "Start new spaces in" });
       if (!picked) return;
-      this.path.set_value(homeAsTilde(null, picked));
+      this.path.set_value(shortPath(null, picked));
       if (this.mirror) this.match.set_value(this.path.value());
       this.follow();
       cx.notify();
@@ -609,11 +646,11 @@ export class EditDialog {
       .on_key_down((e, cx) => this.editKey(e, cx))
       .child(div().text_size(15).font_semibold().child(this.editing.fresh ? "New folder" : "Edit folder"))
       .child(field("Name", this.name, null))
-      .child(field("Start new spaces in", this.path, "Its + and New space here open a space there.",
+      .child(field("Start new spaces in", this.path, "Its + and New space here open a space there. Start with { for a path variable.",
         machine ? null : button("folder-choose", "Choose…", false, (_e, cx) => this.choose(cx))))
       .when(this.hintFor === "path" && this.hints.length > 0, (el) => el.child(this.hintList("path", t)))
       .child(field("Collect spaces from", this.match,
-        "Spaces working in these folders join this one. Comma-separated: a folder name like web, or a path like ~/code/client-*."))
+        "Spaces working in these folders join this one. Comma-separated: a folder name like web, or a path like ~/code/client-* or {PROJECTS_DIR}/client-*."))
       .when(this.hintFor === "match" && this.hints.length > 0, (el) => el.child(this.hintList("match", t)))
       .child(this.colorPart(t, { fill: t.dim, label: "Grey", mark: null }, true))
       .children(this.restoreChoices(choice, "As in Mod settings"))
