@@ -107,13 +107,14 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 
 <img src="docs/features/agents.png" width="350" alt="Agents sorted into Needs you, Done, Working, Background and Idle">
 <img src="docs/features/agents-grouped.png" width="350" alt="Agents grouped by space">
+<img src="docs/features/agents-recent.png" width="350" alt="Agents sorted by recent activity into Active now and Last hour">
 <img src="docs/features/agents-pinned.png" width="350" alt="A pinned agent in a Pinned group on top">
 <img src="docs/features/agents-menu.png" width="350" alt="The right-click menu of an agent: Waiting for a reply and Pin">
 <img src="docs/features/agents-waiting.png" width="350" alt="An agent marked as waiting for a reply in the Waiting group at the bottom, its time counted from the mark">
 
 - Sections by priority: Needs you, Done, Working, Background, Idle, each with its count. Idle starts folded.
 - Background holds idle and done agents that still run a shell, a monitor or a workflow, so a finished turn with work left behind it goes straight there.
-- The sort button switches to grouping by space or by folder. By folder, each folder of the Spaces list with agents in it gets a section in that list's order, holding the agents whose space sits in it, and agents in no folder end the list under No folder.
+- The sort button switches to grouping by space or by folder, or to Recent activity. By folder, each folder of the Spaces list with agents in it gets a section in that list's order, holding the agents whose space sits in it, and agents in no folder end the list under No folder. Recent activity puts agents by when they were last active, most recent first, in sections Active now (working, or with a shell, a monitor or a workflow still running), Last hour, Today and Earlier. Earlier starts folded.
 - Each row: what the agent is on (its tab name, a telling title, else the program), its space when the section does not say it, the machine for a remote agent, the time in its state, and a state mark: a spinner, a `!` badge, a dot or a ring.
 - For a Claude Code agent the list reads its footer every 5 seconds and shows what still runs behind it (`1 shell, 2 monitors`) and each running workflow with its steps done (`review-round 2/5`).
 - Sub-agents sit under their parent with tree lines; the parent's fold arrow hides them and shows their count. A parent reads blocked if any sub-agent is.
