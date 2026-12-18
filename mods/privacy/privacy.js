@@ -31,8 +31,7 @@ function scramble() {
   const s = state();
   if (s.peek || !s.at) return null;
   const since = Date.now() - s.at;
-  // Scheduled ahead: held at the start, so names read as before until it begins.
-  return since < 0 ? 0 : since < ANIMATE_MS ? since / ANIMATE_MS : null;
+  return since >= 0 && since < ANIMATE_MS ? since / ANIMATE_MS : null;
 }
 
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);

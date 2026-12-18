@@ -18,7 +18,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, closeOverlay, exec, layout, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme } from "herdr";
 import { recordFailures } from "./handoff.js";
-import { ANIMATE_MS, PRIVACY, animatePrivacy, ease, mask } from "./privacy.js";
+import { PRIVACY, animatePrivacy, ease, mask } from "./privacy.js";
 import { namer } from "./name.js";
 
 // Held this long, a press peeks instead of toggling.
@@ -29,7 +29,7 @@ const COVER = "privacy-cover";
 // What t3-tabs sizes a tab by (Lists): its name plus TAB_CHROME, at least TAB_MIN, at most TAB_ACTIVE / TAB_FLOOR.
 const TAB_MIN = 96, TAB_FLOOR = 144, TAB_ACTIVE = 240;
 // The crossfade: the shot holds this long at full strength (it may still be loading) before the stacks swap under
-// it, then fades over FADE_MS; on turning on, names start scrambling once the fade is half through.
+// it, then fades over FADE_MS; the names scramble from the moment the shot is taken.
 const HOLD_SHOT_MS = 80;
 const FADE_MS = 480;
 // The shot, as a path under the app's folder (where image() reads from): a new hidden file each time, readable by this
@@ -69,36 +69,28 @@ function cover(hide) {
 }
 
 // Swaps the stand-ins in (`hide`) or out under a crossfade: a shot of the window over everything, fading out once the
-// stacks have swapped beneath it. Without a shot (the CLI missing, a failure) the swap just happens.
-async function crossfade(hide, cx, then) {
+// stacks have swapped beneath it. `start()` runs once the shot is taken, so the shot holds the window as it was; the
+// names start scrambling then too, in the same moment as the fade. Without a shot (the CLI missing, a failure) the
+// swap just happens.
+let switching = false;
+async function crossfade(hide, cx, start) {
+  switching = true;
   const r = await exec("sh", ["-c", SHOT, "sh", appHome()], { timeout: 5000 }).catch(() => null);
   const path = r?.code === 0 ? r.stdout.trim() : "";
-  if (!path) { cover(hide); then?.(); return; }
+  start();
+  if (!path) { cover(hide); switching = false; return; }
   openOverlay({ mod: "privacy", kind: "window", frame: "none", at: { x: 0, y: 0 }, width: 1, height: 1, props: { shot: path, at: Date.now() } });
-  cx.timer.after(HOLD_SHOT_MS, () => { cover(hide); then?.(); });
+  cx.timer.after(HOLD_SHOT_MS, () => { cover(hide); switching = false; });
 }
 
-// On: under the crossfade the terminal and tab bar give way to the stand-ins, then the names scramble into dots.
-// Off: the names scramble back first, in the stand-ins, then the real tab bar and terminal return under the crossfade.
+// One step either way: the click takes the shot at once, then the names scramble (into dots, or back into letters)
+// while the terminal and the tab bar crossfade to the stand-ins or back.
 function toggle(cx) {
+  if (switching) return;
   const on = !state().on;
-  if (!cx?.timer) {
-    setShared(PRIVACY, { ...state(), on, at: Date.now(), peek: false });
-    return cover(on);
-  }
-  if (on) {
-    // Held at the start until the fade is half through: hidden() is on at once, so the stand-ins mask from the start.
-    const at = Date.now() + HOLD_SHOT_MS + FADE_MS / 2 + 60;
-    setShared(PRIVACY, { ...state(), on, at, peek: false });
-    cx.spawn(async (cx) => crossfade(true, cx));
-    return;
-  }
-  const at = Date.now();
-  setShared(PRIVACY, { ...state(), on, at, peek: false });
-  cx.timer.after(ANIMATE_MS, (cx) => {
-    if (state().on || state().at !== at) return;
-    cx.spawn(async (cx) => crossfade(false, cx));
-  });
+  const start = () => setShared(PRIVACY, { ...state(), on, at: Date.now(), peek: false });
+  if (!cx?.spawn) { start(); return cover(on); }
+  cx.spawn(async (cx) => crossfade(on, cx, start));
 }
 
 function peek(on) {
