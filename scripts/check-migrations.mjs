@@ -2,7 +2,7 @@
 //  migrations (1.5.0) over, gives a different result run twice, or a save stores a version its data never reached,
 //  replaces a file that does not parse, drops a hand edit or fails to write without a toast, so `just lint` checks
 //  what `AGENTS.md` asks of stored data. It also fails when a remote agent is looked up by an address other than the
-//  one Herdr gave it.
+//  one Herdr gave it, or an update check installs a release `update_install` and `update_check` do not ask for.
 
 import { expect, failures } from "./gate.mjs";
 
@@ -330,6 +330,52 @@ await checkUpdate();
 expect("Update check Off: the timer's check sends nothing", fetched, 0);
 await checkUpdate({ now: true });
 expect("Update check Off: folders.check-updates checks once", [fetched, logged.length], [1, 1]);
+
+// Update install at `start`: the check on load installs, the hourly ones never do, and a release that failed or
+//  left the old version running is not tried again at the next start.
+globalThis.fetch = async () => { fetched++; return /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200, json: async () => ({ tag_name: "v99.0.0", html_url: "u" }) })); };
+let installCode = 0;
+/** @type {string[]} */
+const installed = [];
+hooks.exec = (_command, args) => args[1]?.includes("just deploy") ? (installed.push(args[3]), { code: installCode, stdout: "", stderr: "no curl" }) : null;
+/** @param {Record<string, unknown>} values */
+const startWith = async (values) => {
+  reset({ [SETTINGS]: JSON.stringify({ version: 2, ...values }) });
+  sharedState.set(STATE, { checked: Date.now(), notified: Date.now() });
+  installed.length = 0;
+  fetched = 0;
+  await readSettings();
+};
+const levels = () => notified.map((toast) => /** @type {any} */ (toast).level);
+
+await startWith({ update_install: "start" });
+await checkUpdate();
+expect("Update install at start: an hourly check within the wait sends nothing", [fetched, installed], [0, []]);
+await checkUpdate({ start: true });
+expect("Update install at start: the check on load installs at once", [installed, levels()], [["99.0.0"], ["info"]]);
+
+await startWith({});
+await checkUpdate({ start: true });
+expect("Update install on a click (default): the check on load within the wait installs nothing", [fetched, installed], [0, []]);
+
+await startWith({ update_install: "start", update_check: 0 });
+await checkUpdate({ start: true });
+expect("Update install at start, Update check Off: nothing is checked or installed", [fetched, installed], [0, []]);
+
+await startWith({ update_install: "start" });
+installCode = 1;
+await checkUpdate({ start: true });
+const failedToast = /** @type {any} */ (notified.at(-1));
+expect("Update install at start, a failed install: an error toast opening the update dialog", [failedToast?.level, failedToast?.action?.name, failedToast?.body], ["error", "folders.update", "no curl"]);
+await checkUpdate({ start: true });
+expect("Update install at start, a failed install: not tried again at the next start", installed, ["99.0.0"]);
+
+await startWith({ update_install: "start" });
+installCode = 0;
+await checkUpdate({ start: true });
+await checkUpdate({ start: true });
+expect("Update install at start, an install that left the old version running: not run again", [installed, levels()], [["99.0.0"], ["info", "error"]]);
+hooks.exec = null;
 
 await agentSession("box", "box/t7");
 expect("A remote agent is asked for by the address Herdr gave it", asked, [["get", "box/t7"]]);
