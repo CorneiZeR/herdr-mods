@@ -343,6 +343,10 @@ herdr-app do layout.switch --name my-t3
 
 What the mods kept stays: your folders in `~/.config/herdr-space-folders.json`, your settings and agents in `~/.config/herdr-kai/`, the notification log in `~/.local/state/herdr-kai/` and downloaded releases in `~/.cache/herdr-kai/`. Delete them too if you want them gone, the folders file only if no other mod uses it.
 
+## Contributing
+
+The checks, what CI runs on a pull request and how releases are cut are in [CONTRIBUTING.md](https://github.com/Danipulok/herdr-mods/blob/main/CONTRIBUTING.md).
+
 ## Where the code comes from
 
 | Part | Source | Commit |
