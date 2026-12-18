@@ -4,8 +4,9 @@
 // "privacy.toggle" in keys.json flips it from the keyboard.
 //
 // Herdr swaps a stack's child at once and draws the terminal itself, so it can't fade. So each swap happens under a
-// crossfade: a shot of the window (`herdr-app shot`, into a private temporary file) shown over everything in a frameless
-// overlay window, which fades out once the stacks have swapped beneath it. The file goes when the fade ends.
+// crossfade: a shot of the window (`herdr-app shot`) shown over everything in a frameless overlay window, which fades out
+// once the stacks have swapped beneath it. Herdr loads images only from its own folder, so the shot is a hidden file in
+// this mod's folder, readable by this user only, and removed when the fade ends.
 //
 // The terminal shows what it shows, so while on, the stack holding the layout's `privacy-cover` block shows that block
 // (this mod with `cover`: what is hidden, and the agents' statuses) in place of the terminal, and the stack holding
@@ -15,7 +16,7 @@
 // each stack showed before.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, closeOverlay, exec, layout, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme } from "herdr";
+import { agents, appHome, closeOverlay, exec, layout, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme } from "herdr";
 import { recordFailures } from "./handoff.js";
 import { ANIMATE_MS, PRIVACY, animatePrivacy, ease, mask } from "./privacy.js";
 import { namer } from "./name.js";
@@ -31,8 +32,11 @@ const TAB_MIN = 96, TAB_FLOOR = 144, TAB_ACTIVE = 240;
 // it, then fades over FADE_MS; on turning on, names start scrambling once the fade is half through.
 const HOLD_SHOT_MS = 120;
 const FADE_MS = 380;
-// A private folder for the shot, and the shot itself: made readable by this user only, removed after the fade.
-const SHOT = 'd=$(mktemp -d "${TMPDIR:-/tmp}/herdr-privacy.XXXXXX") && herdr-app shot "$d/window.png" >/dev/null && echo "$d/window.png"';
+// The shot, as a path under the app's folder (where image() reads from): a new hidden file each time, readable by this
+// user only (umask 077), removed after the fade. $1 is the app's folder.
+const SHOT = 'umask 077 && f=$(mktemp "$1/mods/privacy/.shot-XXXXXX") && mv "$f" "$f.png" && herdr-app shot "$f.png" >/dev/null && echo "${f#"$1/"}.png"';
+// Shots left behind (a quit mid-fade) go on the next start.
+const SWEEP = 'rm -f "$1"/mods/privacy/.shot-*';
 const COUNTED = [["blocked", "need you"], ["working", "working"], ["done", "done"], ["idle", "idle"]];
 
 const state = () => shared(PRIVACY) ?? {};
@@ -67,7 +71,7 @@ function cover(hide) {
 // Swaps the stand-ins in (`hide`) or out under a crossfade: a shot of the window over everything, fading out once the
 // stacks have swapped beneath it. Without a shot (the CLI missing, a failure) the swap just happens.
 async function crossfade(hide, cx, then) {
-  const r = await exec("sh", ["-c", SHOT], { timeout: 5000 }).catch(() => null);
+  const r = await exec("sh", ["-c", SHOT, "sh", appHome()], { timeout: 5000 }).catch(() => null);
   const path = r?.code === 0 ? r.stdout.trim() : "";
   if (!path) { cover(hide); then?.(); return; }
   openOverlay({ mod: "privacy", kind: "window", frame: "none", at: { x: 0, y: 0 }, width: 1, height: 1, props: { shot: path, at: Date.now() } });
@@ -107,6 +111,7 @@ export default class Privacy extends View {
     this.pressed = 0;
     this.peeking = false;
     if (props()?.shot) return this.fadeShot(cx);
+    if (!props()?.cover && !props()?.tabs) exec("sh", ["-c", SWEEP, "sh", appHome()]).catch(() => null);
     if (props()?.cover || props()?.tabs) return;
     // On after a restart: the layout may have come back without the cover.
     if (state().on && stackOf(COVER)?.active !== COVER) cover(true);
@@ -239,7 +244,7 @@ export default class Privacy extends View {
       cx.notify();
       if (Date.now() - at < HOLD_SHOT_MS + FADE_MS) return cx.timer.after(16, tick);
       closeOverlay(overlay);
-      exec("rm", ["-rf", shot.replace(/\/window\.png$/, "")]).catch(() => null);
+      exec("rm", ["-f", `${appHome()}/${shot}`]).catch(() => null);
     };
     cx.timer.after(16, tick);
   }
