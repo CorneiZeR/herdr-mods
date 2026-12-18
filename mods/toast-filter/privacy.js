@@ -31,7 +31,8 @@ function scramble() {
   const s = state();
   if (s.peek || !s.at) return null;
   const since = Date.now() - s.at;
-  return since >= 0 && since < ANIMATE_MS ? since / ANIMATE_MS : null;
+  // Scheduled ahead: held at the start, so names read as before until it begins.
+  return since < 0 ? 0 : since < ANIMATE_MS ? since / ANIMATE_MS : null;
 }
 
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -61,20 +62,6 @@ export function mask(text) {
   const length = Math.round(letters.length + (short - letters.length) * k);
   const typed = Math.round(short * k);
   return Array.from({ length }, (_, i) => (i < typed ? "•" : glyph(i))).join("");
-}
-
-// A toggle's progress for views that animate on their own: { on, p } with p from 0 to 1, or null when none runs.
-export function privacyProgress() {
-  const p = scramble();
-  return p === null ? null : { on: Boolean(state().on), p };
-}
-
-// How much of the cover shows, 0 to 1: it fades in over the first half of turning on, out over the second of off.
-export function coverOpacity() {
-  const p = scramble();
-  if (p === null) return hidden() ? 1 : 0;
-  // On: after the cipher has filled the screen and begun to thin (0.35), over the rest. Off: gone by 0.4.
-  return state().on ? ease(Math.min(1, Math.max(0, (p - 0.35) / 0.65))) : 1 - ease(Math.min(1, p / 0.4));
 }
 
 export { ease };

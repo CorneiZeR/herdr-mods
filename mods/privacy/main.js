@@ -3,6 +3,10 @@
 // `privacy` ({ on, at, peek, back }) carries it; the folders, agent-list and toast-filter mods mask through privacy.js.
 // "privacy.toggle" in keys.json flips it from the keyboard.
 //
+// Herdr swaps a stack's child at once and draws the terminal itself, so it can't fade. So each swap happens under a
+// crossfade: a shot of the window (`herdr-app shot`, into a private temporary file) shown over everything in a frameless
+// overlay window, which fades out once the stacks have swapped beneath it. The file goes when the fade ends.
+//
 // The terminal shows what it shows, so while on, the stack holding the layout's `privacy-cover` block shows that block
 // (this mod with `cover`: what is hidden, and the agents' statuses) in place of the terminal, and the stack holding
 // `privacy-tabs` shows that one (this mod with `tabs`: the same tabs, their names masked) in place of the tab bar.
@@ -11,9 +15,9 @@
 // each stack showed before.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, layout, nextCommand, panes, props, run, setShared, shared, spaces, theme } from "herdr";
+import { agents, closeOverlay, exec, layout, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme } from "herdr";
 import { recordFailures } from "./handoff.js";
-import { ANIMATE_MS, PRIVACY, animatePrivacy, coverOpacity, ease, mask, privacyProgress } from "./privacy.js";
+import { ANIMATE_MS, PRIVACY, animatePrivacy, ease, mask } from "./privacy.js";
 import { namer } from "./name.js";
 
 // Held this long, a press peeks instead of toggling.
@@ -23,9 +27,12 @@ const STANDINS = [["privacy-cover", "back"], ["privacy-tabs", "backTabs"]];
 const COVER = "privacy-cover";
 // What t3-tabs sizes a tab by (Lists): its name plus TAB_CHROME, at least TAB_MIN, at most TAB_ACTIVE / TAB_FLOOR.
 const TAB_MIN = 96, TAB_FLOOR = 144, TAB_ACTIVE = 240;
-const GLYPHS = "▖▗▘▙▚▛▜▝▞▟░▒▓";
-// The cipher that fills the terminal's place for a moment: rows of glyph runs, as long as lines of text would be.
-const ROWS = 60;
+// The crossfade: the shot holds this long at full strength (it may still be loading) before the stacks swap under
+// it, then fades over FADE_MS; on turning on, names start scrambling once the fade is half through.
+const HOLD_SHOT_MS = 120;
+const FADE_MS = 380;
+// A private folder for the shot, and the shot itself: made readable by this user only, removed after the fade.
+const SHOT = 'd=$(mktemp -d "${TMPDIR:-/tmp}/herdr-privacy.XXXXXX") && herdr-app shot "$d/window.png" >/dev/null && echo "$d/window.png"';
 const COUNTED = [["blocked", "need you"], ["working", "working"], ["done", "done"], ["idle", "idle"]];
 
 const state = () => shared(PRIVACY) ?? {};
@@ -57,14 +64,37 @@ function cover(hide) {
   }
 }
 
-// On: the stand-ins show at once and the names scramble in them. Off: they stay while the names scramble back,
-// then the real tab bar and terminal return.
+// Swaps the stand-ins in (`hide`) or out under a crossfade: a shot of the window over everything, fading out once the
+// stacks have swapped beneath it. Without a shot (the CLI missing, a failure) the swap just happens.
+async function crossfade(hide, cx, then) {
+  const r = await exec("sh", ["-c", SHOT], { timeout: 5000 }).catch(() => null);
+  const path = r?.code === 0 ? r.stdout.trim() : "";
+  if (!path) { cover(hide); then?.(); return; }
+  openOverlay({ mod: "privacy", kind: "window", frame: "none", at: { x: 0, y: 0 }, width: 1, height: 1, props: { shot: path, at: Date.now() } });
+  cx.timer.after(HOLD_SHOT_MS, () => { cover(hide); then?.(); });
+}
+
+// On: under the crossfade the terminal and tab bar give way to the stand-ins, then the names scramble into dots.
+// Off: the names scramble back first, in the stand-ins, then the real tab bar and terminal return under the crossfade.
 function toggle(cx) {
-  const on = !state().on, at = Date.now();
+  const on = !state().on;
+  if (!cx?.timer) {
+    setShared(PRIVACY, { ...state(), on, at: Date.now(), peek: false });
+    return cover(on);
+  }
+  if (on) {
+    // Held at the start until the fade is half through: hidden() is on at once, so the stand-ins mask from the start.
+    const at = Date.now() + HOLD_SHOT_MS + FADE_MS / 2 + 60;
+    setShared(PRIVACY, { ...state(), on, at, peek: false });
+    cx.spawn(async (cx) => crossfade(true, cx));
+    return;
+  }
+  const at = Date.now();
   setShared(PRIVACY, { ...state(), on, at, peek: false });
-  if (on) return cover(true);
-  if (!cx?.timer) return cover(false);
-  cx.timer.after(ANIMATE_MS, () => { if (!state().on && state().at === at) cover(false); });
+  cx.timer.after(ANIMATE_MS, (cx) => {
+    if (state().on || state().at !== at) return;
+    cx.spawn(async (cx) => crossfade(false, cx));
+  });
 }
 
 function peek(on) {
@@ -76,6 +106,7 @@ export default class Privacy extends View {
   init(_props, cx) {
     this.pressed = 0;
     this.peeking = false;
+    if (props()?.shot) return this.fadeShot(cx);
     if (props()?.cover || props()?.tabs) return;
     // On after a restart: the layout may have come back without the cover.
     if (state().on && stackOf(COVER)?.active !== COVER) cover(true);
@@ -108,7 +139,7 @@ export default class Privacy extends View {
   }
 
   render(cx) {
-    return recordFailures("privacy", () => (props()?.cover ? this.cover(cx) : props()?.tabs ? this.tabs(cx) : this.eye(cx)));
+    return recordFailures("privacy", () => (props()?.shot ? this.shot(cx) : props()?.cover ? this.cover(cx) : props()?.tabs ? this.tabs(cx) : this.eye(cx)));
   }
 
   eye(cx) {
@@ -200,38 +231,27 @@ export default class Privacy extends View {
   }
 
   // In the terminal's place: that it is hidden, how to bring it back, and how the agents are doing.
-  // The cipher over the cover: full right after the swap when turning on, thinning and fading as the card comes;
-  // turning off, it comes back over the fading card, and the terminal returns on it.
-  cipher(t) {
-    const progress = privacyProgress();
-    if (!progress) return null;
-    const { on, p } = progress;
-    const strength = on ? 1 - ease(Math.min(1, Math.max(0, (p - 0.15) / 0.7))) : ease(Math.min(1, Math.max(0, (p - 0.25) / 0.75)));
-    if (strength <= 0.01) return null;
-    const frame = Math.floor(Date.now() / 40);
-    const row = (i) => {
-      // Each row as long as a line might be; thinning, glyphs drop out to spaces from its end.
-      const length = 18 + ((i * 2654435761) >>> 0) % 110;
-      const kept = Math.round(length * strength);
-      let text = "";
-      for (let k = 0; k < kept; k++) text += GLYPHS[(i * 31 + k * 7 + frame) % GLYPHS.length];
-      return div().h(18).whitespace_nowrap().overflow_hidden().child(text || " ");
+  // The crossfade's overlay: the shot at full strength for HOLD_SHOT_MS, then fading out over FADE_MS; then it closes
+  // itself and removes the shot's folder.
+  fadeShot(cx) {
+    const { shot, at, overlay } = props();
+    const tick = (cx) => {
+      cx.notify();
+      if (Date.now() - at < HOLD_SHOT_MS + FADE_MS) return cx.timer.after(16, tick);
+      closeOverlay(overlay);
+      exec("rm", ["-rf", shot.replace(/\/window\.png$/, "")]).catch(() => null);
     };
-    return v_flex()
-      .absolute().top(0).left(0).size_full()
-      .pt(36).px(14)
-      .overflow_hidden()
-      .font_family("monospace")
-      .text_size(13)
-      .text_color(t.muted)
-      .opacity(Math.min(1, strength * 1.2))
-      .children(Array.from({ length: ROWS }, (_, i) => row(i)));
+    cx.timer.after(16, tick);
+  }
+
+  shot() {
+    const { shot, at } = props();
+    const fade = Math.min(1, Math.max(0, (Date.now() - at - HOLD_SHOT_MS) / FADE_MS));
+    return div().id("privacy-shot").size_full().opacity(1 - ease(fade)).child(image(shot).size_full());
   }
 
   cover(cx) {
-    animatePrivacy(this, cx);
     const t = theme();
-    const cipher = this.cipher(t);
     const all = agents();
     const counts = COUNTED.map(([status, word]) => [status, word, all.filter((a) => a.status === status).length]).filter(([, , n]) => n > 0);
     const card = v_flex()
@@ -239,7 +259,6 @@ export default class Privacy extends View {
       .items_center()
       .justify_center()
       .gap(14)
-      .opacity(coverOpacity())
       .text_color(t.muted)
       .child(h_flex().size(64).items_center().justify_center().rounded_full().bg(t.raised).text_color(t.accent)
         .child(svg("mods/privacy/eye-off.svg").size(28)))
@@ -256,7 +275,6 @@ export default class Privacy extends View {
           .on_click((_e, cx) => toggle(cx)).child("Show everything"))
         .child(div().text_size(12).text_color(t.dim).child("or hold the eye to peek · ⌘⇧H")));
     return div().id("privacy-cover").relative().size_full().bg(t.background).text_color(t.muted)
-      .child(card)
-      .when(Boolean(cipher), (el) => el.child(cipher));
+      .child(card);
   }
 }
