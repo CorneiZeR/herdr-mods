@@ -1,5 +1,41 @@
 # herdr-mods
 
+> [!NOTE]
+> **Preview build.** This `preview` branch of [CorneiZeR/herdr-mods](https://github.com/CorneiZeR/herdr-mods) is the released [herdr-mods](https://github.com/Danipulok/herdr-mods) with every open pull request below merged in, to try them together before they land. The text below this note is the upstream README and does not describe every addition yet; each pull request does.
+>
+> Install it over the released one:
+>
+> ```sh
+> git clone -b preview https://github.com/CorneiZeR/herdr-mods herdr-mods-preview
+> cd herdr-mods-preview
+> just deploy
+> herdr-app do layout.switch --name my-t3
+> ```
+>
+> Don't install a release from the folders mod's Update toast while you try it, and leave auto-update off: a release replaces the preview with upstream. To go back to the release, run `just deploy` in a clone of [Danipulok/herdr-mods](https://github.com/Danipulok/herdr-mods).
+>
+> Included:
+>
+> - [#9](https://github.com/Danipulok/herdr-mods/pull/9) feat(agent-list): group agents by folder
+> - [#12](https://github.com/Danipulok/herdr-mods/pull/12) fix(layout): rebuild my-t3 from herdr-t3 c329f3a so tab close buttons work
+> - [#13](https://github.com/Danipulok/herdr-mods/pull/13) feat(agent-list): priority order inside space and folder groups
+> - [#15](https://github.com/Danipulok/herdr-mods/pull/15) feat(keys): cmd-shift twins of the ctrl-shift keys for macOS
+> - [#18](https://github.com/Danipulok/herdr-mods/pull/18) feat(folders): nest folders inside folders, three levels deep
+> - [#21](https://github.com/Danipulok/herdr-mods/pull/21) feat(folders): start a folder's agent from its menu, when the folder opens or when Herdr starts, with an optional Bionic local model
+> - [#22](https://github.com/Danipulok/herdr-mods/pull/22) feat(folders): resume and restart an archived Claude Code chat in the config folder it was started with
+> - [#23](https://github.com/Danipulok/herdr-mods/pull/23) feat(folders): read a folder's environment file before the chats it restores and the spaces it opens
+> - [#25](https://github.com/Danipulok/herdr-mods/pull/25) fix(folders): start a space in no folder in a default start folder, not the focused terminal's project
+> - [#27](https://github.com/Danipulok/herdr-mods/pull/27) feat(folders): path variables such as {PROJECTS_DIR} in start folders, rules and a space's folder
+> - [#29](https://github.com/Danipulok/herdr-mods/pull/29) fix(folders): carry a start folder taken from a hint on to the rules and the name
+> - [#33](https://github.com/Danipulok/herdr-mods/pull/33) feat(agent-list): mark an agent as waiting for a reply, in a Waiting group at the bottom
+> - [#34](https://github.com/Danipulok/herdr-mods/pull/34) feat(agent-list): sort and group agents by recent activity
+> - [#36](https://github.com/Danipulok/herdr-mods/pull/36) feat(agent-list): reorder pinned agents by dragging one onto another
+> - [#38](https://github.com/Danipulok/herdr-mods/pull/38) feat(update): install a new release by itself when the folders mod starts, if turned on
+> - [#40](https://github.com/Danipulok/herdr-mods/pull/40) feat(folders): snapshots of spaces, tabs and each agent's chat, restored after a reboot
+> - [#42](https://github.com/Danipulok/herdr-mods/pull/42) feat(agent-list): a ring of agents by section next to the sort button, with the counts in a popup
+> - [#46](https://github.com/Danipulok/herdr-mods/pull/46) feat(privacy): an eye beside the tab bar that hides names and the terminal, statuses kept
+
+
 <!-- --8<-- [start:overview] -->
 <img src="docs/banner.png" alt="herdr-mods: spaces in colored folders, agents sorted by what needs you">
 
