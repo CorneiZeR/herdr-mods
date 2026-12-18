@@ -3,7 +3,7 @@
 // from someone else sits in a Waiting group at the bottom until it works again. An agent the
 // folders mod resumed after a loss, cut off mid-turn, reads as needing you until it works again.
 
-import { View, div, image, svg } from "gpui-kit";
+import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, focused, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, layout, hc } from "herdr";
 import { FinishAlerts } from "./finish.js";
@@ -45,6 +45,35 @@ const SETTLE_MS = 15000;
 const BACKGROUND = 1.5;
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", [BACKGROUND]: "Background", 1: "Idle" };
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working", [BACKGROUND]: "working" };
+// The heading's ring and its popup count agents by the same sections, in this order; the list publishes the
+// counts as the shared state `agents.stats` ({ total, sections: { rank: n }, spaces: [[name, n]] }) for the popup.
+const STATS = "agents.stats";
+const RING = [4, 3, 2, BACKGROUND, 1];
+const ringColor = (t, rank) => (rank === 1 ? t.idle ?? t.dim : t[SECTION_STATUS[rank]] ?? t.dim);
+
+// A ring of arcs, one per section with agents, clockwise from the top, a small gap between them.
+//  Drawn with GPUI paths in percent of a square box, so it scales with `size`.
+function ring(t, sections, size, width = 3) {
+  const total = RING.reduce((n, r) => n + (sections[r] ?? 0), 0);
+  const box = div().relative().size(size).flex_none();
+  if (!total) return box.child(div().absolute().size_full().rounded_full().border(width).border_color(t.input));
+  const point = (deg) => {
+    const rad = ((deg - 90) * Math.PI) / 180;
+    return [`${50 + 42 * Math.cos(rad)}%`, `${50 + 42 * Math.sin(rad)}%`];
+  };
+  const shown = RING.filter((r) => sections[r]);
+  const gap = shown.length > 1 ? 14 : 0;
+  let at = 0;
+  return box.children(shown.map((r) => {
+    const sweep = (360 * sections[r]) / total, from = at + gap / 2, to = at + Math.max(sweep - gap / 2, gap / 2 + 1);
+    at += sweep;
+    let path = PathBuilder.stroke(width).move_to(...point(from));
+    // A whole ring is two half arcs: one arc can't end where it starts.
+    if (to - from >= 359) path = path.arc_to("42%", "42%", 0, false, true, ...point(from + 180)).arc_to("42%", "42%", 0, false, true, ...point(from + 359.9));
+    else path = path.arc_to("42%", "42%", 0, to - from > 180, true, ...point(to));
+    return globalThis.window.paint_path(path.build(), ringColor(t, r)).absolute().top(0).left(0).size_full();
+  }));
+}
 
 // The agent's icon from the app's program table: a one-color glyph or a picture.
 function icon(p, size, color) {
@@ -63,7 +92,7 @@ function duration(ms) {
 
 export default class Agents extends View {
   init(_props, cx) {
-    if (props()?.sortMenu || props()?.agentMenu) return;
+    if (props()?.sortMenu || props()?.agentMenu || props()?.statsMenu) return;
     this.background = {};
     this.workflows = {};
     cx.timer.every(5000, (cx) => this.readBackground(cx));
@@ -320,6 +349,31 @@ export default class Agents extends View {
         () => this.setPins(pinned ? this.pins.filter((p) => p !== address) : [...this.pins, address])));
   }
 
+  // The ring's popup: every agent counted by section, with its share, then by space.
+  statsMenu(t) {
+    const stats = shared(STATS) ?? { total: 0, sections: {}, spaces: [] };
+    const line = (key, color, label, n) => h_flex().id(key).h(26).px(8).gap(8).items_center()
+      .child(div().size(8).flex_none().rounded_full().bg(color))
+      .child(div().flex_1().min_w(0).truncate().child(label))
+      .child(div().text_color(t.foreground).child(String(n)))
+      .child(div().w(36).flex_none().text_right().text_color(t.dim).child(stats.total ? `${Math.round((100 * n) / stats.total)}%` : ""));
+    return v_flex()
+      .w_full()
+      .p(4)
+      .bg(t.popover)
+      .text_size(12.5)
+      .text_color(t.muted)
+      .child(h_flex().px(8).pt(6).pb(8).gap(10).items_center()
+        .child(ring(t, stats.sections, 40, 5))
+        .child(v_flex()
+          .child(div().text_size(20).font_semibold().text_color(t.foreground).child(String(stats.total)))
+          .child(div().text_size(11).text_color(t.dim).child(stats.total === 1 ? "agent" : "agents"))))
+      .children(RING.filter((r) => stats.sections[r]).map((r) => line(`stats-${r}`, ringColor(t, r), SECTION[r], stats.sections[r])))
+      .when(stats.spaces.length > 0, (el) => el
+        .child(div().px(8).pt(10).pb(4).text_size(11).text_color(t.dim).child("By space"))
+        .children(stats.spaces.slice(0, 8).map(([name, n], i) => line(`stats-space-${i}`, t.input, name || "No name", n))));
+  }
+
   peek(addr) {
     run("terminal.peek", { terminal: addr });
   }
@@ -390,6 +444,7 @@ export default class Agents extends View {
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
     if (props()?.agentMenu) return this.agentMenu(t);
+    if (props()?.statsMenu) return this.statsMenu(t);
     const sort = sortOf();
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
@@ -410,6 +465,15 @@ export default class Agents extends View {
     const rankWithBackground = (a, rank) => ((rank === RANK.idle || rank === RANK.done) && busy(a) ? BACKGROUND : rank);
     const urgency = new Map(list.map((a) => [a.address, rankWithBackground(a, RANK[treeStatus(this.toContinue(a) ? "blocked" : ownStatus(this.word(a), a.address, all), kidsOf.get(a.address))] ?? 0)]));
     const rankOf = (a) => urgency.get(a.address);
+    // Counted once per render, published only when it changed.
+    const stats = { total: list.length, sections: {}, spaces: [] }, perSpace = new Map();
+    for (const a of list) {
+      const r = rankOf(a) || RANK.idle;
+      stats.sections[r] = (stats.sections[r] ?? 0) + 1;
+      perSpace.set(a.space_name ?? "", (perSpace.get(a.space_name ?? "") ?? 0) + 1);
+    }
+    stats.spaces = [...perSpace].sort((x, y) => y[1] - x[1]);
+    if (JSON.stringify(stats) !== JSON.stringify(shared(STATS))) setShared(STATS, stats);
     const urgent = (x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq;
     if (byPriority) list = [...list].sort(urgent);
     // Last activity: now while it, or what runs behind it, works; else its last change of state.
@@ -644,7 +708,19 @@ export default class Agents extends View {
             .items_center()
             .justify_between()
             .child(div().text_size(12).font_medium().text_color(t.muted).child("Agents"))
-            .child(
+            .child(h_flex().gap(2).items_center()
+              // How many agents, and a ring of their sections; a click opens the counts.
+              .when(list.length > 0, (el) => el.child(h_flex()
+                .id("ag-stats")
+                .h(26).px(6).gap(6).flex_none().items_center().rounded(6)
+                .role("button").accessibility_label(`${list.length} agents`)
+                .text_size(11.5)
+                .text_color(t.dim)
+                .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 240, height: 140 + 26 * (RING.filter((r) => stats.sections[r]).length + Math.min(stats.spaces.length, 8)) + (stats.spaces.length ? 30 : 0), props: { statsMenu: true } }))
+                .child(ring(t, stats.sections, 14, 2.5))
+                .child(String(list.length))))
+              .child(
               div()
                 .id("ag-sort")
                 .size(26).flex_none().flex().items_center().justify_center().rounded(6)
@@ -654,7 +730,7 @@ export default class Agents extends View {
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
                 .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: 245, props: { sortMenu: true } }))
                 .child(svg(iconOf(sort)).size(14)),
-            ),
+            )),
       )
       .when(list.length === 0, (el) =>
         el.child(div().px(16).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
