@@ -30,8 +30,8 @@ const COVER = "privacy-cover";
 const TAB_MIN = 96, TAB_FLOOR = 144, TAB_ACTIVE = 240;
 // The crossfade: the shot holds this long at full strength (it may still be loading) before the stacks swap under
 // it, then fades over FADE_MS; on turning on, names start scrambling once the fade is half through.
-const HOLD_SHOT_MS = 120;
-const FADE_MS = 380;
+const HOLD_SHOT_MS = 80;
+const FADE_MS = 480;
 // The shot, as a path under the app's folder (where image() reads from): a new hidden file each time, readable by this
 // user only (umask 077), removed after the fade. $1 is the app's folder.
 const SHOT = 'umask 077 && f=$(mktemp "$1/mods/privacy/.shot-XXXXXX") && mv "$f" "$f.png" && herdr-app shot "$f.png" >/dev/null && echo "${f#"$1/"}.png"';
