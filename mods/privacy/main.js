@@ -18,7 +18,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, appHome, closeOverlay, exec, layout, nextCommand, openOverlay, panes, props, run, setShared, shared, spaces, theme } from "herdr";
 import { recordFailures } from "./handoff.js";
-import { PRIVACY, animatePrivacy, ease, mask } from "./privacy.js";
+import { ANIMATE_MS, PRIVACY, animatePrivacy, ease, mask } from "./privacy.js";
 import { namer } from "./name.js";
 
 // Held this long, a press peeks instead of toggling.
@@ -59,8 +59,9 @@ function stackOf(child) {
 }
 
 // Shows the stand-ins (`hide`), or what their stacks showed before.
-function cover(hide) {
+function cover(hide, only) {
   for (const [child, key] of STANDINS) {
+    if (only && child !== only) continue;
     const stack = stackOf(child);
     if (!stack) continue;
     if (hide && stack.active !== child) setShared(PRIVACY, { ...state(), [key]: stack.active });
@@ -73,14 +74,14 @@ function cover(hide) {
 // names start scrambling then too, in the same moment as the fade. Without a shot (the CLI missing, a failure) the
 // swap just happens.
 let switching = false;
-async function crossfade(hide, cx, start) {
+async function crossfade(hide, cx, start, swap = () => cover(hide)) {
   switching = true;
   const r = await exec("sh", ["-c", SHOT, "sh", appHome()], { timeout: 5000 }).catch(() => null);
   const path = r?.code === 0 ? r.stdout.trim() : "";
   start();
-  if (!path) { cover(hide); switching = false; return; }
+  if (!path) { swap(); switching = false; return; }
   openOverlay({ mod: "privacy", kind: "window", frame: "none", at: { x: 0, y: 0 }, width: 1, height: 1, props: { shot: path, at: Date.now() } });
-  cx.timer.after(HOLD_SHOT_MS, () => { cover(hide); switching = false; });
+  cx.timer.after(HOLD_SHOT_MS, () => { swap(); switching = false; });
 }
 
 // One step either way: the click takes the shot at once, then the names scramble (into dots, or back into letters)
@@ -88,9 +89,16 @@ async function crossfade(hide, cx, start) {
 function toggle(cx) {
   if (switching) return;
   const on = !state().on;
-  const start = () => setShared(PRIVACY, { ...state(), on, at: Date.now(), peek: false });
+  let at = 0;
+  const start = () => { at = Date.now(); setShared(PRIVACY, { ...state(), on, at, peek: false }); };
   if (!cx?.spawn) { start(); return cover(on); }
-  cx.spawn(async (cx) => crossfade(on, cx, start));
+  if (on) return cx.spawn(async (cx) => crossfade(true, cx, start));
+  // Off: the terminal comes back under the crossfade, but the tab bar's stand-in stays until the names there have
+  // uncovered, ANIMATE_MS later.
+  cx.spawn(async (cx) => crossfade(false, cx, start, () => {
+    cover(false, COVER);
+    cx.timer.after(ANIMATE_MS, () => { if (!state().on && state().at === at) cover(false, "privacy-tabs"); });
+  }));
 }
 
 function peek(on) {
