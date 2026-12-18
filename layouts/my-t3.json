@@ -88,11 +88,24 @@
           "size": { "px": 40 },
           "children": [
             {
-              "id": "tabs",
-              "type": "block",
+              "id": "tabs-view",
+              "type": "stack",
+              "active": "tabs",
               "size": { "weight": 1 },
-              "window_drag": true,
-              "content": { "mod": "t3-tabs" }
+              "children": [
+                {
+                  "id": "tabs",
+                  "type": "block",
+                  "window_drag": true,
+                  "content": { "mod": "t3-tabs" }
+                },
+                {
+                  "id": "privacy-tabs",
+                  "type": "block",
+                  "window_drag": true,
+                  "content": { "mod": "privacy", "props": { "tabs": true } }
+                }
+              ]
             },
             {
               "id": "privacy",
@@ -108,45 +121,52 @@
           "type": "row",
           "children": [
             {
-              "id": "view",
+              "id": "privacy-view",
               "type": "stack",
-              "active": "main",
+              "active": "view",
               "children": [
                 {
-                  "id": "main",
-                  "type": "block",
-                  "content": {
-                    "tab": "active",
-                    "pane": {
-                      "header": {
-                        "content": {
-                          "mod": "t3-pane"
-                        },
-                        "reveal": "always",
-                        "height": 28,
-                        "position": "top"
-                      },
+                  "id": "view",
+                  "type": "stack",
+                  "active": "main",
+                  "children": [
+                    {
+                      "id": "main",
+                      "type": "block",
+                      "content": {
+                        "tab": "active",
+                        "pane": {
+                          "header": {
+                            "content": {
+                              "mod": "t3-pane"
+                            },
+                            "reveal": "always",
+                            "height": 28,
+                            "position": "top"
+                          },
+                          "background": "background",
+                          "border": {
+                            "width": 2,
+                            "color": "background"
+                          },
+                          "focus": {
+                            "width": 2,
+                            "color": "background"
+                          },
+                          "radius": 8,
+                          "gap": 8,
+                          "lone": true
+                        }
+                      }
+                    },
+                    {
+                      "id": "agent",
+                      "type": "block",
+                      "content": { "agent": "focused" },
                       "background": "background",
-                      "border": {
-                        "width": 2,
-                        "color": "background"
-                      },
-                      "focus": {
-                        "width": 2,
-                        "color": "background"
-                      },
-                      "radius": 8,
-                      "gap": 8,
-                      "lone": true
+                      "radius": 8
                     }
-                  }
-                },
-                {
-                  "id": "agent",
-                  "type": "block",
-                  "content": { "agent": "focused" },
-                  "background": "background",
-                  "radius": 8
+                  ]
                 },
                 {
                   "id": "privacy-cover",

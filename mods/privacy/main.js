@@ -4,28 +4,34 @@
 // "privacy.toggle" in keys.json flips it from the keyboard.
 //
 // The terminal shows what it shows, so while on, the stack holding the layout's `privacy-cover` block shows that block
-// (this mod with `cover`: what is hidden, and the agents' statuses) in place of the terminal, and the tab bar (`tabs`)
-// hides. Nothing stops: the terminals and agents run on, and off brings back the child the stack showed before.
+// (this mod with `cover`: what is hidden, and the agents' statuses) in place of the terminal, and the stack holding
+// `privacy-tabs` shows that one (this mod with `tabs`: the same tabs, their names masked) in place of the tab bar.
+// The cover's stack wraps the terminal's own: Herdr brings the focused terminal's block back in its nearest stack,
+// so a cover beside it would last a moment. Nothing stops: the terminals and agents run on, and off brings back what
+// each stack showed before.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, layout, nextCommand, props, run, setShared, shared, theme } from "herdr";
+import { agents, layout, nextCommand, props, run, setShared, shared, spaces, theme } from "herdr";
 import { recordFailures } from "./handoff.js";
-import { PRIVACY, animatePrivacy } from "./privacy.js";
+import { PRIVACY, animatePrivacy, mask } from "./privacy.js";
 
 // Held this long, a press peeks instead of toggling.
 const HOLD_MS = 350;
+// Each stack's stand-in, and what it shows otherwise when the layout says nothing.
+const STANDINS = [["privacy-cover", "back"], ["privacy-tabs", "backTabs"]];
 const COVER = "privacy-cover";
-const TABS = "tabs";
 const COUNTED = [["blocked", "need you"], ["working", "working"], ["done", "done"], ["idle", "idle"]];
 
 const state = () => shared(PRIVACY) ?? {};
 
-// The layout's stack that holds the cover, as the live layout has it: { id, active }, or null without one.
-function coverStack() {
+// The layout's stack that holds `child`, as the live layout has it: { id, active, first }, or null without one.
+function stackOf(child) {
   const walk = (node) => {
     if (!node || typeof node !== "object") return null;
     const kids = Array.isArray(node.children) ? node.children : [];
-    if (node.type === "stack" && kids.some((c) => c?.id === COVER)) return { id: node.id, active: node.active ?? kids[0]?.id };
+    if (node.type === "stack" && kids.some((c) => c?.id === child)) {
+      return { id: node.id, active: node.active ?? kids[0]?.id, first: kids.find((c) => c?.id !== child)?.id };
+    }
     for (const c of kids) {
       const found = walk(c);
       if (found) return found;
@@ -35,16 +41,14 @@ function coverStack() {
   return walk(layout());
 }
 
-const hasNode = (id) => JSON.stringify(layout() ?? {}).includes(`"id":"${id}"`);
-
-// Shows the cover over the terminal (`hide`), or what the stack showed before.
+// Shows the stand-ins (`hide`), or what their stacks showed before.
 function cover(hide) {
-  const stack = coverStack();
-  if (stack) {
-    if (hide && stack.active !== COVER) setShared(PRIVACY, { ...state(), back: stack.active });
-    run("layout.select", { stack: stack.id, child: hide ? COVER : state().back ?? "main" });
+  for (const [child, key] of STANDINS) {
+    const stack = stackOf(child);
+    if (!stack) continue;
+    if (hide && stack.active !== child) setShared(PRIVACY, { ...state(), [key]: stack.active });
+    run("layout.select", { stack: stack.id, child: hide ? child : state()[key] ?? stack.first });
   }
-  if (hasNode(TABS)) run(hide ? "layout.hide" : "layout.show", { id: TABS });
 }
 
 function toggle() {
@@ -62,9 +66,9 @@ export default class Privacy extends View {
   init(_props, cx) {
     this.pressed = 0;
     this.peeking = false;
-    if (props()?.cover) return;
+    if (props()?.cover || props()?.tabs) return;
     // On after a restart: the layout may have come back without the cover.
-    if (state().on && coverStack()?.active !== COVER) cover(true);
+    if (state().on && stackOf(COVER)?.active !== COVER) cover(true);
     cx.spawn(async () => {
       for (;;) {
         const c = String(await nextCommand()).split(".").pop();
@@ -94,7 +98,7 @@ export default class Privacy extends View {
   }
 
   render(cx) {
-    return recordFailures("privacy", () => (props()?.cover ? this.cover() : this.eye(cx)));
+    return recordFailures("privacy", () => (props()?.cover ? this.cover() : props()?.tabs ? this.tabs(cx) : this.eye(cx)));
   }
 
   eye(cx) {
@@ -124,6 +128,41 @@ export default class Privacy extends View {
         .on_mouse_up("left", () => this.release())
         .on_hover((over) => { if (!over) this.release(); })
         .child(svg(`mods/privacy/${on ? "eye-off" : "eye"}.svg`).size(15)));
+  }
+
+  // In the tab bar's place: the shown space's tabs, each name masked, its status and the active one kept.
+  tabs(cx) {
+    animatePrivacy(this, cx);
+    const t = theme();
+    const space = spaces().find((s) => s.active);
+    const shown = (space?.tabs ?? []).filter((tab) => !tab.settled || tab.active);
+    return h_flex()
+      .id("privacy-tabs")
+      .size_full()
+      .pl(8)
+      .gap(4)
+      .items_center()
+      .overflow_x_hidden()
+      .children(shown.map((tab) => h_flex()
+        .id(`privacy-tab-${tab.id}`)
+        .h(28)
+        .min_w(0)
+        .max_w(220)
+        .px(10)
+        .gap(7)
+        .flex_shrink(1)
+        .items_center()
+        .rounded(7)
+        .cursor_pointer()
+        .text_size(12.5)
+        .text_color(tab.active ? t.foreground : t.muted)
+        .when(tab.active, (el) => el.bg(t.raised))
+        .when(!tab.active, (el) => el.hover((s) => s.bg(t.hover)))
+        .role("tab")
+        .accessibility_label(`Tab ${tab.index}`)
+        .on_click(() => run("tab.select", { id: tab.id }))
+        .when(Boolean(tab.status), (el) => el.child(div().size(7).flex_none().rounded_full().bg(t[tab.status] ?? t.dim)))
+        .child(div().min_w(0).truncate().child(mask(tab.name)))));
   }
 
   // In the terminal's place: that it is hidden, how to bring it back, and how the agents are doing.
