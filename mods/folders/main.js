@@ -1875,7 +1875,7 @@ export default class Spaces extends View {
         cx.notify();
       })
       .child(svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(14).flex_none())
-      .when(!collapsed, el => el.child(div().flex_1().min_w(0).truncate().child(m ?? "This computer"))
+      .when(!collapsed, el => el.child(div().flex_1().min_w(0).truncate().child(mask(m) ?? "This computer"))
         .when(!connected, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
         .when(connected, el => el.child(tool(`machine-folder-${m ?? "local"}`, "New folder here", "folder-plus", () => this.newFolder(m))))
         .when(connected, el => el.child(tool(`machine-add-${m ?? "local"}`, "New space here", "plus", () => newSpaceIn(m, null))))
