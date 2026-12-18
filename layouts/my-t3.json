@@ -147,6 +147,13 @@
                   "content": { "agent": "focused" },
                   "background": "background",
                   "radius": 8
+                },
+                {
+                  "id": "privacy-cover",
+                  "type": "block",
+                  "content": { "mod": "privacy", "props": { "cover": true } },
+                  "background": "background",
+                  "radius": 8
                 }
               ]
             }
