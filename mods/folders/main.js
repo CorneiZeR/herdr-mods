@@ -113,7 +113,9 @@ async function expand(machine, path) {
 }
 
 // Herdr's `space.new` starts a space without `folder` in the focused terminal's folder, whatever project that is,
-//  so a folder's space starts in its start folder, else where a space of that folder works, else in home.
+//  so a folder's space starts in its start folder, else where a space of that folder works, else in the machine's
+//  default start folder (`start` in its folders file, home unless set). A space in no folder starts there too:
+//  without it, New space opened in whichever project the focused terminal was in.
 async function startFolder(machine, id) {
   const f = folders(machine), path = id && f.list.find((x) => x.id === id)?.path;
   if (path) return expand(machine, path).catch(() => null);
@@ -121,8 +123,11 @@ async function startFolder(machine, id) {
   const ps = panes(), member = id && spaces().find((s) => (s.machine ?? null) === machine && folderOf(s, f, ps) === id);
   if (member) return place(member, ps);
 
-  return id || machine ? expand(machine, "~") : null;
+  return expand(machine, defaultStart(f)).catch(() => null);
 }
+
+// Where a space in no folder starts: the folders file's `start`, else home.
+const defaultStart = (f) => (typeof f?.start === "string" && f.start.trim()) || "~";
 
 // A folder's environment file (`env` on its `list` entry), a path on its machine that the Claude Code chats Restore starts
 //  and the first shell of a space New space here opens read first, for an API key or a CLAUDE_CONFIG_DIR. Only the path is
@@ -148,7 +153,8 @@ const withEnv = (file, argv = null) => (!file ? argv
 async function newSpaceIn(machine, id, start = {}) {
   const folder = await startFolder(machine, id);
   if (folder && !(await isFolder(machine, folder))) {
-    notify({ title: "Can't make a space there", body: `${folder} is not a folder. Fix it in Edit folder.`, level: "error" });
+    const fix = id ? "Fix it in Edit folder." : `Fix \`start\` in ${FILE}${machine ? ` on ${machine}` : ""}.`;
+    notify({ title: "Can't make a space there", body: `${folder} is not a folder. ${fix}`, level: "error" });
     return;
   }
   const env = await envFile(machine, id);
