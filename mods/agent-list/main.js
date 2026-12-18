@@ -229,7 +229,7 @@ export default class Agents extends View {
         .gap(8)
         .rounded(8)
         .items_center()
-        .role("checkbox").accessibility_label("Priority inside groups")
+        .role("check_box").accessibility_label("Priority inside groups")
         .text_color(on === "priority" ? t.dim : t.foreground)
         .when(on !== "priority", el => el.hover(s => s.bg(t.hover)).on_click(() => setShared("agents.sort.inner", innerPriority() ? null : "priority")))
         .child(svg("mods/workspace-chrome/clock.svg").size(14).flex_none().text_color(t.muted))
