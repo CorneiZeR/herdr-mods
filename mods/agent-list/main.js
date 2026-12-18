@@ -1,6 +1,7 @@
 // Agents in priority, grouped or recent-activity views; a parent reads with its sub-agents (tree.js).
 // A viewed done agent stays in Done until left. An agent marked as waiting on a reply
-// from someone else sits in a Waiting group at the bottom until it works again.
+// from someone else sits in a Waiting group at the bottom until it works again. An agent the
+// folders mod resumed after a loss, cut off mid-turn, reads as needing you until it works again.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -34,6 +35,12 @@ const RECENT = [
 const WAITING = "agents.waiting";
 // Groups that start folded: Idle, Earlier, and Waiting, which is there to be out of the way.
 const foldedAtFirst = (id) => id === "sec-1" || id === "rec-older" || id === "waiting";
+// Set by the folders mod when it resumes agents from a snapshot: { address: { why, at } }.
+const CONTINUE = "agents.continue";
+// Published here for the folders mod's snapshots: what still runs behind each idle or done agent.
+const BUSY = "agents.busy";
+// A resumed agent may flash working while Claude Code loads its chat; only work after this long counts.
+const SETTLE_MS = 15000;
 // Off the whole numbers, so each stored `sec-<rank>` fold stays on its section.
 const BACKGROUND = 1.5;
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", [BACKGROUND]: "Background", 1: "Idle" };
@@ -87,6 +94,14 @@ export default class Agents extends View {
 
       this.background = found;
       this.workflows = running;
+      // What runs behind an idle or done agent, in one line, for the snapshots the folders mod takes.
+      const busy = {};
+      for (const agent of agents()) {
+        if (agent.status !== "idle" && agent.status !== "done") continue;
+        const parts = [found[agent.address], ...(running[agent.address] ?? []).map(([flow, done]) => `${flow} ${done}`)].filter(Boolean);
+        if (parts.length) busy[agent.address] = parts.join(", ");
+      }
+      setShared(BUSY, busy);
       cx.notify();
     });
   }
@@ -108,18 +123,23 @@ export default class Agents extends View {
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
   // finished agent turns done into idle, and looking isn't the agent doing anything.
-  // An agent marked waiting that starts working was answered, so it is waiting no more.
+  // An agent marked waiting that starts working was answered, so it is waiting no more; a resumed
+  // agent marked to be continued that works again, once it settled, was continued.
   track(list, now) {
     let dirty = false;
     const answered = [];
+    const continued = [];
     for (const a of list) {
       const s = a.status === "done" ? "idle" : a.status;
+      const mark = this.continuing[a.address];
+      if (s === "working" && mark && now - mark.at > SETTLE_MS) continued.push(a.address);
       if (this.changed[a.address]?.s === s) continue;
       if (s === "working" && this.changed[a.address] && a.address in this.waiting) answered.push(a.address);
       this.changed[a.address] = { s, at: now };
       dirty = true;
     }
     if (answered.length) this.setWaiting(answered, false);
+    if (continued.length) this.dropContinue(continued);
     if (!dirty) return;
     // Gone and old: the list alone is empty right after a start.
     const listed = new Set(list.map((a) => a.address));
@@ -161,6 +181,21 @@ export default class Agents extends View {
     this.overPin = null;
   }
 
+  get continuing() {
+    return shared(CONTINUE) ?? {};
+  }
+
+  // Marked to be continued and not working: drawn as blocked, so it sits in Needs you with its mark.
+  toContinue(a) {
+    return Boolean(this.continuing[a.address]) && a.status !== "working";
+  }
+
+  dropContinue(addresses) {
+    const next = { ...this.continuing };
+    for (const a of addresses) delete next[a];
+    setShared(CONTINUE, next);
+  }
+
   // Drops pins and fold choices of agents that ended. Only for machines the list has heard from:
   // right after a start, or while a machine connects, its agents aren't listed yet.
   prune(all) {
@@ -171,6 +206,8 @@ export default class Agents extends View {
     if (kept.length !== this.pins.length) this.setPins(kept);
     const over = Object.keys(this.waiting).filter((p) => heard.has(machine(p)) && !live.has(p));
     if (over.length) this.setWaiting(over, false);
+    const done = Object.keys(this.continuing).filter((p) => heard.has(machine(p)) && !live.has(p));
+    if (done.length) this.dropContinue(done);
     // Group headers (sp-…, fo-…, sec-…, rec-…, pinned, waiting) fold under the same store; only agents' entries end.
     const ended = Object.keys(this.folded).filter((k) => !/^(sp-|fo-|sec-|rec-|pinned$|waiting$)/.test(k) && heard.has(machine(k)) && !live.has(k));
     for (const k of ended) delete this.folded[k];
@@ -367,11 +404,11 @@ export default class Agents extends View {
     const under = subAgents(list, all);
     const kidsOf = new Map(list.map((a) => [a.address, under(a.address)]));
     // As shown: its own word with its sub-agents'. Sorted, a viewed done agent keeps Done.
-    const own = (a) => ownStatus(a.status, a.address, all);
+    const own = (a) => (this.toContinue(a) ? "blocked" : ownStatus(a.status, a.address, all));
     const shownStatus = (a) => treeStatus(own(a), kidsOf.get(a.address));
     const busy = (a) => Boolean(this.background[a.address]) || (this.workflows[a.address] ?? []).length > 0;
     const rankWithBackground = (a, rank) => ((rank === RANK.idle || rank === RANK.done) && busy(a) ? BACKGROUND : rank);
-    const urgency = new Map(list.map((a) => [a.address, rankWithBackground(a, RANK[treeStatus(ownStatus(this.word(a), a.address, all), kidsOf.get(a.address))] ?? 0)]));
+    const urgency = new Map(list.map((a) => [a.address, rankWithBackground(a, RANK[treeStatus(this.toContinue(a) ? "blocked" : ownStatus(this.word(a), a.address, all), kidsOf.get(a.address))] ?? 0)]));
     const rankOf = (a) => urgency.get(a.address);
     const urgent = (x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq;
     if (byPriority) list = [...list].sort(urgent);
@@ -548,7 +585,7 @@ export default class Agents extends View {
           // The time and the pin share one slot at least the pin's width, so hovering moves nothing else.
           .child(this.hovered === a.address ? pin
             : h_flex().id(`when-${a.address}`).min_w(20).flex_none().justify_end().text_size(11).text_color(t.dim).when(Boolean(when), el => el.child(duration(now - when))))
-          .child(this.status(t, { status: st }, fromKid ? " (sub-agent)" : "").id(`status-${a.address}`)));
+          .child(this.status(t, { status: st }, fromKid ? " (sub-agent)" : this.toContinue(a) ? ` (to continue: ${this.continuing[a.address].why})` : "").id(`status-${a.address}`)));
     };
 
     // Groups in list order: spaces (grouped), folders (byFolder), priority sections or recent-activity
