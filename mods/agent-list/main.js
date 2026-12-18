@@ -372,7 +372,7 @@ export default class Agents extends View {
       .children(RING.filter((r) => stats.sections[r]).map((r) => line(`stats-${r}`, ringColor(t, r), SECTION[r], stats.sections[r])))
       .when(stats.spaces.length > 0, (el) => el
         .child(div().px(8).pt(10).pb(4).text_size(11).text_color(t.dim).child("By space"))
-        .children(stats.spaces.slice(0, 8).map(([name, n], i) => line(`stats-space-${i}`, t.input, name || "No name", n))));
+        .children(stats.spaces.slice(0, 8).map(([name, n], i) => line(`stats-space-${i}`, t.input, mask(name) || "No name", n))));
   }
 
   peek(addr) {
