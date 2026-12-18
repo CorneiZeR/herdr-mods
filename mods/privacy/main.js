@@ -11,9 +11,10 @@
 // each stack showed before.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, layout, nextCommand, props, run, setShared, shared, spaces, theme } from "herdr";
+import { agents, layout, nextCommand, panes, props, run, setShared, shared, spaces, theme } from "herdr";
 import { recordFailures } from "./handoff.js";
-import { PRIVACY, animatePrivacy, mask } from "./privacy.js";
+import { ANIMATE_MS, PRIVACY, animatePrivacy, coverOpacity, mask } from "./privacy.js";
+import { namer } from "./name.js";
 
 // Held this long, a press peeks instead of toggling.
 const HOLD_MS = 350;
@@ -51,10 +52,14 @@ function cover(hide) {
   }
 }
 
-function toggle() {
-  const on = !state().on;
-  setShared(PRIVACY, { ...state(), on, at: Date.now(), peek: false });
-  cover(on);
+// On: the stand-ins show at once and the names scramble in them. Off: they stay while the names scramble back,
+// then the real tab bar and terminal return.
+function toggle(cx) {
+  const on = !state().on, at = Date.now();
+  setShared(PRIVACY, { ...state(), on, at, peek: false });
+  if (on) return cover(true);
+  if (!cx?.timer) return cover(false);
+  cx.timer.after(ANIMATE_MS, () => { if (!state().on && state().at === at) cover(false); });
 }
 
 function peek(on) {
@@ -69,10 +74,10 @@ export default class Privacy extends View {
     if (props()?.cover || props()?.tabs) return;
     // On after a restart: the layout may have come back without the cover.
     if (state().on && stackOf(COVER)?.active !== COVER) cover(true);
-    cx.spawn(async () => {
+    cx.spawn(async (cx) => {
       for (;;) {
         const c = String(await nextCommand()).split(".").pop();
-        if (c === "toggle") toggle();
+        if (c === "toggle") toggle(cx);
       }
     });
   }
@@ -88,17 +93,17 @@ export default class Privacy extends View {
     });
   }
 
-  release() {
+  release(cx) {
     if (!this.pressed) return;
     this.pressed = 0;
     if (this.peeking) {
       this.peeking = false;
       peek(false);
-    } else toggle();
+    } else toggle(cx);
   }
 
   render(cx) {
-    return recordFailures("privacy", () => (props()?.cover ? this.cover() : props()?.tabs ? this.tabs(cx) : this.eye(cx)));
+    return recordFailures("privacy", () => (props()?.cover ? this.cover(cx) : props()?.tabs ? this.tabs(cx) : this.eye(cx)));
   }
 
   eye(cx) {
@@ -125,8 +130,8 @@ export default class Privacy extends View {
         .when(on, (el) => el.bg(t.selected))
         .hover((s) => s.bg(t.hover).text_color(on ? t.accent : t.foreground))
         .on_mouse_down("left", (_e, cx) => this.press(cx))
-        .on_mouse_up("left", () => this.release())
-        .on_hover((over) => { if (!over) this.release(); })
+        .on_mouse_up("left", (_e, cx) => this.release(cx))
+        .on_hover((over, cx) => { if (!over) this.release(cx); })
         .child(svg(`mods/privacy/${on ? "eye-off" : "eye"}.svg`).size(15)));
   }
 
@@ -136,6 +141,13 @@ export default class Privacy extends View {
     const t = theme();
     const space = spaces().find((s) => s.active);
     const shown = (space?.tabs ?? []).filter((tab) => !tab.settled || tab.active);
+    // As t3-tabs names a tab: its name if someone named it, else its lead pane, the agent in it or its first pane.
+    const name = namer(), all = agents(), ps = panes();
+    const label = (tab) => {
+      if (tab.named) return tab.name;
+      const lead = all.find((a) => a.tab === tab.id) ?? ps.find((p) => p.tab === tab.id);
+      return lead ? name(lead) : "Terminal";
+    };
     return h_flex()
       .id("privacy-tabs")
       .size_full()
@@ -162,11 +174,12 @@ export default class Privacy extends View {
         .accessibility_label(`Tab ${tab.index}`)
         .on_click(() => run("tab.select", { id: tab.id }))
         .when(Boolean(tab.status), (el) => el.child(div().size(7).flex_none().rounded_full().bg(t[tab.status] ?? t.dim)))
-        .child(div().min_w(0).truncate().child(mask(tab.name)))));
+        .child(div().min_w(0).truncate().child(mask(label(tab))))));
   }
 
   // In the terminal's place: that it is hidden, how to bring it back, and how the agents are doing.
-  cover() {
+  cover(cx) {
+    animatePrivacy(this, cx);
     const t = theme();
     const all = agents();
     const counts = COUNTED.map(([status, word]) => [status, word, all.filter((a) => a.status === status).length]).filter(([, , n]) => n > 0);
@@ -177,6 +190,7 @@ export default class Privacy extends View {
       .justify_center()
       .gap(14)
       .bg(t.background)
+      .opacity(coverOpacity())
       .text_color(t.muted)
       .child(h_flex().size(64).items_center().justify_center().rounded_full().bg(t.raised).text_color(t.accent)
         .child(svg("mods/privacy/eye-off.svg").size(28)))
@@ -190,7 +204,7 @@ export default class Privacy extends View {
       .child(h_flex().pt(10).gap(10).items_center()
         .child(div().id("privacy-show").px(12).py(6).rounded(6).bg(t.raised).text_size(12.5).text_color(t.foreground).cursor_pointer()
           .hover((s) => s.bg(t.hover)).role("button").accessibility_label("Show everything")
-          .on_click(() => toggle()).child("Show everything"))
+          .on_click((_e, cx) => toggle(cx)).child("Show everything"))
         .child(div().text_size(12).text_color(t.dim).child("or hold the eye to peek · ⌘⇧H")));
   }
 }
