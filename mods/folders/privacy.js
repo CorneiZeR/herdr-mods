@@ -1,12 +1,14 @@
 // Privacy mode: the eye of the privacy mod sets the shared state `privacy` ({ on, at, peek }), and every mod that
 // draws names runs them through mask(): while on, a name reads as dots, a run of them as long as a hash of the name
 // says (4 to 10), so neither its letters nor its length give it away. Statuses, colors, counts and times stay.
-// Turning it on or off scrambles the names for ANIMATE_MS, left to right, into their new form.
+// Turning it on takes ANIMATE_MS in two halves: a sweep covers the name with cipher glyphs at its full length, then
+// the glyphs are retyped as the shorter run of dots. Turning it off plays the same backwards: the dots grow into
+// glyphs as long as the name, then a sweep uncovers its letters.
 // The same file is in every mod that masks; `just lint` fails when the copies differ.
 import { shared } from "herdr";
 
 export const PRIVACY = "privacy";
-export const ANIMATE_MS = 500;
+export const ANIMATE_MS = 900;
 const FRAME_MS = 40;
 const GLYPHS = "▖▗▘▙▚▛▜▝▞▟░▒▓";
 
@@ -32,16 +34,40 @@ function scramble() {
   return since >= 0 && since < ANIMATE_MS ? since / ANIMATE_MS : null;
 }
 
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+
 // A name as privacy mode shows it. Anything not a non-empty string passes through.
 export function mask(text) {
   if (typeof text !== "string" || !text) return text;
   const p = scramble();
   if (p === null) return hidden() ? dots(text) : text;
-  // Each place settles into its new form once the sweep passes it; until then it flickers.
-  const target = state().on ? dots(text) : text;
-  const frame = Math.floor((Date.now() - state().at) / FRAME_MS);
-  const seed = hash(text);
-  return [...target].map((c, i, all) => (c === " " || i / all.length < p ? c : GLYPHS[(seed + i * 7 + frame) % GLYPHS.length])).join("");
+  const s = state(), seed = hash(text), frame = Math.floor((Date.now() - s.at) / FRAME_MS);
+  const glyph = (i) => GLYPHS[(seed + i * 7 + frame) % GLYPHS.length];
+  const letters = [...text], short = dots(text).length;
+  // On runs forwards through the two halves; off runs the same frames backwards.
+  const q = s.on ? p : 1 - p;
+  if (q < 0.5) {
+    // The sweep, at the name's full length: on, glyphs cover the letters from the left; off, the letters come back
+    // from the left.
+    if (s.on) {
+      const covered = ease(q / 0.5) * letters.length;
+      return letters.map((c, i) => (c === " " || i >= covered ? c : glyph(i))).join("");
+    }
+    const shown = ease((0.5 - q) / 0.5) * letters.length;
+    return letters.map((c, i) => (c === " " || i < shown ? c : glyph(i))).join("");
+  }
+  // The retyping: the glyphs shrink to the run of dots, turning into dots from the left.
+  const k = ease((q - 0.5) / 0.5);
+  const length = Math.round(letters.length + (short - letters.length) * k);
+  const typed = Math.round(short * k);
+  return Array.from({ length }, (_, i) => (i < typed ? "•" : glyph(i))).join("");
+}
+
+// How much of the cover shows, 0 to 1: it fades in over the first half of turning on, out over the second of off.
+export function coverOpacity() {
+  const p = scramble();
+  if (p === null) return hidden() ? 1 : 0;
+  return state().on ? Math.min(1, ease(p / 0.5)) : Math.max(0, 1 - ease(Math.max(0, p - 0.5) / 0.5));
 }
 
 // A name's first letter for an avatar tile; hidden, a dot.
