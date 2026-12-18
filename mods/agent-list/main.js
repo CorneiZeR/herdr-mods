@@ -11,6 +11,7 @@ import { background, bottom, workflows } from "./footer.js";
 import { namer } from "./name.js";
 import { kidStatus, ownStatus, subAgents, treeStatus } from "./tree.js";
 import { recordFailures } from "./handoff.js";
+import { animatePrivacy, mask } from "./privacy.js";
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
@@ -312,7 +313,7 @@ export default class Agents extends View {
     const groups = new Map();
     for (const a of list) {
       const name = labels.get(a.address) ?? "";
-      if (!groups.has(name)) groups.set(name, { id: `fo-${name}`, label: name || "No folder", status: null, members: [] });
+      if (!groups.has(name)) groups.set(name, { id: `fo-${name}`, label: mask(name) || "No folder", status: null, members: [] });
       groups.get(name).members.push(a);
     }
     const place = (name) => (name === "" ? Infinity : order.includes(name) ? order.indexOf(name) : order.length);
@@ -437,6 +438,7 @@ export default class Agents extends View {
   }
 
   render(cx) {
+    animatePrivacy(this, cx);
     return recordFailures("agent-list", () => this.draw(cx));
   }
 
@@ -546,8 +548,9 @@ export default class Agents extends View {
     };
 
     // A row's detail is what the agent is on, as the inbox, tabs and pane headers name it.
-    const label = namer();
-    const detail = new Map(list.map(a => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
+    // Privacy mode masks every name a row or header shows; statuses, counts and times stay.
+    const named = namer(), label = (a) => mask(named(a));
+    const detail = new Map(list.map(a => [a.address, /^\d+$/.test(named(a)) ? null : label(a)]));
     const seen = {};
     for (const a of list) { const k = `${a.space_name}\u0000${detail.get(a.address) ?? ""}`; seen[k] = (seen[k] ?? 0) + 1; }
     for (const a of list) {
@@ -557,6 +560,7 @@ export default class Agents extends View {
     const row = (a, i, subs = []) => {
       const pic = icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
+      const space = mask(a.space_name);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       const st = shownStatus(a);
@@ -582,8 +586,8 @@ export default class Agents extends View {
       // A row leads with what the agent is on; an automatic tab number says nothing.
       // Without a space header above (priority, folder, recent, pinned, waiting) the space follows, dim, and gives way first.
       const full = !bySpace || isPinned || parked(a);
-      const name = full ? more ?? (a.space_name || label(a)) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
-      const where = full && more && a.space_name && a.space_name !== more ? a.space_name : null;
+      const name = full ? more ?? (space || label(a)) : more ?? (/^\d+$/.test(named(a)) ? a.program?.name || label(a) : label(a));
+      const where = full && more && space && space !== more ? space : null;
       // Its sub-agents' word, when it isn't its own, is marked as theirs.
       const fromKid = st !== own(a);
       // Waiting, the time says how long since it was marked.
@@ -638,13 +642,13 @@ export default class Agents extends View {
         .child(h_flex().flex_1().min_w(0).gap(8).items_center()
           .child(div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(name))
           .when(Boolean(where), el => el.child(div().flex_1().flex_shrink(1000).min_w(0).truncate().text_size(12).text_color(t.dim).child(where))))
-        .when(Boolean(machine), el => el.child(div().text_size(11).text_color(t.dim).child(machine)))
+        .when(Boolean(machine), el => el.child(div().text_size(11).text_color(t.dim).child(mask(machine))))
         .child(h_flex().id(`controls-${a.address}`).flex_none().items_center().gap(4)
           .when(subs.length > 0, el => el.child(fold(a, subs)))
           .when((st === "idle" || st === "done") && Boolean(this.background[a.address]), el => el.child(div().id(`bg-${a.address}`).text_size(11).text_color(t.working).child(this.background[a.address])))
           // The name gives way first, so the row's own name and the steps done stay readable.
           .children((this.workflows[a.address] ?? []).map(([flow, done], index) => h_flex().id(`wf-${a.address}-${index}`).min_w(0).gap(4).text_size(11).text_color(t.working)
-            .child(div().min_w(0).max_w(90).truncate().child(flow))
+            .child(div().min_w(0).max_w(90).truncate().child(mask(flow)))
             .child(div().flex_none().child(done))))
           // The time and the pin share one slot at least the pin's width, so hovering moves nothing else.
           .child(this.hovered === a.address ? pin
@@ -661,7 +665,7 @@ export default class Agents extends View {
       const recent = byRecent ? recentOf(a) : null;
       const id = byPriority ? `sec-${r}` : byRecent ? recent.id : `sp-${a.space}`;
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(a);
-      else groups.push({ id, label: byPriority ? SECTION[r] : byRecent ? recent.label : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : byRecent ? recent.status : null, members: [a] });
+      else groups.push({ id, label: byPriority ? SECTION[r] : byRecent ? recent.label : mask(a.space_name) || "", status: byPriority ? SECTION_STATUS[r] : byRecent ? recent.status : null, members: [a] });
     }
     if (waiting.length) groups.push({ id: "waiting", label: "Waiting", status: null, members: waiting });
 

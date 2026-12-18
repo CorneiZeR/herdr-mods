@@ -19,6 +19,7 @@ import { v_flex, h_flex, InputState, Input, SliderState, Slider, SliderTrack, Sl
 import * as herdr from "herdr";
 import { run, openOverlay, closeOverlay, props, exec, hc, theme, watchFolder, window, pickFolder, home, nextCommand, notify } from "herdr";
 import { recordFailures } from "./handoff.js";
+import { animatePrivacy, mask, maskInitial } from "./privacy.js";
 import { UPDATE, announceInstalled, autoUpdating, checkUpdate, install, setAutoUpdate, startChecking, stopChecking, updatePrompt } from "./update.js";
 import { CONTINUE, EVERY, KEEP, counts, listSnapshots, needsContinuing, notRunning, resumeArgv, resumeLine, runningSessions, setSnapshotSettings, snapshotSettings, startSnapshots } from "./snapshots.js";
 
@@ -1643,7 +1644,7 @@ export default class Spaces extends View {
     if (collapsed) return head.justify_center().child(tile);
     return head
       .child(tile)
-      .child(div().flex_1().min_w(0).truncate().font_medium().child(f.name))
+      .child(div().flex_1().min_w(0).truncate().font_medium().child(mask(f.name)))
       // Folded, it still says when something in it is running or needs you.
       .when(f.folded && status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.working).spin(900)))
       .when(f.folded && Boolean(status) && status !== "working", (el) => el.child(div().flex_none().text_color(tone(t, status)).child(glyph(status))))
@@ -1929,7 +1930,7 @@ export default class Spaces extends View {
       .items_center()
       .text_size(11)
       .text_color(t.dim)
-      .when(Boolean(where), (el) => el.child(div().min_w(0).truncate().child(where)))
+      .when(Boolean(where), (el) => el.child(div().min_w(0).truncate().child(mask(where))))
       .when(g.ahead > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`\u2191${g.ahead}`)))
       .when(g.behind > 0, (el) => el.child(div().id(`space-pull-${w.id}`).flex_none().px(2).rounded(4).cursor_pointer().text_color(t.ansi1)
         .hover((s) => s.bg(t.hover)).role("button").accessibility_label(`Pull ${w.name}`)
@@ -1960,7 +1961,7 @@ export default class Spaces extends View {
       .justify_center()
       .rounded(8)
       .role("button")
-      .accessibility_label(w.name)
+      .accessibility_label(mask(w.name))
       .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .on_hover((over, cx) => this.hover(w.id, over, cx))
@@ -2008,8 +2009,8 @@ export default class Spaces extends View {
             .role("button").accessibility_label(folded ? "Expand worktrees" : "Collapse worktrees")
             .on_mouse_down("left", stop).on_click(toggle)
             .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(12).text_color(t.foreground))))
-          .when(!tree && !(kids > 0 && this.hovered === w.id), el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(11).font_bold().text_color("#ffffff").child(initial(w.name))))
-          .child(div().min_w(0).max_w(150).truncate().text_color(t.foreground).child(w.name))
+          .when(!tree && !(kids > 0 && this.hovered === w.id), el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(11).font_bold().text_color("#ffffff").child(maskInitial(initial(w.name)))))
+          .child(div().min_w(0).max_w(150).truncate().text_color(t.foreground).child(mask(w.name)))
           .child(g ? this.gitTail(g, tree, w, t) : div().flex_1())
           .when(folded, el => el.child(div().id(`space-count-${w.id}`).h(20).min_w(20).px(4).flex_none().flex().items_center().justify_center().rounded(4)
             .text_size(11).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
@@ -2061,8 +2062,8 @@ export default class Spaces extends View {
       .on_hover((over, cx) => this.hover(e.id, over, cx))
       .on_mouse_down("right", (_e, cx) => { this.hovered = null; cx.notify(); openOverlay({ mod: "folders", kind: "popup", width: 230, height: 110, props: { archivedMenu: e.id, machine } }); })
       .child(h_flex().size(18).flex_none().rounded(5).bg(t.input).items_center().justify_center().text_size(11).font_bold()
-        .child(initial(e.label)))
-      .child(div().flex_1().min_w(0).truncate().child(e.label))
+        .child(maskInitial(initial(e.label))))
+      .child(div().flex_1().min_w(0).truncate().child(mask(e.label)))
       .child(this.hovered === e.id ? this.restoreTool(machine, e, t)
         : div().flex_none().text_size(11).text_color(t.dim).child(ago(e.at)));
   }
@@ -2103,7 +2104,8 @@ export default class Spaces extends View {
       .child(div().text_color(tone(t, w.status)).child(glyph(w.status)));
   }
 
-  render() {
+  render(cx) {
+    animatePrivacy(this, cx);
     return readingOnce(() => recordFailures("folders", () => this.draw()));
   }
 
