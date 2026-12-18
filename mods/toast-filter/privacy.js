@@ -63,12 +63,21 @@ export function mask(text) {
   return Array.from({ length }, (_, i) => (i < typed ? "•" : glyph(i))).join("");
 }
 
+// A toggle's progress for views that animate on their own: { on, p } with p from 0 to 1, or null when none runs.
+export function privacyProgress() {
+  const p = scramble();
+  return p === null ? null : { on: Boolean(state().on), p };
+}
+
 // How much of the cover shows, 0 to 1: it fades in over the first half of turning on, out over the second of off.
 export function coverOpacity() {
   const p = scramble();
   if (p === null) return hidden() ? 1 : 0;
-  return state().on ? Math.min(1, ease(p / 0.5)) : Math.max(0, 1 - ease(Math.max(0, p - 0.5) / 0.5));
+  // On: after the cipher has filled the screen and begun to thin (0.35), over the rest. Off: gone by 0.4.
+  return state().on ? ease(Math.min(1, Math.max(0, (p - 0.35) / 0.65))) : 1 - ease(Math.min(1, p / 0.4));
 }
+
+export { ease };
 
 // A name's first letter for an avatar tile; hidden, a dot.
 export const maskInitial = (letter) => (hidden() || scramble() !== null ? "•" : letter);

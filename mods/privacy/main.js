@@ -9,11 +9,11 @@
 // The cover's stack wraps the terminal's own: Herdr brings the focused terminal's block back in its nearest stack,
 // so a cover beside it would last a moment. Nothing stops: the terminals and agents run on, and off brings back what
 // each stack showed before.
-import { View, div, svg } from "gpui-kit";
+import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, layout, nextCommand, panes, props, run, setShared, shared, spaces, theme } from "herdr";
 import { recordFailures } from "./handoff.js";
-import { ANIMATE_MS, PRIVACY, animatePrivacy, coverOpacity, mask } from "./privacy.js";
+import { ANIMATE_MS, PRIVACY, animatePrivacy, coverOpacity, ease, mask, privacyProgress } from "./privacy.js";
 import { namer } from "./name.js";
 
 // Held this long, a press peeks instead of toggling.
@@ -21,6 +21,11 @@ const HOLD_MS = 350;
 // Each stack's stand-in, and what it shows otherwise when the layout says nothing.
 const STANDINS = [["privacy-cover", "back"], ["privacy-tabs", "backTabs"]];
 const COVER = "privacy-cover";
+// What t3-tabs sizes a tab by (Lists): its name plus TAB_CHROME, at least TAB_MIN, at most TAB_ACTIVE / TAB_FLOOR.
+const TAB_MIN = 96, TAB_FLOOR = 144, TAB_ACTIVE = 240;
+const GLYPHS = "▖▗▘▙▚▛▜▝▞▟░▒▓";
+// The cipher that fills the terminal's place for a moment: rows of glyph runs, as long as lines of text would be.
+const ROWS = 60;
 const COUNTED = [["blocked", "need you"], ["working", "working"], ["done", "done"], ["idle", "idle"]];
 
 const state = () => shared(PRIVACY) ?? {};
@@ -135,7 +140,8 @@ export default class Privacy extends View {
         .child(svg(`mods/privacy/${on ? "eye-off" : "eye"}.svg`).size(15)));
   }
 
-  // In the tab bar's place: the shown space's tabs, each name masked, its status and the active one kept.
+  // In the tab bar's place, drawn as t3-tabs draws its tabs so the swap doesn't show: the shown space's tabs, each
+  // with its program's icon, its name masked and the same status mark at its end.
   tabs(cx) {
     animatePrivacy(this, cx);
     const t = theme();
@@ -143,11 +149,23 @@ export default class Privacy extends View {
     const shown = (space?.tabs ?? []).filter((tab) => !tab.settled || tab.active);
     // As t3-tabs names a tab: its name if someone named it, else its lead pane, the agent in it or its first pane.
     const name = namer(), all = agents(), ps = panes();
-    const label = (tab) => {
-      if (tab.named) return tab.name;
-      const lead = all.find((a) => a.tab === tab.id) ?? ps.find((p) => p.tab === tab.id);
-      return lead ? name(lead) : "Terminal";
+    const lead = (tab) => all.find((a) => a.tab === tab.id) ?? ps.find((p) => p.tab === tab.id);
+    const label = (tab) => (tab.named ? tab.name : lead(tab) ? name(lead(tab)) : "Terminal");
+    const status = (tab) => {
+      const words = all.filter((a) => a.tab === tab.id).map((a) => a.status);
+      return words.includes("blocked") ? "blocked" : words.includes("done") ? "done" : words.includes("working") ? "working" : null;
     };
+    const glyph = (tab) => {
+      const p = all.find((a) => a.tab === tab.id)?.program;
+      if (p?.icon) return p.tint ? svg(p.icon).size(12).flex_none().text_color(t.muted) : image(p.icon).w(12).h(12).flex_none();
+      return svg("mods/t3-tabs/icons/terminal.svg").size(12).flex_none().text_color(t.muted);
+    };
+    const mark = (st) => {
+      if (st === "working") return svg("mods/t3-tabs/icons/circle-dashed.svg").size(12).flex_none().text_color(t.working);
+      if (st === "blocked") return div().size(14).flex_none().rounded(4).bg(`${t.blocked}26`).text_size(11).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
+      return st === "done" ? div().size(6).flex_none().rounded_full().bg(t.done) : null;
+    };
+    const fill = (on) => `${t.foreground}${on ? "12" : "0a"}`;
     return h_flex()
       .id("privacy-tabs")
       .size_full()
@@ -155,41 +173,72 @@ export default class Privacy extends View {
       .gap(4)
       .items_center()
       .overflow_x_hidden()
-      .children(shown.map((tab) => h_flex()
-        .id(`privacy-tab-${tab.id}`)
-        .h(28)
-        .min_w(0)
-        .max_w(220)
-        .px(10)
-        .gap(7)
-        .flex_shrink(1)
-        .items_center()
-        .rounded(7)
-        .cursor_pointer()
-        .text_size(12.5)
-        .text_color(tab.active ? t.foreground : t.muted)
-        .when(tab.active, (el) => el.bg(t.raised))
-        .when(!tab.active, (el) => el.hover((s) => s.bg(t.hover)))
-        .role("tab")
-        .accessibility_label(`Tab ${tab.index}`)
-        .on_click(() => run("tab.select", { id: tab.id }))
-        .when(Boolean(tab.status), (el) => el.child(div().size(7).flex_none().rounded_full().bg(t[tab.status] ?? t.dim)))
-        .child(div().min_w(0).truncate().child(mask(label(tab))))));
+      .children(shown.map((tab) => {
+        const st = status(tab);
+        return h_flex()
+          .id(`privacy-tab-${tab.id}`)
+          .h(24)
+          .min_w(TAB_MIN)
+          .max_w(tab.active ? TAB_ACTIVE : TAB_FLOOR)
+          .pl(6)
+          .pr(8)
+          .gap(2)
+          .flex_shrink(1)
+          .items_center()
+          .rounded(6)
+          .text_size(12)
+          .bg(tab.active ? fill(true) : t.chrome)
+          .text_color(tab.active ? t.foreground : t.muted)
+          .when(!tab.active, (el) => el.hover((s) => s.bg(fill(false))))
+          .role("tab")
+          .accessibility_label(`Tab ${tab.index}`)
+          .on_click(() => run("tab.select", { id: tab.id }))
+          .child(h_flex().size(16).flex_none().items_center().justify_center().child(glyph(tab)))
+          .child(div().flex_1().min_w(0).truncate().whitespace_nowrap().child(mask(label(tab))))
+          .child(div().size(16).flex_none().flex().items_center().justify_center().when(Boolean(mark(st)), (el) => el.child(mark(st))));
+      }));
   }
 
   // In the terminal's place: that it is hidden, how to bring it back, and how the agents are doing.
+  // The cipher over the cover: full right after the swap when turning on, thinning and fading as the card comes;
+  // turning off, it comes back over the fading card, and the terminal returns on it.
+  cipher(t) {
+    const progress = privacyProgress();
+    if (!progress) return null;
+    const { on, p } = progress;
+    const strength = on ? 1 - ease(Math.min(1, Math.max(0, (p - 0.15) / 0.7))) : ease(Math.min(1, Math.max(0, (p - 0.25) / 0.75)));
+    if (strength <= 0.01) return null;
+    const frame = Math.floor(Date.now() / 40);
+    const row = (i) => {
+      // Each row as long as a line might be; thinning, glyphs drop out to spaces from its end.
+      const length = 18 + ((i * 2654435761) >>> 0) % 110;
+      const kept = Math.round(length * strength);
+      let text = "";
+      for (let k = 0; k < kept; k++) text += GLYPHS[(i * 31 + k * 7 + frame) % GLYPHS.length];
+      return div().h(18).whitespace_nowrap().overflow_hidden().child(text || " ");
+    };
+    return v_flex()
+      .absolute().top(0).left(0).size_full()
+      .pt(36).px(14)
+      .overflow_hidden()
+      .font_family("monospace")
+      .text_size(13)
+      .text_color(t.muted)
+      .opacity(Math.min(1, strength * 1.2))
+      .children(Array.from({ length: ROWS }, (_, i) => row(i)));
+  }
+
   cover(cx) {
     animatePrivacy(this, cx);
     const t = theme();
+    const cipher = this.cipher(t);
     const all = agents();
     const counts = COUNTED.map(([status, word]) => [status, word, all.filter((a) => a.status === status).length]).filter(([, , n]) => n > 0);
-    return v_flex()
-      .id("privacy-cover")
+    const card = v_flex()
       .size_full()
       .items_center()
       .justify_center()
       .gap(14)
-      .bg(t.background)
       .opacity(coverOpacity())
       .text_color(t.muted)
       .child(h_flex().size(64).items_center().justify_center().rounded_full().bg(t.raised).text_color(t.accent)
@@ -206,5 +255,8 @@ export default class Privacy extends View {
           .hover((s) => s.bg(t.hover)).role("button").accessibility_label("Show everything")
           .on_click((_e, cx) => toggle(cx)).child("Show everything"))
         .child(div().text_size(12).text_color(t.dim).child("or hold the eye to peek · ⌘⇧H")));
+    return div().id("privacy-cover").relative().size_full().bg(t.background).text_color(t.muted)
+      .child(card)
+      .when(Boolean(cipher), (el) => el.child(cipher));
   }
 }
