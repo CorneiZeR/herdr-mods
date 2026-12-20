@@ -652,7 +652,12 @@ export default class Spaces extends View {
       .child(div().text_size(12.5).text_color(t.muted)
         .child(`Snapshot of ${when(lost)}${lostOne ? `: ${counts(lostOne).text}` : ""}. Restore brings each of them back in its own tab, on the chat it was on.`))
       .child(h_flex().gap(8).justify_end()
-        .child(button("snapshots-lost-later", "Not now", false, () => closeOverlay(overlay)))
+        .child(button("snapshots-lost-later", "Not now", false, () => {
+          // Answered: this snapshot is not offered again at a start. Escape and the close box leave it unanswered,
+          //  so one closed in passing comes back at the next one, its agents still running nowhere.
+          setSnapshotSettings({ declined: lost });
+          closeOverlay(overlay);
+        }))
         .child(button("snapshots-lost-restore", `Restore ${agentWord(lostOff)}`, true, () => {
           sidebarJob({ do: "snapshot-restore", at: lost });
           closeOverlay(overlay);
