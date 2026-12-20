@@ -17,6 +17,7 @@
     "ctrl-v": "terminal.paste",
     "ctrl-shift-t": "tab.new",
     "cmd-shift-t": "tab.new",
-    "cmd-shift-h": "privacy.toggle"
+    "cmd-shift-h": "privacy.toggle",
+    "alt-shift-r": "folders.snapshots"
   }
 }

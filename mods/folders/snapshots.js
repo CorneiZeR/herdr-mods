@@ -141,7 +141,7 @@ const toOffer = (list) => {
   return list.find((x) => x.at > declined && counts(x).agents > 0) ?? null;
 };
 
-// At start: if the snapshot to offer (`toOffer`) had agents that run no more, keep it aside and open the snapshots dialog
+// At start: if no agent of the snapshot to offer (`toOffer`) runs any more, keep it aside and open the snapshots dialog
 //  on its offer to restore. A toast would hide itself in seconds, and the look happens once, so a person who
 //  was not watching the screen 20 seconds after Herdr started never learned its agents were gone. Then a snapshot every `every` minutes, when anything changed.
 //  `sidebar` gives what takeSnapshot needs. Herdr lists its agents a little after it starts, so the first look waits.
@@ -158,7 +158,10 @@ export function startSnapshots(cx, sidebar) {
     const list = await listSnapshots();
     const offer = toOffer(list);
     const missing = offer ? notRunning(offer, await runningSessions()) : [];
-    if (missing.length) {
+    // Only when not one of that snapshot's agents is running. A chat closed while Herdr was up is a decision,
+    //  and the others still running say so; what a reboot, a logout or a crash of herdr-core leaves behind is
+    //  every one of them gone at once, and that is the only state worth an offer.
+    if (missing.length && missing.length === counts(offer).agents) {
       await keepAside(offer);
       const c = counts(offer);
       record({ kind: "snapshot-lost", at: offer.at, spaces: c.spaces, agents: c.agents, missing: missing.length });
