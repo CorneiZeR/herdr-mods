@@ -130,7 +130,18 @@ export function notRunning(snapshot, running) {
 
 const same = (x, y) => JSON.stringify(x?.spaces ?? null) === JSON.stringify(y?.spaces ?? null);
 
-// At start: if the newest snapshot had agents that run no more, keep it aside and open the snapshots dialog
+// The snapshot a start offers to bring back: the newest that records an agent at all, the copies kept aside
+//  included, and that was not waved away with Not now (`declined`, the `at` of the last one). Not simply the
+//  newest file, because a start takes one of what the reboot left — the tabs as bare shells, every agent gone —
+//  and such a snapshot can bring nothing back: read as the truth, it says nothing was lost. That is how a
+//  restore at 03:48 and a shutdown before the next one left the morning silent, the eleven agents of the night
+//  sitting in `lost/` unasked. A `lost/` copy counts, since the rolling count can push the original out.
+const toOffer = (list) => {
+  const declined = snapshotSettings().declined ?? 0;
+  return list.find((x) => x.at > declined && counts(x).agents > 0) ?? null;
+};
+
+// At start: if the snapshot to offer (`toOffer`) had agents that run no more, keep it aside and open the snapshots dialog
 //  on its offer to restore. A toast would hide itself in seconds, and the look happens once, so a person who
 //  was not watching the screen 20 seconds after Herdr started never learned its agents were gone. Then a snapshot every `every` minutes, when anything changed.
 //  `sidebar` gives what takeSnapshot needs. Herdr lists its agents a little after it starts, so the first look waits.
@@ -144,15 +155,17 @@ export function startSnapshots(cx, sidebar) {
     await writeSnapshot(now);
   };
   cx.timer.after(20000, (cx) => cx.spawn(async () => {
-    const newest = (await listSnapshots()).find((x) => !x.lost) ?? null;
-    const missing = newest ? notRunning(newest, await runningSessions()) : [];
+    const list = await listSnapshots();
+    const offer = toOffer(list);
+    const missing = offer ? notRunning(offer, await runningSessions()) : [];
     if (missing.length) {
-      await keepAside(newest);
-      const c = counts(newest);
-      record({ kind: "snapshot-lost", at: newest.at, spaces: c.spaces, agents: c.agents, missing: missing.length });
-      openOverlay({ mod: "folders", kind: "dialog", width: 520, props: { snapshots: true, lost: newest.at, missing: missing.length } });
+      await keepAside(offer);
+      const c = counts(offer);
+      record({ kind: "snapshot-lost", at: offer.at, spaces: c.spaces, agents: c.agents, missing: missing.length });
+      openOverlay({ mod: "folders", kind: "dialog", width: 520, props: { snapshots: true, lost: offer.at, missing: missing.length } });
     }
-    last = newest;
+    // What the next snapshot is compared against is the newest file, agents or none: the one on disk.
+    last = list.find((x) => !x.lost) ?? null;
     await tick();
     cx.timer.every(60000, (cx) => {
       if (Date.now() - looked >= snapshotSettings().every * 60000 - 1000) cx.spawn(async () => tick());
