@@ -418,9 +418,9 @@ function paintSpace(space, machine, color) {
 export default class Spaces extends View {
   init(_props, cx) {
     // As an overlay of the sidebar: a folder's menu, or the dialog editing one.
-    const { update, snapshots, folderMenu, archivedMenu, archiveMenu, spaceMenu, editSpace, git = null, folder = null, edit, machine = null, fresh = false, overlay } = props() ?? {};
+    const { update, snapshots, folderMenu, archivedMenu, archiveMenu, spaceMenu, editSpace, git = null, folder = null, edit, machine = null, fresh = false, lost = null, missing = 0, overlay } = props() ?? {};
     if (update) { this.update = { overlay }; return; }
-    if (snapshots) { this.openSnapshots(overlay, cx); return; }
+    if (snapshots) { this.openSnapshots(overlay, cx, lost, missing); return; }
     if (folderMenu) { this.folderMenu = { id: folderMenu, machine, overlay }; return; }
     if (archivedMenu) { this.archivedMenu = { id: archivedMenu, machine, overlay }; return; }
     if (archiveMenu) { this.archiveMenu = { folder, machine, overlay }; return; }
@@ -610,17 +610,18 @@ export default class Spaces extends View {
   }
 
   // The snapshots dialog: when they are taken, how many are kept, and each one with Restore.
-  openSnapshots(overlay, cx) {
-    this.snapshots = { overlay, list: null, running: {} };
+  //  `lost` is the snapshot a start found agents missing from: the dialog leads with its offer to restore them.
+  openSnapshots(overlay, cx, lost = null, missing = 0) {
+    this.snapshots = { overlay, list: null, running: {}, lost, missing };
     cx.spawn(async (cx) => {
       const list = await listSnapshots(), running = await runningSessions();
-      this.snapshots = { overlay, list, running };
+      this.snapshots = { overlay, list, running, lost, missing };
       cx.notify();
     });
   }
 
   snapshotsView(t) {
-    const { overlay, list, running } = this.snapshots;
+    const { overlay, list, running, lost = null, missing = 0 } = this.snapshots;
     const { button, choice } = dialogParts(t);
     const set = snapshotSettings();
     const minutes = (m) => (m < 60 ? `${m} min` : m % 1440 === 0 ? `${m / 1440} day` : `${m / 60} h`);
@@ -640,10 +641,27 @@ export default class Spaces extends View {
           closeOverlay(overlay);
         })));
     };
+    // The snapshot a start found agents missing from, led with so the offer cannot be missed: a count while the
+    //  list is still being read, then the snapshot's own count of agents that run nowhere.
+    const lostOne = lost === null ? null : (list ?? []).find((x) => x.at === lost) ?? null;
+    const lostOff = lostOne ? notRunning(lostOne, running).length : missing;
+    const showLost = lost !== null && lostOff > 0 && (list === null || Boolean(lostOne));
+    const agentWord = (n) => `${n} ${n === 1 ? "agent" : "agents"}`;
+    const lostBanner = () => v_flex().id("snapshots-lost").gap(8).p(12).rounded(8).border_1().border_color(t.ansi3).bg(t.raised)
+      .child(div().text_size(13).font_semibold().child(`${agentWord(lostOff)} ${lostOff === 1 ? "is" : "are"} not running`))
+      .child(div().text_size(12.5).text_color(t.muted)
+        .child(`Snapshot of ${when(lost)}${lostOne ? `: ${counts(lostOne).text}` : ""}. Restore brings each of them back in its own tab, on the chat it was on.`))
+      .child(h_flex().gap(8).justify_end()
+        .child(button("snapshots-lost-later", "Not now", false, () => closeOverlay(overlay)))
+        .child(button("snapshots-lost-restore", `Restore ${agentWord(lostOff)}`, true, () => {
+          sidebarJob({ do: "snapshot-restore", at: lost });
+          closeOverlay(overlay);
+        })));
     const escape = (ev) => { if (ev.key === "escape") closeOverlay(overlay); };
     return v_flex().id("snapshots").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
       .on_key_down(escape)
       .child(div().text_size(15).font_semibold().child("Snapshots"))
+      .when(showLost, (el) => el.child(lostBanner()))
       .child(div().text_size(12.5).text_color(t.muted).child("What is open, and the Claude Code chat of each agent, kept on this computer. Restore resumes the agents of one that are not running: after a reboot, in their own tabs."))
       .child(choice("snapshots-every", "Take one every", EVERY.map((m) => [m, minutes(m)]), set.every, (every) => setSnapshotSettings({ every })))
       .child(choice("snapshots-keep", "Keep the last", KEEP.map((m) => [m, minutes(m)]), set.keep, (keep) => setSnapshotSettings({ keep })))

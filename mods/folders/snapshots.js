@@ -13,7 +13,7 @@
 //  wears the history away. A snapshot whose agents were found not running at start is copied aside (`lost/`),
 //  out of that count, so the snapshots taken after it can't push it out.
 
-import { agents, exec, hc, notify, setShared, shared, spaces } from "herdr";
+import { agents, exec, hc, openOverlay, setShared, shared, spaces } from "herdr";
 import { record } from "./handoff.js";
 
 const DIR = '"${XDG_STATE_HOME:-$HOME/.local/state}/herdr-mods/snapshots"';
@@ -130,8 +130,9 @@ export function notRunning(snapshot, running) {
 
 const same = (x, y) => JSON.stringify(x?.spaces ?? null) === JSON.stringify(y?.spaces ?? null);
 
-// At start: if the newest snapshot had agents that run no more, keep it aside and say so in one toast whose
-//  click opens the snapshots dialog. Then a snapshot every `every` minutes, when anything changed.
+// At start: if the newest snapshot had agents that run no more, keep it aside and open the snapshots dialog
+//  on its offer to restore. A toast would hide itself in seconds, and the look happens once, so a person who
+//  was not watching the screen 20 seconds after Herdr started never learned its agents were gone. Then a snapshot every `every` minutes, when anything changed.
 //  `sidebar` gives what takeSnapshot needs. Herdr lists its agents a little after it starts, so the first look waits.
 export function startSnapshots(cx, sidebar) {
   let last = null, looked = 0;
@@ -147,9 +148,9 @@ export function startSnapshots(cx, sidebar) {
     const missing = newest ? notRunning(newest, await runningSessions()) : [];
     if (missing.length) {
       await keepAside(newest);
-      const c = counts(newest), when = new Date(newest.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const c = counts(newest);
       record({ kind: "snapshot-lost", at: newest.at, spaces: c.spaces, agents: c.agents, missing: missing.length });
-      notify({ title: `${missing.length} ${missing.length === 1 ? "agent is" : "agents are"} not running`, body: `Snapshot of ${when}: ${c.text}. Click to restore.`, level: "warning", action: { name: "folders.snapshots" } });
+      openOverlay({ mod: "folders", kind: "dialog", width: 520, props: { snapshots: true, lost: newest.at, missing: missing.length } });
     }
     last = newest;
     await tick();

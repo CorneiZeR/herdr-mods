@@ -38,7 +38,7 @@ Read https://github.com/Danipulok/herdr-mods and install it into my Herdr app, w
 - **Agents on other machines**: their spaces get a header of their own, or join the local folder whose rules match them. See Spaces.
 - **Chat bridges that group by project**: each agent terminal carries its folder's name as a Herdr label, for a bridge naming its topics. See Spaces.
 - **Staying up to date**: a toast says when a release is out, and one button installs it. See Updates.
-- **Surviving a reboot**: Herdr brings tabs back as bare shells after a reboot, a logout or a crash; the agents in them come back from a snapshot, the ones cut off mid-turn marked to continue. See Snapshots.
+- **Surviving a reboot**: Herdr brings tabs back as bare shells after a reboot, a logout or a crash; the agents in them come back from a snapshot, offered in a window at the next start, the ones cut off mid-turn marked to continue. See Snapshots.
 <!-- --8<-- [end:use-cases] -->
 
 ## Features
@@ -125,7 +125,7 @@ Read https://github.com/Danipulok/herdr-mods and install it into my Herdr app, w
 
 - Herdr keeps spaces, tabs and their terminals when its window closes, but a reboot (a macOS update), a logout or a crash of herdr-core ends every program: the tabs come back as shells in their last folder and every agent is gone, since Herdr never runs a terminal's program again.
 - So the folders mod keeps snapshots: every space and tab, and for each agent the Claude Code chat it is on (from the `sessions/<pid>.json` Claude Code writes in each `~/.claude*` config folder), its state, and what still ran behind an idle one (a shell, a monitor, a workflow). One small JSON file each; written only when something changed.
-- When Herdr starts and the newest snapshot has agents that run nowhere, one toast says how many, with the snapshot's counts (`8 spaces · 12 agents`); click it for the Snapshots dialog. That snapshot is kept aside so later ones can't push it out.
+- When Herdr starts and the newest snapshot has agents that run nowhere, the Snapshots dialog opens by itself, led by how many they are and the snapshot's counts (`8 spaces · 12 agents`), with Restore and Not now. It waits for the answer: a toast would hide itself in seconds, and the look happens once, so one taken while you were away from the screen left the agents gone with nothing said. That snapshot is kept aside so later ones can't push it out.
 - Restore resumes each of those agents (`claude --resume`, in its own config folder): in its own tab while that tab is there with a bare shell, else in a new tab of its space, else in its space made again.
 - Agents that were working, waiting on you, or running something in the background get the agents list's needs-you mark after the restore, so you know which to set going again. It goes once the agent works again.
 - The dialog sets how often a snapshot is taken (5, 15 or 30 minutes) and how much to keep (1 hour, 6 hours, a day), lists them with how many of their agents are not running, and takes one now. `herdr-app do folders.snapshots` opens it.
