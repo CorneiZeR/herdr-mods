@@ -125,11 +125,12 @@ Read https://github.com/Danipulok/herdr-mods and install it into my Herdr app, w
 
 - Herdr keeps spaces, tabs and their terminals when its window closes, but a reboot (a macOS update), a logout or a crash of herdr-core ends every program: the tabs come back as shells in their last folder and every agent is gone, since Herdr never runs a terminal's program again.
 - So the folders mod keeps snapshots: every space and tab, and for each agent the Claude Code chat it is on (from the `sessions/<pid>.json` Claude Code writes in each `~/.claude*` config folder), its state, and what still ran behind an idle one (a shell, a monitor, a workflow). One small JSON file each; written only when something changed.
-- When Herdr starts and the agents of a snapshot run nowhere, the Snapshots dialog opens by itself, led by how many they are and the snapshot's counts (`8 spaces · 12 agents`), with Restore and Not now. It waits for the answer: a toast would hide itself in seconds, and the look happens once, so one taken while you were away from the screen left the agents gone with nothing said. That snapshot is kept aside so later ones can't push it out.
+- When Herdr starts and not one agent of a snapshot is running, the Snapshots dialog opens by itself, led by how many they are and the snapshot's counts (`8 spaces · 12 agents`), with Restore and Not now. It waits for the answer: a toast would hide itself in seconds, and the look happens once, so one taken while you were away from the screen left the agents gone with nothing said. That snapshot is kept aside so later ones can't push it out.
 - The one it offers is the newest that holds an agent at all, the copies kept aside included, and not the newest file: a start takes a snapshot of what the reboot left, tabs as bare shells with every agent gone, and such a snapshot says nothing was lost. Not now answers for that snapshot and it is not offered again; Escape or the close box leave it unanswered, so it comes back at the next start while its agents are still not running.
+- A start offers nothing while any agent of that snapshot still runs: a chat closed while Herdr was up is your own decision, and the ones still running say the window was not lost. Only a reboot, a logout or a crash of herdr-core takes every one of them at once, and only that is offered.
 - Restore resumes each of those agents (`claude --resume`, in its own config folder): in its own tab while that tab is there with a bare shell, else in a new tab of its space, else in its space made again.
 - Agents that were working, waiting on you, or running something in the background get the agents list's needs-you mark after the restore, so you know which to set going again. It goes once the agent works again.
-- The dialog sets how often a snapshot is taken (5, 15 or 30 minutes) and how much to keep (1 hour, 6 hours, a day), lists them with how many of their agents are not running, and takes one now. `herdr-app do folders.snapshots` opens it.
+- The dialog sets how often a snapshot is taken (5, 15 or 30 minutes) and how much to keep (1 hour, 6 hours, a day), lists them with how many of their agents are not running, and takes one now. The clock button in the sidebar's `Spaces` heading opens it, as do `alt-shift-r` and `herdr-app do folders.snapshots`.
 
 </details>
 
@@ -155,6 +156,7 @@ Read https://github.com/Danipulok/herdr-mods and install it into my Herdr app, w
 | `alt-up`, `ctrl-shift-pageup`, `ctrl-space shift-p` | Previous space |
 | `cmd-shift-w`, `ctrl-shift-w` | Archive the front space |
 | `alt-shift-s` | New space in the front space's folder, started in its start folder, as the folder's `+` |
+| `alt-shift-r` | Open the Snapshots dialog, as the clock button in the `Spaces` heading does |
 | `cmd-shift-b` | Show or hide the sidebar (herdr-t3) |
 | `cmd-shift-a` | Switch between the tab and the agent view (herdr-t3) |
 | `cmd-shift-s` | Settle an agent in the inbox (herdr-t3) |
