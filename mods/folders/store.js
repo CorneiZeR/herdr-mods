@@ -84,7 +84,7 @@ const READ = `[ -e ${FILE} ] || exit ${MISSING}; cat ${FILE}`;
 class Broken extends Error {}
 // The keys of a folders file that hold a list, and those that hold an object.
 const LISTS = ["list", "archive"];
-const OBJECTS = ["of", "colors", "pins", "restores"];
+const OBJECTS = ["of", "colors", "pins", "restores", "vars"];
 
 // What is of the wrong shape in a parsed folders file, or `null`: checked before `migrate`, whose steps read it.
 /** @param {unknown} data */
