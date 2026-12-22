@@ -97,6 +97,8 @@ export default class Agents extends View {
     cx.timer.every(30000, (cx) => cx.notify());
     const finishes = new FinishAlerts();
     cx.timer.every(1000, (cx) => finishes.watch(cx));
+    // Off screen too: the list is not drawn while the inbox shows, and an answered agent there must still lose its Waiting mark.
+    cx.timer.every(1000, () => this.track(agents(), Date.now()));
     /** @type {Record<string, boolean>} */
     this.folded = readLocal("folded", {});
     // Each agent's last state and when it changed (ms), kept across restarts.

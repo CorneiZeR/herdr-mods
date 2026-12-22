@@ -1301,6 +1301,9 @@ const CASES = {
     host.agents = [agent("t1", "blocked", 1), agent("t2", "idle", 2)];
     host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
     const cx = gpui.context();
+    /** @type {((cx: any) => void)[]} */
+    const every = [];
+    cx.timer.every = (/** @type {number} */ _ms, /** @type {(cx: any) => void} */ fn) => { every.push(fn); return { cancel() {} }; };
     const list = new Agents();
     list.init(null, cx);
     /** @param {any} root */
@@ -1317,6 +1320,11 @@ const CASES = {
     host.agents = [agent("t1", "working", 1), agent("t2", "idle", 2)];
     const answered = groups(list.draw(cx));
     expect("The mark goes once the agent works again", [Object.keys(sharedState.get("agents.waiting") ?? {}), answered], [[], ["sec-1"]]);
+
+    sharedState.set("agents.waiting", { t2: 1 });
+    host.agents = [agent("t1", "working", 1), agent("t2", "working", 2)];
+    for (const run of every) run(cx);
+    expect("An agent answered while the list is not drawn loses its mark too", sharedState.get("agents.waiting"), {});
 
     sharedState.set("agents.waiting", { t2: 1 });
     host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "exited" }];
