@@ -542,8 +542,8 @@ export class EditDialog {
     if (this.nameMirror && part && part !== this.name.value()) this.name.set_value(part);
   }
 
-  // A field's text completed: the start folder from the folder's machine; the
-  // rules' last part the same, or as a bare name from the folders the open
+  // A field's text completed: the start folder from the folder's machine, the
+  // environment file the same with files too; the rules' last part the same, or as a bare name from the folders the open
   // spaces there work in. A part opening a "{" lists the path variables; a
   // path after one completes as written, variable kept.
   // A slower answer to an older value is dropped.
@@ -572,7 +572,8 @@ export class EditDialog {
     cx.spawn(async (cx) => {
       // A string in, a string out: `expand` passes a path with no variable and no leading "~" through.
       const full = /** @type {string} */ (await expand(machine, part));
-      const r = await exec("sh", ["-c", 'ls -d -- "$1"*/ 2>/dev/null | head -8', "sh", full], { on: machine }).catch(() => null);
+      const list = field === "env" ? 'ls -d -- "$1"*' : 'ls -d -- "$1"*/';
+      const r = await exec("sh", ["-c", `${list} 2>/dev/null | head -8`, "sh", full], { on: machine }).catch(() => null);
       if (seq !== this.hintSeq) return;
       // Each hint keeps what was typed in front ("~", "{PROJECTS_DIR}") and adds the rest of the folder found.
       /** @param {string} d */
