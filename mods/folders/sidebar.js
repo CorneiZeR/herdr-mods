@@ -14,7 +14,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, openOverlay, hc, terminals, watchFolder, home, nextCommand } from "herdr";
-import { DEPTH, JOB, agents, folders, key, layout, localId, machines, nesting, panes, pin, readSettled, readingOnce, saveFolders, setShared, shared, spaces, withParent } from "./store.js";
+import { DEPTH, JOB, agents, folders, key, layout, localId, machines, nesting, newFolder, panes, pin, readSettled, readingOnce, saveFolders, setShared, shared, spaces, withParent } from "./store.js";
 import { archive, forget } from "./archive.js";
 import { keepChats } from "./recovery.js";
 import { Repos, pull } from "./git.js";
@@ -399,13 +399,6 @@ export class Sidebar {
     });
   }
 
-  // A new folder is only made when its dialog is saved; cancelled, nothing's left.
-  /** @param {string | null} machine */
-  newFolder(machine) {
-    const id = `f${Date.now().toString(36)}`;
-    openOverlay({ mod: "folders", kind: "dialog", width: 460, props: { edit: id, machine, fresh: true } });
-  }
-
   // A folder dragged onto another goes next to it, in the folder that one sits in, when there is room under the cap.
   /**
    * @param {string | null} machine
@@ -724,7 +717,7 @@ export class Sidebar {
       .when(!collapsed, el => el.child(div().flex_1().min_w(0).truncate().child(m ?? "This computer"))
         .when(!connected, el => el.child(div().flex_none().child((machine?.state ?? "asleep").replace(/_/g, " "))))
         // This computer's are the Spaces heading's.
-        .when(connected && Boolean(m), el => el.child(this.tool(`machine-folder-${m}`, "New folder here", "mods/workspace-chrome/folder-plus.svg", t, () => this.newFolder(m))))
+        .when(connected && Boolean(m), el => el.child(this.tool(`machine-folder-${m}`, "New folder here", "mods/workspace-chrome/folder-plus.svg", t, () => newFolder(m))))
         .when(connected && Boolean(m), el => el.child(this.tool(`machine-add-${m}`, "New space here", "mods/workspace-chrome/plus.svg", t, () => newSpaceIn(m, null))))
         .child(div().size(6).rounded_full().flex_none().bg(connected ? t.ansi2 : t.dim))
         .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(12).flex_none()));
@@ -1042,7 +1035,7 @@ export class Sidebar {
       .child(h_flex().id("spaces-heading").h(32).flex_none().pl(16).pr(10).items_center().justify_between().text_size(12).font_medium().text_color(t.dim)
         .when(!collapsed, el => el.child(div().text_color(t.muted).child("Spaces")))
         .child(h_flex().gap(2)
-          .when(!collapsed, el => el.child(button("folder-new", "New folder", "folder-plus", () => this.newFolder(null))))
+          .when(!collapsed, el => el.child(button("folder-new", "New folder", "folder-plus", () => newFolder(null))))
           .child(button("space-new", "New space", "plus", () => newSpaceIn(null, null)))))
       .child(v_flex().id("space-list").flex_1().min_h(0).overflow_y_scroll()
         // Released anywhere but on a space or a folder: out of its folder.

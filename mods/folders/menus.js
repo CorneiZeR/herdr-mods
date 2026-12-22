@@ -4,7 +4,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { closeOverlay, openOverlay, run } from "herdr";
-import { folders, localId, nesting, paintFolder, paintSpace, roomInside, saveFolders, sidebarJob, spaces, withParent } from "./store.js";
+import { folders, localId, nesting, newFolder, paintFolder, paintSpace, roomInside, saveFolders, sidebarJob, spaces, withParent } from "./store.js";
 import { forget } from "./archive.js";
 import { MARK } from "./colors.js";
 import { pull } from "./git.js";
@@ -66,9 +66,7 @@ export function folderMenuView(t, menu) {
   return v_flex().id("folder-menu").size_full().p(5).gap(1).bg(t.popover).text_color(t.foreground).text_size(12.5)
     .child(h_flex().px(8).pt(6).pb(8).gap(6).items_center().children([null, ...Object.keys(MARK)].map(swatch)))
     .child(item("folder-space", "New space here", "mods/workspace-chrome/plus.svg", () => sidebarJob({ do: "new", machine, id })))
-    // A new folder is only made when its dialog is saved; cancelled, nothing's left.
-    .when(roomInside(machine, id), (el) => el.child(item("folder-folder", "New folder here", "mods/workspace-chrome/folder-plus.svg",
-      () => openOverlay({ mod: "folders", kind: "dialog", width: 460, props: { edit: `f${Date.now().toString(36)}`, machine, fresh: true, parent: id } }))))
+    .when(roomInside(machine, id), (el) => el.child(item("folder-folder", "New folder here", "mods/workspace-chrome/folder-plus.svg", () => newFolder(machine, id))))
     .child(item("folder-edit", "Edit folder…", "mods/workspace-chrome/square-pen.svg",
       () => openOverlay({ mod: "folders", kind: "dialog", width: 460, props: { edit: id, machine } })))
     .child(item("folder-delete", ask ? "Delete folder…" : "Delete folder", "mods/folders/trash.svg", remove, t.ansi1));

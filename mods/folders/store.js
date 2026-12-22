@@ -134,6 +134,14 @@ export function nesting(list) {
   return { up, depth, kids, homesFor, fitsBeside, path };
 }
 
+// A new folder is only made when its dialog is saved; cancelled, nothing's left.
+/**
+ * @param {string | null} machine
+ * @param {string | null} [parent]
+ */
+export const newFolder = (machine, parent = null) =>
+  herdr.openOverlay({ mod: "folders", kind: "dialog", width: 460, props: { edit: `f${Date.now().toString(36)}`, machine, fresh: true, parent } });
+
 // Whether a folder may take a folder in: it sits less than `DEPTH` levels deep.
 /**
  * @param {string | null} machine
