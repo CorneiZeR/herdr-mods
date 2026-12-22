@@ -1105,7 +1105,8 @@ const CASES = {
     delete sharedState.get("space-folders")[""].list[0].match;
     expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
       [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x", pathVars({}))?.test("/Users/me/x")], [true, true]);
-    expect("A key that is no variable name is not offered", Object.keys(pathVars({ vars: { "PROJECTS-DIR": "~/Projects", OK: "/srv" } })), ["OK", "HOME_DIR"]);
+    expect("A key that is no variable name, or whose value is no text, is not offered",
+      Object.keys(pathVars({ vars: /** @type {any} */ ({ "PROJECTS-DIR": "~/Projects", OK: "/srv", N: 1 }) })), ["OK", "HOME_DIR"]);
     expect("A variable another machine lacks is named with that machine's file", unknownVar("{PROJECTS_DIR}/x", "box"),
       '{PROJECTS_DIR} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json on box.');
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
@@ -1157,9 +1158,16 @@ const CASES = {
     const exec = hooks.exec;
     hooks.exec = (command, args) => command === "test" ? { code: args[1] === template ? 0 : 1, stdout: "", stderr: "" } : exec(command, args);
     dialog.path.type(template, cx);
+    dialog.match.type(template, cx);
     dialog.saveFolder(cx);
     await cx.settle();
     expect("A folder whose own name holds {name} saves as it is", [closed, folders(null).list[0].path], [["e"], template]);
+
+    sharedState.get("space-folders")[""].list[0].match = `${template}, web`;
+    const kept = new EditDialog({ edit: "f1", machine: null, fresh: false, overlay: "k" }, cx);
+    kept.saveFolder(cx);
+    await cx.settle();
+    expect("Rules already stored are not checked again, so a change of colour alone saves", [kept.problem, closed], [null, ["e", "k"]]);
     hooks.exec = exec;
   },
 

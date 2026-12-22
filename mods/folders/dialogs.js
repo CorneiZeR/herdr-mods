@@ -507,8 +507,10 @@ export class EditDialog {
       });
       closeOverlay(overlay);
     };
-    // Rules that follow the start folder are checked with it, so a folder whose own name holds "{name}" still saves.
-    const unknown = match && match !== path && unknownVar(match, machine);
+    // Only rules typed now are checked, and not those following the start folder, which is checked with it, so rules
+    //  naming a folder whose own name holds "{name}" still save.
+    const stored = folders(machine).list.find((x) => x.id === id)?.match ?? null;
+    const unknown = match && match !== path && match !== stored && unknownVar(match, machine);
     if (unknown) {
       this.problem = unknown;
       cx.notify();
