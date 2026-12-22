@@ -333,14 +333,14 @@ await checkUpdate({ now: true });
 expect("Update check Off: folders.check-updates checks once", [fetched, logged.length], [1, 1]);
 
 // Update install at `start`: the check on load installs, the hourly ones never do, a release that failed or left the
-//  old version running is not tried again at the next start, and a release of the next major waits for a click.
+//  old version running, was cut short or still runs is not started again, and a release of the next major waits for a click.
 const MAJOR = Number(VERSION.split(".")[0]), MINOR = `${MAJOR}.99.0`, NEXT_MAJOR = `${MAJOR + 1}.0.0`;
 let offered = MINOR;
 globalThis.fetch = async () => { fetched++; return /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200, json: async () => ({ tag_name: `v${offered}`, html_url: "u" }) })); };
 let installCode = 0;
 /** @type {string[]} */
 const installed = [];
-hooks.exec = (_command, args) => args[1]?.includes("just deploy") ? (installed.push(args[3]), { code: installCode, stdout: "", stderr: "no curl" }) : null;
+hooks.exec = (_command, args) => args[1]?.includes("just deploy") ? (installed.push(args[3]), { code: installCode, stdout: "", stderr: "curl: 404\ntar: exiting now" }) : null;
 /** @param {Record<string, unknown>} values */
 const startWith = async (values) => {
   reset({ [SETTINGS]: JSON.stringify({ version: 2, ...values }) });
@@ -369,7 +369,7 @@ await startWith({ update_install: "start" });
 installCode = 1;
 await checkUpdate({ start: true });
 const failedToast = /** @type {any} */ (notified.at(-1));
-expect("Update install at start, a failed install: an error toast opening the update dialog", [failedToast?.level, failedToast?.action?.name, failedToast?.body], ["error", "folders.update", "no curl"]);
+expect("Update install at start, a failed install: an error toast opening the update dialog", [failedToast?.level, failedToast?.action?.name, failedToast?.body], ["error", "folders.update", "tar: exiting now"]);
 await checkUpdate({ start: true });
 expect("Update install at start, a failed install: not tried again at the next start", installed, [MINOR]);
 
@@ -377,7 +377,12 @@ await startWith({ update_install: "start" });
 installCode = 0;
 await checkUpdate({ start: true });
 await checkUpdate({ start: true });
-expect("Update install at start, an install that left the old version running: not run again", [installed, levels()], [[MINOR], ["info", "error"]]);
+expect("Update install at start, an install that left the old version running: not run again, no error", [installed, levels()], [[MINOR], ["info"]]);
+
+await startWith({ update_install: "start" });
+sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), installing: MINOR });
+await checkUpdate({ start: true });
+expect("Update install at start, an install cut short or still running: not started again, nothing said installed", [installed, notified], [[], []]);
 
 await startWith({ update_install: "start" });
 sharedState.set(STATE, { checked: Date.now() });
