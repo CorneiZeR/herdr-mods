@@ -302,7 +302,7 @@ The folders file, `settings.json` and your `agents.json` carry a `version`. When
 <!-- --8<-- [start:install] -->
 ## Requirements
 
-- The Herdr desktop app with its `herdr-app` CLI. Tested with `herdr-app 0.1.21`; held finish alerts need `herdr-app 0.1.16`, whose layouts name their toast mod; on older versions alerts stay immediate.
+- The Herdr desktop app with its `herdr-app` CLI. Tested with `herdr-app 0.1.21`; the layout needs `herdr-app 0.1.19`, as herdr-t3 does; held finish alerts need `herdr-app 0.1.16`, whose layouts name their toast mod; on older versions alerts stay immediate.
 - The `t3-*` mods of [herdr-t3](https://github.com/JinJieBeWater/herdr-t3), installed as its README says, at commit `c329f3a` or later: the layout uses its `t3-chrome`, `t3-tabs`, `t3-inbox`, `t3-pane`, `t3-actions`, `t3-files`, `t3-menu`, `t3-home` and `t3-new-menu` mods, and Home's Go to opens its `t3-picker`. While one of them is missing, `just deploy`, and so Update, installs nothing and names the missing mods. With an older herdr-t3, or a newer one whose layout grew a block the `t3-*` mods rely on, controls such as a tab's close button do nothing; see the layout row under [Where the code comes from](#where-the-code-comes-from).
 - [`just`](https://github.com/casey/just) and [`jq`](https://jqlang.org).
 - Only for `just lint`: Node with `npm`. It installs the `typescript` that `package.json` pins and type checks every mod against the `herdr` and `gpui-kit` declarations of the installed Herdr. `just install` sets up the type checker and, through [`pre-commit`](https://pre-commit.com), a git hook that runs it before every commit.
