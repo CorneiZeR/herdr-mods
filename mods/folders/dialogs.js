@@ -698,7 +698,7 @@ export class DeleteDialog {
       keep: "Keep the space", confirm: "Delete space", remove: () => forget(machine, space.id),
     } : folder ? {
       title: `Delete the folder "${folder.name}"?`,
-      body: "Its spaces go where the other folders' rules put them, and its archived spaces stay, in no folder.",
+      body: `Its spaces go where the other folders' rules put them, and its archived spaces stay, in no folder.${nesting(folders(machine).list).kids(folder.id).length ? " The folders in it move up a level." : ""}`,
       keep: "Keep the folder", confirm: "Delete folder", remove: () => deleteFolder(machine, folder.id),
     } : null;
     if (!ask) return div();
