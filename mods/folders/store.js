@@ -124,7 +124,14 @@ export function nesting(list) {
     const parent = up.get(to) ?? null;
     return from !== to && (!parent || homesFor(from).some((x) => x.id === parent));
   };
-  return { up, depth, kids, homesFor, fitsBeside };
+  // A folder's name after the names of the folders it sits in, so two folders of one name tell apart.
+  /** @param {string} id */
+  const path = (id) => {
+    const names = [];
+    for (let p = /** @type {string | null | undefined} */ (id); p; p = up.get(p)) names.unshift(byId.get(p)?.name ?? "");
+    return names.join(" / ");
+  };
+  return { up, depth, kids, homesFor, fitsBeside, path };
 }
 
 // Whether a folder may take a folder in: it sits less than `DEPTH` levels deep.

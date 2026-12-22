@@ -655,9 +655,10 @@ export class EditDialog {
     const { id, machine, overlay } = this.editing;
     const { button, field, choice } = dialogParts(t);
     const typeVar = typeVarHint(machine);
+    const shape = nesting(folders(machine).list);
     // The folders it can go in, at most three deep with the ones in it.
     /** @type {[string | null, string][]} */
-    const places = id ? nesting(folders(machine).list).homesFor(id).map((x) => [x.id, x.name]) : [];
+    const places = id ? shape.homesFor(id).map((x) => [x.id, shape.path(x.id)]) : [];
     return v_flex().id("folder-edit").w_full().p(20).gap(16).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => this.editKey(e, cx))
       .child(div().text_size(15).font_semibold().child(this.editing.fresh ? "New folder" : "Edit folder"))

@@ -1200,7 +1200,7 @@ const CASES = {
     const view = new Spaces();
     view.init(null, gpui.context());
     const fresh = /** @type {any} */ (view.screen);
-    expect("Inside folder offers the folders with room, the new one's chosen", [gpui.text(fresh.view(t)).includes("Inside folder | None | client | backend | infra"), fresh.chosenParent], [true, "b"]);
+    expect("Inside folder offers the folders with room by their path, the new one's chosen", [gpui.text(fresh.view(t)).includes("Inside folder | None | client | client / backend | infra"), fresh.chosenParent], [true, "b"]);
     fresh.saveFolder(gpui.context());
     expect("Saved, the new folder sits in that folder", store.folders(null).list.find((/** @type {any} */ x) => x.id === asked.edit)?.parent, "b");
     await reset(chain);
