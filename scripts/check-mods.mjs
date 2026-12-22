@@ -1490,6 +1490,17 @@ const CASES = {
     expect("The agents list sets the order next and prev walk only while it shows, since the inbox sets its own", [underInbox, host.order], [[], ["t1"]]);
   },
 
+  async "folder-hint-follow"() {
+    const { EditDialog } = await import(FOLDERS + "dialogs.js");
+    const cx = gpui.context();
+    const dialog = new EditDialog({ machine: null, fresh: true, overlay: "e" }, cx);
+    dialog.path.type("/srv/Proj", cx);
+    expect("Typing the start folder fills the rules and the name", [dialog.match.value(), dialog.name.value()], ["/srv/Proj", "Proj"]);
+    Object.assign(dialog, { hints: ["/srv/Projects/web"], hintFor: "path", hintAt: 0 });
+    click(dialog.view(t), "folder-hint-path-0", cx);
+    expect("A start folder taken from a hint carries on to the rules and the name, as typing does", [dialog.path.value(), dialog.match.value(), dialog.name.value()], ["/srv/Projects/web", "/srv/Projects/web", "web"]);
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
