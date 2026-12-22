@@ -58,7 +58,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - Right-click a head: color swatches, New space here, Edit folder…, Delete folder… in red. Delete asks first (Deleting a folder, archived space or agent in [Mod settings](#settings) can turn that off).
 - Edit folder:
   - Name.
-  - Start new spaces in: the directory its `+` and New space here open a space in, with Choose… and path completion. It may start from a path variable such as `{PROJECTS_DIR}`; the empty field lists them. A path that is not a directory shows an error.
+  - Start new spaces in: the directory its `+` and New space here open a space in, with Choose… and path completion. It may start from a path variable such as `{PROJECTS_DIR}`; typing `{` lists them. A path that is not a directory shows an error.
   - Collect spaces from: comma-separated rules, explained with examples under [Configuration](#configuration). It follows the start folder until you edit it.
   - Color: the presets and grey, a `#rrggbb` field, and hue, saturation and lightness sliders, each track drawn in the colors it gives.
   - Restoring an agent's chat from the archive: as in Mod settings, resume it, or start a new one.
@@ -224,7 +224,7 @@ As in an IDE, a path can start from a named directory instead of the root: `{PRO
 }
 ```
 
-A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, an empty folder field, or one starting with `{`, lists the variables; Tab takes one, and completion goes on after it. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error.
+A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, a folder field starting with `{` lists the variables; Tab takes one, and completion goes on after it. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error.
 
 ### Restoring chats
 

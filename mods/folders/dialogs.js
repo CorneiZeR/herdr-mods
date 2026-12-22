@@ -345,12 +345,7 @@ export class EditDialog {
     this.problem = null;
 
     for (const field of this.fields) {
-      // An empty folder field offers the path variables to start from.
-      this[field].on("focus", (_e, cx) => {
-        this.focused = field;
-        if (field === "path" && !this[field].value().trim()) this.suggest(field, cx);
-        cx.notify();
-      });
+      this[field].on("focus", (_e, cx) => { this.focused = field; cx.notify(); });
       this[field].on("change", (_e, cx) => { this.problem = null; if (this.focused === field && field !== "name") this.suggest(field, cx); });
       this[field].on("submit", (_e, cx) => save(cx));
     }
@@ -537,8 +532,8 @@ export class EditDialog {
 
   // A field's text completed: the start folder from the folder's machine; the
   // rules' last part the same, or as a bare name from the folders the open
-  // spaces there work in. An empty folder field, or a part opening a "{", lists
-  // the path variables; a path after one completes as written, variable kept.
+  // spaces there work in. A part opening a "{" lists the path variables; a
+  // path after one completes as written, variable kept.
   // A slower answer to an older value is dropped.
   /**
    * @param {Field} field
@@ -552,9 +547,11 @@ export class EditDialog {
      * @param {Context} cx
      */
     const show = (hints, cx) => { this.hints = hints; this.hintFor = field; this.hintAt = 0; cx.notify(); };
-    const names = Object.keys(pathVars(folders(machine))).map((n) => `{${n}}`);
-    if (!part) return show(field === "path" ? names : [], cx);
-    if (/^\{[A-Za-z0-9_]*$/.test(part)) return show(names.filter((n) => n.startsWith(part)), cx);
+    if (!part) return show([], cx);
+    if (/^\{[A-Za-z0-9_]*$/.test(part)) {
+      const names = Object.keys(pathVars(folders(machine))).map((n) => `{${n}}`);
+      return show(names.filter((n) => n.startsWith(part)), cx);
+    }
     if (!/[\\/~{]/.test(part)) {
       if (field !== "match") return show([], cx);
       const ps = panes(), mine = spaces().filter((s) => (s.machine ?? null) === machine);

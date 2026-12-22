@@ -1107,12 +1107,14 @@ const CASES = {
     const dialog = new EditDialog({ edit: "f1", machine: null, fresh: false, overlay: "e" }, cx);
     dialog.path.emit("focus", cx);
     const empty = dialog.hints;
+    dialog.path.type("{", cx);
+    const opened = dialog.hints;
     dialog.path.type("{PRO", cx);
     const started = dialog.hints;
     dialog.path.type("{PROJECTS_DIR}/w", cx);
     await cx.settle();
-    expect("An empty start folder lists the variables, a typed { the matching ones, and completion keeps the variable",
-      [empty, started, dialog.hints], [["{PROJECTS_DIR}", "{CLIENTS}", "{LOOP}", "{HOME_DIR}"], ["{PROJECTS_DIR}"], ["{PROJECTS_DIR}/web"]]);
+    expect("An empty start folder lists nothing, so Tab moves on; a typed { lists the variables, and completion keeps the variable",
+      [empty, opened, started, dialog.hints], [[], ["{PROJECTS_DIR}", "{CLIENTS}", "{LOOP}", "{HOME_DIR}"], ["{PROJECTS_DIR}"], ["{PROJECTS_DIR}/web"]]);
 
     dialog.path.type("{NOPE}/x", cx);
     dialog.saveFolder(cx);
