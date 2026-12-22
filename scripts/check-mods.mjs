@@ -13,7 +13,7 @@ const FOLDERS = "../mods/folders/";
 // What every case shares: the stand-ins, the files the mods read, and the commands they ran.
 const herdr = await import("herdr");
 const gpui = await import("gpui-kit");
-const { HOME, files, hooks, host, opened, closed, actions, notified, sharedState, logged } = herdr;
+const { HOME, files, hooks, host, opened, closed, actions, commands, notified, sharedState, logged } = herdr;
 const CUSTOM = `${HOME}/.config/herdr-kai/agents.json`;
 const SETTINGS = `${HOME}/.config/herdr-kai/settings.json`;
 const t = herdr.theme();
@@ -368,6 +368,56 @@ const CASES = {
     const waiting = { ...row, w: { ...row.w, status: "blocked" } };
     host.agents = [{ ...host.agents[0], status: "blocked" }];
     expect("A space waiting for you stays blocked while its agent runs a shell", bars(bar.row(waiting, t)), ["theme.blocked"]);
+  },
+
+  async "t3-home"() {
+    const bar = await sidebar({});
+    /** @param {string} id @param {string} name @param {boolean} active */
+    const space = (id, name, active) => ({ id, name, named: true, machine: null, status: null, active, tabs: [] });
+    host.spaces = [space("s1", "acme-api", true), space("home1", "Home\u200b", false), space("s2", "web", false)];
+    sharedState.set("t3-tabs.home", "home1");
+    Object.assign(bar, { folded: new Set(), openArchives: new Set(), machines: [], born: {}, shown: new Set(["s1", "home1", "s2"]), repos: { git: {} }, seen: [] });
+    const rows = gpui.text(gpui.div().children(bar.grouped(t, false, bar.seen)));
+    bar.step(1);
+    // A row's `i` is its place in Herdr's space list, which drag and drop move by: Home keeps its place there.
+    expect("herdr-t3's Home space gets no row, next space skips it, and the rows keep Herdr's indexes", [rows, actions.at(-1), bar.ordered().map((r) => r.i)], ["A | acme-api | W | web", ["space.select", { id: "s2" }], [0, 2]]);
+  },
+
+  async "t3-home-archive"() {
+    host.spaces = [{ id: "home1", name: "Home\u200b", named: true, machine: null, status: null, active: true, tabs: [] }];
+    sharedState.set("t3-tabs.home", "home1");
+    commands.push("folders.archive");
+    const { Sidebar } = await import(FOLDERS + "sidebar.js"), cx = gpui.context();
+    actions.length = 0;
+    new Sidebar(cx);
+    await new Promise((done) => setTimeout(done, 300));
+    expect("The archive key leaves herdr-t3's Home open", [commands, actions], [[], []]);
+  },
+
+  async "t3-home-folder"() {
+    const bar = await sidebar({});
+    /** @param {string} id @param {boolean} active */
+    const space = (id, active) => ({ id, name: id, named: true, machine: null, status: null, active, tabs: [] });
+    sharedState.set("space-folders", { "": { list: [{ id: "f1", name: "work" }], of: { s1: "f1" } } });
+    sharedState.set("t3-tabs.home", "home1");
+    Object.assign(bar, { known: new Set(["s1"]), coming: {}, seen: [], front: { id: "s1", machine: null, folder: "f1", near: null } });
+    actions.length = 0;
+    bar.join([space("s1", false), space("home1", true)], Date.now(), null);
+    expect("herdr-t3's new Home joins no folder and is not moved", [/** @type {any} */ (sharedState.get("space-folders"))[""].of, actions], [{ s1: "f1" }, []]);
+  },
+
+  async "t3-home-new-space"() {
+    const bar = await sidebar({});
+    /** @param {string} id @param {string} folder @param {boolean} active */
+    const space = (id, folder, active) => ({ id, name: id, named: true, machine: null, status: null, active, folder, tabs: [] });
+    const others = [space("s1", "/home/user/web", false), space("s2", "/home/user/api", false)];
+    sharedState.set("space-folders", { "": { list: [{ id: "f1", name: "misc", match: "~" }], of: {} } });
+    sharedState.set("t3-tabs.home", "home1");
+    Object.assign(bar, { known: new Set(["home1", "s1", "s2"]), coming: {}, seen: [], front: null });
+    actions.length = 0;
+    bar.join([space("home1", "/home/user", true), ...others], Date.now(), null);
+    bar.join([space("home1", "/home/user", false), ...others, space("s3", "/home/user/code/client", true)], Date.now(), null);
+    expect("A space made from herdr-t3's Home is left to the rules and not moved", [/** @type {any} */ (sharedState.get("space-folders"))[""].of, actions], [{}, []]);
   },
 
   async "busy-shared"() {

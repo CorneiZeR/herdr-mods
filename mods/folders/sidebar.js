@@ -227,7 +227,7 @@ export class Sidebar {
         if (c === "next" || c === "prev") this.step(c === "next" ? 1 : -1);
         // "folders.archive" archives the space in front; "folders.new" makes one in its folder, as that folder's + does.
         const front = spaces().find((w) => w.active), folder = front ? this.seen.find((e) => e.id === front.id)?.folder ?? null : null;
-        if (c === "archive" && front) this.archive(front, folder, cx);
+        if (c === "archive" && front && front.id !== shared("t3-tabs.home")) this.archive(front, folder, cx);
         if (c === "new") newSpaceIn(front?.machine ?? null, folder);
         if (c === "job") this.job(cx);
         if (c === "update" && shared(UPDATE)) openOverlay({ mod: "folders", kind: "dialog", width: 540, props: { update: true } });
@@ -491,13 +491,14 @@ export class Sidebar {
       if (fresh.length === 1 && s.id !== made && this.front) this.coming[s.id] = { at: now, from: this.front };
     }
     for (const [id, c] of Object.entries(this.coming)) if (now - c.at > 3000) delete this.coming[id];
-    const front = sp.find((s) => s.active), c = front && this.coming[front.id];
+    const front = sp.find((s) => s.active), c = front && front.id !== shared("t3-tabs.home") && this.coming[front.id];
     if (front && c) {
       delete this.coming[front.id];
       if ((front.machine ?? null) === c.from.machine) this.settle(sp, front, c.from);
     }
-    // A space just made isn't where the next one comes from until it shows.
-    if (front && !fresh.some((s) => s.id === front.id)) {
+    // A space just made isn't where the next one comes from until it shows, and Home, which has no row, never is.
+    if (front && front.id === shared("t3-tabs.home")) this.front = null;
+    else if (front && !fresh.some((s) => s.id === front.id)) {
       const machine = front.machine ?? null, shown = this.seen.find((e) => e.id === front.id);
       this.front = { id: front.id, machine, folder: shown ? shown.folder : folderOf(front, folders(machine), panes()), near: this.near(front.id) };
     }
@@ -636,14 +637,15 @@ export class Sidebar {
       .child(svg(`mods/workspace-chrome/chevron-${f.folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim));
   }
 
-  // Spaces in order, each worktree space moved under its main checkout's.
+  // Spaces in order, each worktree space moved under its main checkout's. herdr-t3's Home space is its brand
+  //  button's, not a space to list or step onto: herdr-t3's own list leaves it out the same way.
   /** @returns {Row[]} */
   ordered() {
-    const sp = spaces(), ps = panes();
+    const home = shared("t3-tabs.home"), sp = spaces(), ps = panes();
     /** @param {Space} w */
     const ready = (w) => this.shown.has(w.id) || where(w, ps) in this.repos.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
-    const list = sp.map((w, i) => ({ w, i, g: this.repos.git[where(w, ps)] ?? null })).filter((r) => this.shown.has(r.w.id));
+    const list = sp.map((w, i) => ({ w, i, g: this.repos.git[where(w, ps)] ?? null })).filter((r) => this.shown.has(r.w.id) && r.w.id !== home);
     const mains = new Set(list.flatMap((r) => (r.g && !r.g.linked ? [r.g.repo] : [])));
     /** @param {{ g: Git | null }} r */
     const nested = (r) => Boolean(r.g?.linked && mains.has(r.g.repo));

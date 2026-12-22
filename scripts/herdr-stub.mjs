@@ -56,7 +56,7 @@ export const run = (name, args) => { actions.push([name, args]); return null; };
 export const asked = [];
 /** @param {string[]} args */
 export const hc = async (args) => { asked.push(args); return hooks.hc?.(args) ?? { code: 1, stdout: "", stderr: "" }; };
-export const spaces = () => [];
+export const spaces = () => host.spaces;
 /** @param {string} key */
 export const shared = (key) => sharedState.get(key);
 /**
@@ -112,11 +112,11 @@ export async function exec(command, args, options = {}) {
 // What the dialogs, menus and finish alerts read of Herdr and the window, set by a case.
 /**
  * @type {{
- *   platform: string, active: boolean, props: Record<string, any>, agents: Record<string, any>[], terminals: Record<string, any>[],
+ *   platform: string, active: boolean, props: Record<string, any>, agents: Record<string, any>[], spaces: Record<string, any>[], terminals: Record<string, any>[],
  *   known: { key: string, name: string, installed: boolean }[], updates: { app: { ready: boolean } },
  * }}
  */
-export const host = { platform: "linux", active: true, props: {}, agents: [], terminals: [], known: [], updates: { app: { ready: false } } };
+export const host = { platform: "linux", active: true, props: {}, agents: [], spaces: [], terminals: [], known: [], updates: { app: { ready: false } } };
 /** @type {unknown[]} */
 export const opened = [];
 /** @type {string[]} */
@@ -142,7 +142,10 @@ export const playSound = () => null;
 export const setAgentOrder = () => null;
 // Herdr's watchers never fire in a case.
 export const watchFolder = () => new Promise(() => {});
-export const nextCommand = () => new Promise(() => {});
+// A case queues the mod commands it sends; with none left the loop waits, as Herdr's does.
+/** @type {string[]} */
+export const commands = [];
+export const nextCommand = () => (commands.length ? Promise.resolve(commands.shift()) : new Promise(() => {}));
 // Each colour is its own name, so a case reads `theme.ansi1` where the view used `t.ansi1`.
 export const theme = () => new Proxy({}, { get: (_target, name) => `theme.${String(name)}` });
 
