@@ -1401,6 +1401,53 @@ const CASES = {
     list.changed = { t1: { s: "blocked", at: Date.now() - 5 * 3600000 } };
     expect("An entry stored before `since` was kept keeps its time on the row", gpui.text(gpui.byId(list.draw(cx), "when-t1")), "5h");
   },
+
+  async "agent-recent"() {
+    const noon = new Date(2026, 5, 15, 12).getTime();
+    Date.now = () => noon;
+    const minute = 60000;
+    /** @type {Record<string, string>} */
+    const stored = {
+      changed: JSON.stringify({ t2: { s: "idle", at: noon - 10 * minute }, t3: { s: "blocked", at: noon - 2 * 1440 * minute }, t4: { s: "idle", at: noon - 2 * 1440 * minute }, t5: { s: "idle", at: noon - 120 * minute } }),
+      folded: JSON.stringify({ "rec-older": false }),
+    };
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (/** @type {string} */ key) => stored[key] ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => { stored[key] = value; } } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    const agent = (/** @type {string} */ address, /** @type {string} */ status, /** @type {number} */ seq) => ({ address, space: `s${seq}`, space_name: `api${seq}`, status, app: "claude-code", seq });
+    host.agents = [agent("t4", "idle", 1), agent("t1", "working", 2), agent("t2", "idle", 3), agent("t3", "blocked", 4), agent("t5", "idle", 5)];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    sharedState.set("agents.busy", ["t3"]);
+    const cx = gpui.context();
+    cx.timer.every = () => ({ cancel() {} });
+    host.props = { sortMenu: true, overlay: "s" };
+    const menu = new Agents();
+    menu.init(null, cx);
+    const sortMenu = menu.draw(cx);
+    const icon = [...gpui.walk(gpui.byId(sortMenu, "sort-recent"))].find((element) => element.kind === "svg")?.props.icon;
+    click(sortMenu, "sort-recent", cx);
+    host.props = {};
+    expect("The sort menu offers Recent activity with its own icon, and picks it", [sharedState.get("agents.sort"), closed, icon], ["recent", ["s"], "mods/agent-list/history.svg"]);
+
+    // With no fold stored, Earlier starts folded.
+    const { folded } = stored;
+    delete stored.folded;
+    const fresh = new Agents();
+    fresh.init(null, gpui.context());
+    const freshIds = [...gpui.walk(fresh.draw(cx))].map((element) => element.props?.id);
+    stored.folded = folded;
+    expect("Earlier starts folded", [freshIds.includes("rec-older"), freshIds.includes("ag-t4")], [true, false]);
+
+    const list = new Agents();
+    list.init(null, cx);
+    const root = list.draw(cx);
+    const ids = [...gpui.walk(root)].map((element) => element.props?.id).filter((id) => /^(rec-|ag-t)/.test(id ?? ""));
+    expect("Recent activity puts working and busy agents first, newest first, then by last change, in Active now, Last hour, Today and Earlier, whose opened fold is kept", [ids, JSON.parse(stored.folded)], [["rec-now", "ag-t3", "ag-t1", "rec-hour", "ag-t2", "rec-today", "ag-t5", "rec-older", "ag-t4"], { "rec-older": false }]);
+    expect("Its rows name their space and its section heads their count", [gpui.text(gpui.byId(root, "ag-t2")).includes("api3"), gpui.text(gpui.byId(root, "rec-now"))], [true, "Active now | 2"]);
+    click(root, "ag-sort", cx);
+    const buttonIcon = [...gpui.walk(gpui.byId(root, "ag-sort"))].find((element) => element.kind === "svg")?.props.icon;
+    const nowColor = gpui.byId(root, "rec-now").kids[0].props.text_color;
+    expect("The sort button shows Recent activity's icon and opens a menu tall enough for three sorts; Active now is in the working color", [buttonIcon, /** @type {any} */ (opened.at(-1)).height, nowColor], ["mods/agent-list/history.svg", 106, "theme.working"]);
+  },
 };
 
 const only = process.argv[2];
