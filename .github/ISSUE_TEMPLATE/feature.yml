@@ -9,6 +9,7 @@ body:
       placeholder: With 20 agents open I can't tell at a glance how many need me.
     validations:
       required: true
+
   - type: textarea
     id: proposal
     attributes:

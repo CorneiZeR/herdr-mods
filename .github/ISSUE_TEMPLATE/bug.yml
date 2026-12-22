@@ -15,6 +15,7 @@ body:
         - just deploy or install
     validations:
       required: true
+
   - type: textarea
     id: what
     attributes:
@@ -22,6 +23,7 @@ body:
       placeholder: After a restart the folder's spaces open in the home folder, not in its start folder.
     validations:
       required: true
+
   - type: textarea
     id: steps
     attributes:
@@ -31,6 +33,7 @@ body:
         2. Click + on the folder's head
     validations:
       required: true
+
   - type: input
     id: herdr
     attributes:
@@ -39,17 +42,19 @@ body:
       placeholder: herdr-app 0.1.21
     validations:
       required: true
+
   - type: input
     id: mods
     attributes:
-      label: herdr-mods version
+      label: herdr-kai version
       description: "`grep VERSION ~/.config/herdr-app/mods/folders/version.js`"
-      placeholder: 1.5.0
+      placeholder: 2.0.0
     validations:
       required: true
+
   - type: textarea
     id: log
     attributes:
       label: Errors the mods logged
-      description: A view that shows an error banner logs it. `grep render-error ~/.local/state/herdr-mods/notifications.jsonl | tail -3`
+      description: A view that shows an error banner logs it. `grep render-error ~/.local/state/herdr-kai/notifications.jsonl | tail -3`
       render: json
