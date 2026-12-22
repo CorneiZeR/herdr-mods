@@ -415,7 +415,7 @@ export class Sidebar {
   reorder(machine, from, to) {
     const f = folders(machine), shape = nesting(f.list), parent = shape.up.get(to) ?? null;
     if (!f.list.some((x) => x.id === from) || !f.list.some((x) => x.id === to)) return;
-    if (parent && !shape.homesFor(from).some((x) => x.id === parent)) return;
+    if (!shape.fitsBeside(from, to)) return;
     saveFolders(machine, (data) => {
       const list = [...data.list], i = list.findIndex((x) => x.id === from), j = list.findIndex((x) => x.id === to);
       if (i >= 0 && j >= 0) list.splice(j, 0, withParent(list.splice(i, 1)[0], parent));
@@ -613,8 +613,8 @@ export class Sidebar {
   folderHead(f, n, machine, inside, t, collapsed, level) {
     const status = URGENT.find((s) => inside.some((r) => stateOf(r.w) === s));
     const target = this.pressed !== null && this.overFolder === f.id;
-    // A folder dragged over this one: a line where it would go, as for spaces.
-    const moving = this.moving, aimed = moving && moving.id !== f.id && this.overMove === f.id;
+    // A folder dragged over this one: a line where it would go, as for spaces, only where it may go.
+    const moving = this.moving, aimed = moving && this.overMove === f.id && nesting(folders(machine).list).fitsBeside(moving.id, f.id);
     // As tall as a space's row, with an 18px tile where a space has its avatar.
     const head = h_flex().relative().id(`folder-${f.id}`).h(30).flex_none().pl(collapsed ? 2 : pad(level)).pr(collapsed ? 2 : 8).gap(9).items_center().rounded(8)
       .text_color(t.foreground).cursor_pointer()

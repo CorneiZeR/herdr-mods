@@ -115,7 +115,16 @@ export function nesting(list) {
   // The folders `id` can go in: not itself nor one inside it, with room under the cap for the folders in it.
   /** @param {string} id */
   const homesFor = (id) => list.filter((x) => !within(x.id, id) && depth(x.id) + 1 + height(id) <= DEPTH);
-  return { up, depth, kids, homesFor };
+  // Whether folder `from`, dragged onto `to`, may go next to it: into the folder `to` sits in, if any.
+  /**
+   * @param {string} from
+   * @param {string} to
+   */
+  const fitsBeside = (from, to) => {
+    const parent = up.get(to) ?? null;
+    return from !== to && (!parent || homesFor(from).some((x) => x.id === parent));
+  };
+  return { up, depth, kids, homesFor, fitsBeside };
 }
 
 // Whether a folder may take a folder in: it sits less than `DEPTH` levels deep.

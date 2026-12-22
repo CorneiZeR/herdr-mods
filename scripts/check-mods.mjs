@@ -1228,6 +1228,13 @@ const CASES = {
     bar.reorder(null, "d", "c");
     expect("A head dropped on a head inside another folder moves into that folder", store.folders(null).list.map((/** @type {any} */ x) => [x.id, x.parent ?? null]), [["a", null], ["b", "a"], ["d", "b"], ["c", "b"]]);
     await reset(chain);
+    const line = (/** @type {string} */ from, /** @type {string} */ to) => {
+      Object.assign(bar, { moving: { machine: null, id: from, index: 9 }, overMove: to });
+      const head = bar.folderHead(chain.find((x) => x.id === to), 0, null, [], t, false, 0);
+      bar.endDrag();
+      return head.kids.some((/** @type {any} */ el) => el.props?.bg === "theme.accent");
+    };
+    expect("The drop line shows only where the folder may go", [line("d", "c"), line("a", "c"), line("c", "d")], [true, false, true]);
     bar.reorder(null, "a", "c");
     expect("A head dropped on a folder inside it stays where it was", store.folders(null).list, chain);
 
