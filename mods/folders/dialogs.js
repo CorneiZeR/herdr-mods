@@ -153,7 +153,6 @@ export class EditDialog {
     // The rules follow the start folder until they're given rules of their own.
     /** @type {boolean} */
     this.mirror = !f.match || f.match === f.path;
-    this.path.on("change", (_e, cx) => { if (this.mirror) { this.match.set_value(this.path.value()); cx.notify(); } });
     this.match.on("change", () => { this.mirror = this.match.value() === this.path.value(); });
     // The name follows the start folder's last part while it's still the default
     // (or already that part); typing a name of its own stops that.
@@ -161,7 +160,7 @@ export class EditDialog {
     const named = (n) => !n || n === NEW_FOLDER || n === this.pathName();
     /** @type {boolean} */
     this.nameMirror = named(this.name.value());
-    this.path.on("change", (_e, cx) => { this.follow(); cx.notify(); });
+    this.path.on("change", (_e, cx) => { this.followPath(); cx.notify(); });
     this.name.on("change", () => { this.nameMirror = named(this.name.value()); });
     this.name.set_selected_range({ start: 0, end: this.name.value().length });
     this.dialogFields("name", (cx) => this.saveFolder(cx), cx);
@@ -532,9 +531,9 @@ export class EditDialog {
     return lastPart(fillVars(this.path.value(), pathVars(folders(this.editing.machine))));
   }
 
-  // The start folder set by the dialog itself, a hint taken or a folder chosen: `set_value` sends no "change",
-  //  so the rules and the name follow it here as they follow typing. Without this, Tab on a hint left the rules
-  //  at what had been typed before it.
+  // The rules, while they follow the start folder, and the name follow it here. Typing runs this through "change";
+  //  a hint taken or a folder chosen runs it directly, since `set_value` sends no "change". Without that call,
+  //  Tab on a hint left the rules at what had been typed before it.
   //  https://github.com/herdrdev/herdr-app/blob/8fbd830d97137177d53f3383130c37193491cdd6/vendor/gpui-kit/crates/base/src/input/base/state.rs#L1331-L1333
   followPath() {
     if (this.mirror) this.match.set_value(this.path.value());

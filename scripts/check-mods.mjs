@@ -1200,6 +1200,18 @@ const CASES = {
     expect("Rules taken from a hint that is the start folder follow it again", dialog.match.value(), "/srv/code/ui");
   },
 
+  async "folder-choose-follow"() {
+    sharedState.set("space-folders", { "": { version: 3, list: [], of: {}, archive: [], at: 0, path_vars: { PROJECTS_DIR: "/srv/Projects" } } });
+    const { EditDialog } = await import(FOLDERS + "dialogs.js");
+    const cx = gpui.context();
+    const dialog = new EditDialog({ machine: null, fresh: true, overlay: "e" }, cx);
+    host.picked = "/srv/Projects/web";
+    click(dialog.view(t), "folder-choose", cx);
+    await cx.settle();
+    expect("A chosen start folder, written from its path variable, fills the rules and the name",
+      [dialog.path.value(), dialog.match.value(), dialog.name.value()], ["{PROJECTS_DIR}/web", "{PROJECTS_DIR}/web", "web"]);
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
