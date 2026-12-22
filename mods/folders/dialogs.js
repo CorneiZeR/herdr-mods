@@ -663,7 +663,7 @@ export class EditDialog {
         "Spaces working in these folders join this one. Comma-separated: a folder name like web, or a path like ~/code/client-*."))
       .when(this.hintFor === "match" && this.hints.length > 0, (el) => el.child(this.hintList("match", t)))
       .child(field("Environment file", this.env,
-        "Agents restored here and the first shell of a new space here read its KEY=value lines first, such as ANTHROPIC_API_KEY. Only the path is saved."))
+        "Agents restored here, and the first shell of a space the folder's + or New space here opens, read its KEY=value lines first, such as ANTHROPIC_API_KEY. Only the path is saved."))
       .when(this.hintFor === "env" && this.hints.length > 0, (el) => el.child(this.hintList("env", t)))
       .child(this.colorPart(t, { fill: t.dim, label: "Grey", mark: null }, true))
       .children(this.restoreChoices(choice, "As in Mod settings"))
