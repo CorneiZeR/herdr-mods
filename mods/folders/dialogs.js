@@ -48,9 +48,7 @@ const shortPath = (path) => {
   /** @type {{ name: string, dir: string } | null} */
   let best = null;
   for (const [name, value] of Object.entries(vars)) {
-    if (name === "HOME_DIR") continue;
-
-    const dir = fillVars(value, vars).replace(/^~(?=\/|$)/, own).replace(/(.)\/+$/, "$1");
+    const dir = fillVars(value, vars).replace(/^~(?=\/|$)/, own);
     const under = path === dir || path.startsWith(dir === "/" ? "/" : `${dir}/`);
     if (under && dir !== own && (!best || dir.length > best.dir.length)) best = { name, dir };
   }
