@@ -201,7 +201,7 @@ export default class Agents extends View {
   setWaiting(addresses, on) {
     const next = { ...this.waiting };
     for (const a of addresses) {
-      if (on) next[a] ??= Date.now();
+      if (on) next[a] = Date.now();
       else delete next[a];
     }
     setShared(WAITING, next);
