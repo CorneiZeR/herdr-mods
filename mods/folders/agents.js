@@ -233,8 +233,8 @@ export function startArgv(shell, argv, env, names, { file = null, fresh = false 
 }
 
 // The first shell of a new space with a folder's environment `file` read. In a POSIX shell the file is sourced by the
-//  shell Herdr starts, whose own `exec "$0" -i` then keeps the values in the one shell the tab shows; elsewhere the
-//  shell starts again under `sh`.
+//  shell Herdr starts, whose own `exec "$0" -i` passes the values on to the one shell the tab shows; elsewhere the
+//  shell starts again under `sh`. Either way that last shell reads its startup files after, so a name they set wins.
 /**
  * @param {string} shell
  * @param {string} file
