@@ -1089,6 +1089,34 @@ const CASES = {
     expect("A folder's restore choice names Mod settings as what leaving it unset means", gpui.text(dialog.view(t)).includes("Restoring an agent's chat from the archive | As in Mod settings | Resume the chat | Start a new chat"), true);
   },
 
+  async "pin-drag"() {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    host.agents = ["t1", "t2", "t3", "t4"].map((address) => ({ address, space: "s1", space_name: address, status: "working", app: "claude-code" }));
+    const list = Object.create(Agents.prototype);
+    Object.assign(list, { listed: new Map(), hot: null, hovered: null, dragPin: null, overPin: null, background: {}, workflows: {}, folded: {}, changed: {} });
+    const cx = gpui.context();
+    /**
+     * @param {string} from
+     * @param {string} to
+     */
+    const drag = (from, to) => {
+      gpui.byId(list.draw(cx), `ag-${from}`).handlers["on_mouse_down:left"]({}, cx);
+      const target = gpui.byId(list.draw(cx), `ag-${to}`);
+      target.handlers.on_mouse_move({}, cx);
+      const lines = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
+      gpui.byId(list.draw(cx), `ag-${to}`).handlers["on_mouse_up:left"]({}, cx);
+      return lines;
+    };
+    sharedState.set("agents.pins", ["t1", "t2", "t3"]);
+    const down = drag("t1", "t3");
+    const afterDown = sharedState.get("agents.pins");
+    const up = drag("t1", "t3");
+    expect("A pinned row dragged onto another lands after it going down and before it going up, with one line where it goes", [down, afterDown, up, sharedState.get("agents.pins")], [1, ["t2", "t3", "t1"], 1, ["t2", "t1", "t3"]]);
+
+    expect("A drop on an unpinned row changes no pin", [drag("t2", "t4"), sharedState.get("agents.pins"), list.dragPin], [0, ["t2", "t1", "t3"], null]);
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
