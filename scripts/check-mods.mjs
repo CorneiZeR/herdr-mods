@@ -1348,6 +1348,26 @@ const CASES = {
     list.draw(cx);
     expect("An ended agent loses its mark", sharedState.get("agents.waiting"), {});
 
+    host.agents = [agent("t1", "idle", 1), agent("t2", "idle", 2)];
+    host.terminals = live;
+    sharedState.set("agents.pins", ["t1"]);
+    sharedState.set("agents.waiting", { t1: Date.now() - 2 * 3600000, "box/t9": 1 });
+    click(list.draw(cx), "waiting", cx);
+    list.draw(cx);
+    const parked = list.draw(cx);
+    expect("A marked agent leaves Pinned, comes last in the agent order and counts from the mark; its opened group stays open, and a machine not heard from keeps its marks", [groups(parked), herdr.orders.at(-1), gpui.text(gpui.byId(parked, "when-t1")), Object.keys(sharedState.get("agents.waiting") ?? {})], [["sec-1", "waiting"], ["t2", "t1"], "2h", ["t1", "box/t9"]]);
+
+    /** @param {string} id */
+    const pick = (id) => {
+      host.props = { agentMenu: "t1", overlay: "m" };
+      const popup = new Agents();
+      popup.init(null, cx);
+      click(popup.draw(cx), id, cx);
+      host.props = {};
+      return [sharedState.get("agents.pins"), Object.keys(sharedState.get("agents.waiting") ?? {})];
+    };
+    expect("The menu unpins, pins and clears the mark", [pick("agent-pin"), pick("agent-pin"), pick("agent-waiting")], [[[], ["t1", "box/t9"]], [["t1"], ["t1", "box/t9"]], [["t1"], ["box/t9"]]]);
+
     host.agents = [agent("t1", "idle", 1), agent("k", "blocked", 3)];
     host.terminals = [{ address: "t1", state: "live" }, { address: "k", parent: "t1", state: "live", status: "blocked" }];
     sharedState.set("agents.pins", ["k"]);
