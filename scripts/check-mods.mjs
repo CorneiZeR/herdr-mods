@@ -1104,15 +1104,39 @@ const CASES = {
       gpui.byId(list.draw(cx), `ag-${from}`).handlers["on_mouse_down:left"]({}, cx);
       const target = gpui.byId(list.draw(cx), `ag-${to}`);
       target.handlers.on_mouse_move({ pressed_button: "left" }, cx);
-      const lines = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left" }, cx);
+      const view = list.draw(cx);
+      const lines = [...gpui.walk(view)].filter((el) => el.props?.bg === "theme.accent").map((el) => ("top" in el.props ? "top" : "bottom"));
+      const dimmed = gpui.byId(view, `ag-${from}`).props.opacity ?? 1;
       gpui.byId(list.draw(cx), `ag-${to}`).handlers["on_mouse_up:left"]({}, cx);
-      return lines;
+      return { lines, dimmed };
     };
     sharedState.set("agents.pins", ["t1", "t2", "t3"]);
     const down = drag("t1", "t3");
     const afterDown = sharedState.get("agents.pins");
     const up = drag("t1", "t3");
-    expect("A pinned row dragged onto another lands after it going down and before it going up, with one line where it goes", [down, afterDown, up, sharedState.get("agents.pins")], [1, ["t2", "t3", "t1"], 1, ["t2", "t1", "t3"]]);
+    expect("A pinned row dragged onto another lands after it going down and before it going up, dimmed, with a line on the side it goes", [down, afterDown, up, sharedState.get("agents.pins")], [
+      { lines: ["bottom"], dimmed: 0.5 }, ["t2", "t3", "t1"], { lines: ["top"], dimmed: 0.5 }, ["t2", "t1", "t3"],
+    ]);
+
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-list").handlers["on_mouse_up:left"]({}, cx);
+    expect("A release over the list but on no row ends the drag and moves nothing", [list.dragPin, sharedState.get("agents.pins")], [null, ["t2", "t1", "t3"]]);
+
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_down:left"]({}, cx);
+    const pressed = list.draw(cx);
+    const pressedLook = [[...gpui.walk(pressed)].filter((el) => el.props?.bg === "theme.accent").length, gpui.byId(pressed, "ag-t2").props.opacity ?? 1];
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_up:left"]({}, cx);
+    expect("A click on a pinned row draws no line, dims nothing and keeps the order", [pressedLook, sharedState.get("agents.pins")], [[0, 1], ["t2", "t1", "t3"]]);
+
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_down:left"]({}, cx);
+    sharedState.set("agents.pins", ["t1", "t3"]);
+    gpui.byId(list.draw(cx), "ag-t3").handlers["on_mouse_up:left"]({}, cx);
+    expect("An agent unpinned while it is dragged is not pinned again by the drop", sharedState.get("agents.pins"), ["t1", "t3"]);
+    sharedState.set("agents.pins", ["t2", "t1", "t3"]);
+
+    gpui.byId(list.draw(cx), "ag-t4").handlers["on_mouse_down:left"]?.({}, cx);
+    expect("An unpinned row starts no drag", list.dragPin, null);
 
     gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
     gpui.byId(list.draw(cx), "ag-t3").handlers.on_mouse_move({ pressed_button: "left" }, cx);
@@ -1160,7 +1184,7 @@ const CASES = {
     }
     host.terminals = [];
 
-    expect("A drop on an unpinned row changes no pin", [drag("t2", "t4"), sharedState.get("agents.pins"), list.dragPin], [0, ["t2", "t1", "t3"], null]);
+    expect("A drop on an unpinned row changes no pin", [drag("t2", "t4"), sharedState.get("agents.pins"), list.dragPin], [{ lines: [], dimmed: 0.5 }, ["t2", "t1", "t3"], null]);
   },
 
   async "busy-claude-only"() {
