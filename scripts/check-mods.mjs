@@ -1093,7 +1093,7 @@ const CASES = {
   async "path-variables"() {
     const vars = { PROJECTS_DIR: "~/Projects", CLIENTS: "{PROJECTS_DIR}/clients", LOOP: "{LOOP}/x" };
     sharedState.set("space-folders", { "": { version: 3, list: [{ id: "f1", name: "work", folded: false }], of: {}, archive: [], at: 0, vars } });
-    const { pathVars } = await import(FOLDERS + "store.js");
+    const { folders, pathVars } = await import(FOLDERS + "store.js");
     const { rule } = await import(FOLDERS + "rules.js");
     expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
       [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x")?.test("/Users/me/x")], [true, true]);
@@ -1122,14 +1122,25 @@ const CASES = {
 
     dialog.path.type("{NOPE}/x", cx);
     dialog.saveFolder(cx);
+    await cx.settle();
     const unknown = dialog.problem;
     dialog.path.type("{LOOP}", cx);
     dialog.saveFolder(cx);
+    await cx.settle();
     expect("Save refuses a variable that is not named, or that uses itself, and says which", [unknown, dialog.problem, closed], [
       '{NOPE} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json.',
       '{LOOP} uses itself in "vars" of ~/.config/herdr-space-folders.json, so it has no folder.',
       [],
     ]);
+
+    const template = `${HOME}/tpl/{{name}}`;
+    const exec = hooks.exec;
+    hooks.exec = (command, args) => command === "test" ? { code: args[1] === template ? 0 : 1, stdout: "", stderr: "" } : exec(command, args);
+    dialog.path.type(template, cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    expect("A folder whose own name holds {name} saves as it is", [closed, folders(null).list[0].path], [["e"], template]);
+    hooks.exec = exec;
   },
 
   async "busy-claude-only"() {

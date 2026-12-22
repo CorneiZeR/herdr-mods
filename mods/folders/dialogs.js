@@ -401,17 +401,13 @@ export class EditDialog {
     };
     if (!folder) return save(null);
     if (!pinned && folder === this.live && folder === homeAsTilde(machine, place({ ...space, machine }, panes()))) return save(null);
-    const unknown = unknownVar(folder, pathVars(folders(machine)));
-    if (unknown) {
-      this.problem = unknown;
-      cx.notify();
-      return;
-    }
 
+    // A folder whose own name holds "{name}" (a template's "{{project_name}}") is taken as it is, so a variable
+    //  that is not named only explains a folder that is not there.
     cx.spawn(async (cx) => {
       const full = await expand(machine, folder).catch(() => null);
       if (full && await isFolder(machine, full)) return save(full.replace(/(.)\/+$/, "$1"));
-      this.problem = `${folder} is not a folder${machine ? ` on ${machine}` : ""}.`;
+      this.problem = unknownVar(folder, pathVars(folders(machine))) ?? `${folder} is not a folder${machine ? ` on ${machine}` : ""}.`;
       cx.notify();
     });
   }
@@ -511,7 +507,8 @@ export class EditDialog {
       });
       closeOverlay(overlay);
     };
-    const vars = pathVars(folders(machine)), unknown = [path, match].map((p) => p && unknownVar(p, vars)).find(Boolean);
+    // Rules that follow the start folder are checked with it, so a folder whose own name holds "{name}" still saves.
+    const vars = pathVars(folders(machine)), unknown = match && match !== path && unknownVar(match, vars);
     if (unknown) {
       this.problem = unknown;
       cx.notify();
@@ -525,7 +522,7 @@ export class EditDialog {
     }
     cx.spawn(async (cx) => {
       if (await isFolder(machine, await expand(machine, path).catch(() => null))) return save();
-      this.problem = `${path} is not a folder${machine ? ` on ${machine}` : ""}.`;
+      this.problem = unknownVar(path, vars) ?? `${path} is not a folder${machine ? ` on ${machine}` : ""}.`;
       cx.notify();
     });
   }
