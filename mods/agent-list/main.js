@@ -108,13 +108,22 @@ export default class Agents extends View {
     cx.timer.every(30000, (cx) => cx.notify());
     const finishes = new FinishAlerts();
     cx.timer.every(1000, (cx) => finishes.watch(cx));
-    // Off screen too: the list is not drawn while the inbox shows, and an answered agent there must still lose its Waiting mark.
-    cx.timer.every(1000, () => this.track(agents(), Date.now()));
+    // Off screen too: the list is not drawn while the inbox shows, and an answered agent there must still lose its Waiting mark,
+    //  and one whose activity ended there must keep when it ended.
+    cx.timer.every(1000, () => {
+      const list = agents(), now = Date.now();
+      this.track(list, now);
+      this.stampActive(list, this.activeOf(list, terminals()), now);
+    });
     /** @type {Record<string, boolean>} */
     this.folded = readLocal("folded", {});
-    // Each agent's last state, its `since` and when it changed (ms), kept across restarts.
-    /** @type {Record<string, { s: string | null, since?: number | null, at: number }>} */
+    // Each agent's last state, its `since`, when it changed (ms) and when its activity last ended (`active`), kept across restarts.
+    /** @type {Record<string, { s: string | null, since?: number | null, at: number, active?: number }>} */
     this.changed = readLocal("changed", {});
+    // The agents active at the last look, by a draw or the 1s check.
+    /** @type {Set<string>} */
+    this.active = new Set();
+    this.backgroundRead = false;
   }
 
   // What runs behind each agent whose provider reads it from the screen.
@@ -138,6 +147,9 @@ export default class Agents extends View {
       }
 
       const busy = Object.keys(found).filter((address) => found[address] || running[address].length > 0);
+      // What ended while Herdr was closed has no known end, so the first read does not date it as ending now.
+      if (!this.backgroundRead) for (const address of busyAgents()) if (!busy.includes(address)) this.active.delete(address);
+      this.backgroundRead = true;
       if (JSON.stringify(busy) !== JSON.stringify(busyAgents())) setShared(BUSY, busy);
       if (JSON.stringify([found, running]) === JSON.stringify([this.background, this.workflows])) return;
 
@@ -187,7 +199,7 @@ export default class Agents extends View {
       if (last?.s === s && last.since === a.since) continue;
       const moved = !!last?.since && !!a.since && a.since > last.since && a.status !== "idle";
       if (last && last.s !== "working" && (s === "working" || moved) && a.address in this.waiting) answered.push(a.address);
-      this.changed[a.address] = { s, since: a.since, at: last?.s === s ? last.at : changedAt.get(a.tab) ?? now };
+      this.changed[a.address] = { s, since: a.since, at: last?.s === s ? last.at : changedAt.get(a.tab) ?? now, active: last?.active };
       dirty = true;
     }
     if (answered.length) this.setWaiting(answered, false);
@@ -196,6 +208,31 @@ export default class Agents extends View {
     const listed = new Set(list.map((a) => a.address));
     for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     localStorage.setItem("changed", JSON.stringify(this.changed));
+  }
+
+  // Active for Recent activity: its own work, a working sub-agent's or what runs behind it, whatever another sub-agent asks.
+  /**
+   * @param {Agent[]} list
+   * @param {Terminal[]} all
+   */
+  activeOf(list, all) {
+    const under = subAgents(list, all);
+    const busy = busyAgents();
+    return (/** @type {Agent} */ a) => ownStatus(a.status, a.address, all) === "working" || under(a.address).includes("working") || busy.includes(a.address);
+  }
+
+  // Stamps agents whose activity ended since the last look.
+  /**
+   * @param {Agent[]} list
+   * @param {(a: Agent) => boolean} activeNow
+   * @param {number} now
+   */
+  stampActive(list, activeNow, now) {
+    const was = this.active;
+    this.active = new Set(list.filter(activeNow).map((a) => a.address));
+    const ended = [...was].filter((k) => !this.active.has(k) && this.changed[k]);
+    for (const k of ended) this.changed[k].active = now;
+    if (ended.length) localStorage.setItem("changed", JSON.stringify(this.changed));
   }
 
   /** @param {string[]} pins */
@@ -418,15 +455,16 @@ export default class Agents extends View {
     /** @param {Agent} a */
     const rankOf = (a) => urgency.get(a.address) ?? 0;
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
-    // Last activity: now while it, or what runs behind it, works; else its last change of state.
+    // Last activity: now while active, else when that activity ended or its own last change of state, whichever is later.
+    const activeNow = this.activeOf(every, all);
+    this.stampActive(every, activeNow, now);
     /** @param {Agent} a */
-    const activeNow = (a) => shownStatus(a) === "working" || busy(a);
-    /** @param {Agent} a */
-    const activeAt = (a) => (activeNow(a) ? now : this.since(a));
+    const activeAt = (a) => (activeNow(a) ? now : Math.max(this.since(a), this.changed[a.address]?.active ?? 0));
     const midnight = new Date(now).setHours(0, 0, 0, 0);
     /** @param {Agent} a */
-    const recentOf = (a) => RECENT[activeNow(a) ? 0 : now - this.since(a) < 3600000 ? 1 : this.since(a) >= midnight ? 2 : 3];
-    if (byRecent) list = [...list].sort((x, y) => activeAt(y) - activeAt(x) || y.seq - x.seq);
+    const recentOf = (a) => (activeNow(a) ? 0 : now - activeAt(a) < 3600000 ? 1 : activeAt(a) >= midnight ? 2 : 3);
+    // By section first, so a stamp ahead of this clock (another machine's) cannot split one.
+    if (byRecent) list = [...list].sort((x, y) => recentOf(x) - recentOf(y) || activeAt(y) - activeAt(x) || y.seq - x.seq);
     this.prune(all);
     // Waiting wins over a pin: a mark set to put the agent out of the way.
     const waits = this.waiting;
@@ -537,8 +575,8 @@ export default class Agents extends View {
       const where = full && more && a.space_name && a.space_name !== more ? a.space_name : "";
       // Its sub-agents' word, when it isn't its own, is marked as theirs.
       const fromKid = st !== own(a);
-      // Waiting, the time says how long since it was marked.
-      const when = parked(a) ? waits[a.address] : this.since(a);
+      // Waiting, the time says how long since it was marked; in Recent activity, past Active now, since it was last active.
+      const when = parked(a) ? waits[a.address] : byRecent && !activeNow(a) ? activeAt(a) : this.since(a);
       return h_flex()
         .id(`ag-${a.address}`)
         .relative()
@@ -594,7 +632,7 @@ export default class Agents extends View {
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
     for (const a of rest) {
       const r = rankOf(a) || RANK.idle;
-      const recent = byRecent ? recentOf(a) : null;
+      const recent = byRecent ? RECENT[recentOf(a)] : null;
       const id = byPriority ? `sec-${r}` : recent ? recent.id : `sp-${a.space}`;
       const last = groups.at(-1);
       if (last?.id === id) last.members.push(a);
