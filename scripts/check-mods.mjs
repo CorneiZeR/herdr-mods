@@ -1394,6 +1394,12 @@ const CASES = {
     sharedState.set("agents.waiting", { w1: 1, w2: 1, w3: 1, w4: 1, w5: 1 });
     seen([["w1", "blocked", 300], ["w2", "idle", 300], ["w3", "done", 300], ["w4", "done", 300], ["w5", "idle", 100]]);
     expect("Unseen work clears a mark (a new question, a new finish); a dismissed question, a turn already running and no change keep it", Object.keys(sharedState.get("agents.waiting") ?? {}), ["w2", "w4", "w5"]);
+
+    sharedState.set("agents.waiting", {});
+    host.agents = [{ ...agent("t1", "blocked", 1), since: 100 }];
+    host.terminals = [{ address: "t1", state: "live" }];
+    list.changed = { t1: { s: "blocked", at: Date.now() - 5 * 3600000 } };
+    expect("An entry stored before `since` was kept keeps its time on the row", gpui.text(gpui.byId(list.draw(cx), "when-t1")), "5h");
   },
 };
 
