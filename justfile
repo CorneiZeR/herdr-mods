@@ -49,20 +49,6 @@ _load: _providers
 _providers:
     for mod in mods/folders mods/agent-list mods/tab-bar mods/pane-head mods/new-tab mods/inbox; do rm -rf "$mod/providers" && cp -r providers "$mod/providers" && cp shared/*.js "$mod/"; done
 
-[group("check")]
-[doc("Check the mods without Herdr, as CI does: imports against Herdr's API, roles, icons, what deploy copies, the handoff.js copies, the version")]
-check:
-    node scripts/check.mjs
-
-[group("check")]
-[doc("Refresh scripts/herdr-api.json from the installed Herdr, after upgrading it")]
-api:
-    node scripts/herdr-api.mjs
-
-[group("check")]
-[doc("Run what CI runs on a pull request")]
-ci: check docs-build
-
 [group("docs")]
 [doc("Build the docs site into site/, failing on any warning")]
 docs-build:
