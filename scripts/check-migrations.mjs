@@ -11,6 +11,7 @@ const { MIGRATIONS, migrate, unusable, upgradeFiles, writeJson } = await import(
 const { readFolders, readSettled, saveFolders } = await import("../mods/folders/store.js");
 const { readSettings, settingsProblem } = await import("../mods/folders/handoff.js");
 const { STATE, checkUpdate } = await import("../mods/folders/update.js");
+const { VERSION } = await import("../mods/folders/version.js");
 const { agentSession } = await import("../mods/folders/sessions.js");
 
 const SETTINGS = `${HOME}/.config/herdr-kai/settings.json`;
@@ -331,9 +332,11 @@ expect("Update check Off: the timer's check sends nothing", fetched, 0);
 await checkUpdate({ now: true });
 expect("Update check Off: folders.check-updates checks once", [fetched, logged.length], [1, 1]);
 
-// Update install at `start`: the check on load installs, the hourly ones never do, and a release that failed or
-//  left the old version running is not tried again at the next start.
-globalThis.fetch = async () => { fetched++; return /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200, json: async () => ({ tag_name: "v99.0.0", html_url: "u" }) })); };
+// Update install at `start`: the check on load installs, the hourly ones never do, a release that failed or left the
+//  old version running is not tried again at the next start, and a release of the next major waits for a click.
+const MAJOR = Number(VERSION.split(".")[0]), MINOR = `${MAJOR}.99.0`, NEXT_MAJOR = `${MAJOR + 1}.0.0`;
+let offered = MINOR;
+globalThis.fetch = async () => { fetched++; return /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200, json: async () => ({ tag_name: `v${offered}`, html_url: "u" }) })); };
 let installCode = 0;
 /** @type {string[]} */
 const installed = [];
@@ -352,7 +355,7 @@ await startWith({ update_install: "start" });
 await checkUpdate();
 expect("Update install at start: an hourly check within the wait sends nothing", [fetched, installed], [0, []]);
 await checkUpdate({ start: true });
-expect("Update install at start: the check on load installs at once", [installed, levels()], [["99.0.0"], ["info"]]);
+expect("Update install at start: the check on load installs at once", [installed, levels()], [[MINOR], ["info"]]);
 
 await startWith({});
 await checkUpdate({ start: true });
@@ -368,13 +371,20 @@ await checkUpdate({ start: true });
 const failedToast = /** @type {any} */ (notified.at(-1));
 expect("Update install at start, a failed install: an error toast opening the update dialog", [failedToast?.level, failedToast?.action?.name, failedToast?.body], ["error", "folders.update", "no curl"]);
 await checkUpdate({ start: true });
-expect("Update install at start, a failed install: not tried again at the next start", installed, ["99.0.0"]);
+expect("Update install at start, a failed install: not tried again at the next start", installed, [MINOR]);
 
 await startWith({ update_install: "start" });
 installCode = 0;
 await checkUpdate({ start: true });
 await checkUpdate({ start: true });
-expect("Update install at start, an install that left the old version running: not run again", [installed, levels()], [["99.0.0"], ["info", "error"]]);
+expect("Update install at start, an install that left the old version running: not run again", [installed, levels()], [[MINOR], ["info", "error"]]);
+
+await startWith({ update_install: "start" });
+sharedState.set(STATE, { checked: Date.now() });
+offered = NEXT_MAJOR;
+await checkUpdate({ start: true });
+expect("Update install at start, a new major version: only its toast asks for a click", [installed, notified.map((toast) => /** @type {any} */ (toast).title)], [[], [`herdr-kai ${NEXT_MAJOR} is out`]]);
+offered = MINOR;
 hooks.exec = null;
 
 await agentSession("box", "box/t7");

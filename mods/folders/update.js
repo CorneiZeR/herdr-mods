@@ -35,7 +35,7 @@ const since = (key) => Date.now() - (memo()[key] ?? 0);
 
 // A check as often as `update_check` says, or with `now`, as `herdr-app do folders.check-updates` asks, one right away
 //  whatever it says, whose release toasts again. With `start`, the mod has just loaded (Herdr started, or the mods were
-//  deployed): with `update_install` at `start`, that check skips the wait and installs what it finds.
+//  deployed): with `update_install` at `start`, that check skips the wait and installs what it finds in the same major.
 export async function checkUpdate({ now = false, start = false } = {}) {
   const every = Number(setting("update_check"));
   const auto = start && every !== 0 && setting("update_install") === "start";
@@ -60,7 +60,8 @@ export async function checkUpdate({ now = false, start = false } = {}) {
   }
 
   setShared(UPDATE, { latest, url: release.html_url ?? REPO });
-  if (auto && memo().failed !== latest) return autoInstall(latest);
+  // A new major release may drop something people rely on, so it waits for a click.
+  if (auto && parts(latest)[0] === parts(VERSION)[0] && memo().failed !== latest) return autoInstall(latest);
   if (since("notified") < NOTIFY_MS) return;
 
   remember({ notified: Date.now() });
