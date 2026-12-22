@@ -1,18 +1,20 @@
-# herdr-mods
+# herdr-kai
 
 <!-- --8<-- [start:overview] -->
-<img src="docs/banner.png" alt="herdr-mods: spaces in colored folders, agents sorted by what needs you">
+<img src="docs/banner.png" alt="herdr-kai: spaces in colored folders, agents sorted by what needs you">
 
 Three mods and a layout for the [Herdr](https://herdr.dev) desktop app (`herdr-app`): a spaces list with folders, and an agents list that shows what a Claude Code agent still runs in the background and holds its finish alert until it really finished.
 
 Listed in the [Herdr gallery](https://herdr.dev/gallery/) under Community.
 
-Documentation: https://danipulok.github.io/herdr-mods/, with pages for [Features](https://danipulok.github.io/herdr-mods/features/), [Configuration](https://danipulok.github.io/herdr-mods/configuration/), [Setup](https://danipulok.github.io/herdr-mods/install/) and the [Recipe](https://danipulok.github.io/herdr-mods/recipe/).
+The name: `kai` (改) is Japanese for "remodelled", the mark a ship or a series gets once it is rebuilt. Up to 1.5.0 the mods were called herdr-mods; 2.0.0 moves your settings, agents, notification log and downloads from the `herdr-mods` folders to `herdr-kai` the first time it starts, so nothing needs redoing.
+
+Documentation: https://danipulok.github.io/herdr-kai/, with pages for [Features](https://danipulok.github.io/herdr-kai/features/), [Configuration](https://danipulok.github.io/herdr-kai/configuration/), [Setup](https://danipulok.github.io/herdr-kai/install/) and the [Recipe](https://danipulok.github.io/herdr-kai/recipe/).
 
 # Short instructions for your AI agent
 
 ```text
-Read https://github.com/Danipulok/herdr-mods and install it into my Herdr app, with the requirements its README lists
+Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, with the requirements its README lists
 ```
 
 ## What is in it
@@ -156,7 +158,7 @@ Read https://github.com/Danipulok/herdr-mods and install it into my Herdr app, w
 <img src="docs/features/settings.png" width="400" alt="Mod settings at its Agents section: Finished agent toast, Finished agent wait, Restored agent tab and Chat recovery wait, each with its presets and a field for any number">
 <img src="docs/features/settings-spaces.png" width="400" alt="Mod settings at its Spaces section: Agent state on spaces, Git on spaces, Deleting a folder, archived space or agent and Git refresh">
 
-The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. Everything is saved to `~/.config/herdr-mods/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
+The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. Everything is saved to `~/.config/herdr-kai/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
 
 | Section | Setting | Key in the file | Takes | Default | What it changes |
 | --- | --- | --- | --- | --- | --- |
@@ -226,7 +228,7 @@ Shift-click a restore button, or pick from an archived space's right-click menu,
 
 <img src="docs/features/settings-agents.png" width="400" alt="The Agent commands section of Mod settings: a search field, the installed agents, Not installed folded with its count, a link to the built-in list, and Open the folder, Add alias, Add agent">
 
-Which programs are agents, and how each starts, resumes and finds its chat, is data: `providers/` in this repo holds the stock agents, one file each, and `~/.config/herdr-mods/agents.json` holds your own. The Agent commands section of [Mod settings](#settings) shows them in three groups: the ones you changed or added, the installed ones, and the ones not installed, folded. Search finds any of them, and hovering one shows its commands. Click an agent to change its commands (only what differs from the stock one is written), or right-click it for Edit, Back to stock (removes your entry) and Delete (an agent or alias you added); both ask first unless `folder_delete` is `now`. Add agent makes a new one, Add alias another name of one, Open the folder shows the folder of your file in the file manager, and the built-in list link opens the folder of the stock agents. Your file is merged over the stock one field by field, and `find` key by key; an agent you name there is added, and `null` removes an agent or one of its fields. Your file is read again within 5 seconds of a change. A file that is not JSON is not used, an agent the merge leaves in the wrong shape is skipped while the others still work, and a toast says which and why.
+Which programs are agents, and how each starts, resumes and finds its chat, is data: `providers/` in this repo holds the stock agents, one file each, and `~/.config/herdr-kai/agents.json` holds your own. The Agent commands section of [Mod settings](#settings) shows them in three groups: the ones you changed or added, the installed ones, and the ones not installed, folded. Search finds any of them, and hovering one shows its commands. Click an agent to change its commands (only what differs from the stock one is written), or right-click it for Edit, Back to stock (removes your entry) and Delete (an agent or alias you added); both ask first unless `folder_delete` is `now`. Add agent makes a new one, Add alias another name of one, Open the folder shows the folder of your file in the file manager, and the built-in list link opens the folder of the stock agents. Your file is merged over the stock one field by field, and `find` key by key; an agent you name there is added, and `null` removes an agent or one of its fields. Your file is read again within 5 seconds of a change. A file that is not JSON is not used, an agent the merge leaves in the wrong shape is skipped while the others still work, and a toast says which and why.
 
 ```json
 {
@@ -287,11 +289,11 @@ How often, or 0 for never, is Update check in [Mod settings](#settings). See Upd
 | --- | --- |
 | `~/.config/herdr-space-folders.json` | Folders, rules, colors, restore choices and archived spaces; re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
 | `~/.config/herdr-app/` (or `$XDG_CONFIG_HOME/herdr-app`) | The deployed mods and layout, `keys.json`, `settings.json` |
-| `~/.local/state/herdr-mods/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-mods`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |
-| `~/.cache/herdr-mods/<version>` (or `$XDG_CACHE_HOME/herdr-mods`) | Releases Update downloaded |
+| `~/.local/state/herdr-kai/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-kai`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |
+| `~/.cache/herdr-kai/<version>` (or `$XDG_CACHE_HOME/herdr-kai`) | Releases Update downloaded |
 | `~/.claude/sessions/<pid>.json` (or `$CLAUDE_CONFIG_DIR/sessions`) | Claude Code's own file per running process: its session and the folder it started in, read when a space is archived, when its first agent runs and when an agent's turn or title moves |
-| `~/.config/herdr-mods/settings.json` | Your settings. See [Settings](#settings). One that does not parse is left as it is: every setting stays at its default, a toast and a red line in Mod settings say why, and nothing is saved until it is fixed. |
-| `~/.config/herdr-mods/agents.json` | Your own agents and aliases, merged over the stock ones. See [Agent commands](#agent-commands). One that does not parse is left as it is: only the stock agents are used, a toast and a red line in Agent commands say why, and nothing is saved until it is fixed. |
+| `~/.config/herdr-kai/settings.json` | Your settings. See [Settings](#settings). One that does not parse is left as it is: every setting stays at its default, a toast and a red line in Mod settings say why, and nothing is saved until it is fixed. |
+| `~/.config/herdr-kai/agents.json` | Your own agents and aliases, merged over the stock ones. See [Agent commands](#agent-commands). One that does not parse is left as it is: only the stock agents are used, a toast and a red line in Agent commands say why, and nothing is saved until it is fixed. |
 | `~/.codex/sessions/` and `~/.codex/thread-writer-locks/` (or `$CODEX_HOME`) | Codex's own chat files and the locks of its open chats, read at the same moments |
 
 The folders file, `settings.json` and your `agents.json` carry a `version`. When an update changes what one of them holds, the mods upgrade the file once and raise its `version`, so leave that number as it is. A file without one is taken as the oldest shape. Upgrading from 1.5.0 moves the restore choice for every folder out of the folders file into Restored agent tab in [Mod settings](#settings), and Stop checking into Update check set to Off. A remote machine's folders file keeps its choice until that machine's own mods move it into its own settings.
@@ -312,8 +314,8 @@ After a reboot or a crashed core, `herdr-core` brings each kept terminal back, a
 ## Install
 
 ```sh
-git clone https://github.com/Danipulok/herdr-mods
-cd herdr-mods
+git clone https://github.com/Danipulok/herdr-kai
+cd herdr-kai
 just deploy
 herdr-app do layout.switch --name my-t3
 ```
@@ -339,7 +341,7 @@ herdr-app do layout.switch --name my-t3
    jq 'del(.sounds.done)' ~/.config/herdr-app/settings.json > settings.tmp && mv settings.tmp ~/.config/herdr-app/settings.json
    ```
 
-What the mods kept stays: your folders in `~/.config/herdr-space-folders.json`, your settings and agents in `~/.config/herdr-mods/`, the notification log in `~/.local/state/herdr-mods/` and downloaded releases in `~/.cache/herdr-mods/`. Delete them too if you want them gone, the folders file only if no other mod uses it.
+What the mods kept stays: your folders in `~/.config/herdr-space-folders.json`, your settings and agents in `~/.config/herdr-kai/`, the notification log in `~/.local/state/herdr-kai/` and downloaded releases in `~/.cache/herdr-kai/`. Delete them too if you want them gone, the folders file only if no other mod uses it.
 
 ## Where the code comes from
 

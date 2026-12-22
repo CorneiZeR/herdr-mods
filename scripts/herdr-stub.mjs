@@ -22,7 +22,7 @@ export const remoteFiles = new Map();
 /**
  * @type {{
  *   afterRead: (() => Promise<void> | void) | null,
- *   exec: ((command: string, args: string[]) => Reply | null) | null,
+ *   exec: ((command: string, args: string[]) => Reply | Promise<Reply> | null) | null,
  *   hc: ((args: string[]) => Reply | null) | null,
  * }}
  */

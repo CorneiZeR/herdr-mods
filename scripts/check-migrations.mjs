@@ -13,7 +13,7 @@ const { readSettings, settingsProblem } = await import("../mods/folders/handoff.
 const { STATE, checkUpdate } = await import("../mods/folders/update.js");
 const { agentSession } = await import("../mods/folders/sessions.js");
 
-const SETTINGS = `${HOME}/.config/herdr-mods/settings.json`;
+const SETTINGS = `${HOME}/.config/herdr-kai/settings.json`;
 const OLD_FOLDERS = {
   list: [{ id: "f1", name: "work" }, { id: "f2", name: "home", restore: "resume" }],
   of: {},

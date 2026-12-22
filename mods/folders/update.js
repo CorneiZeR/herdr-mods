@@ -1,13 +1,13 @@
-// Looks for a newer herdr-mods release than the one installed, as often as the `update_check` setting says, and posts
+// Looks for a newer herdr-kai release than the one installed, as often as the `update_check` setting says, and posts
 //  a toast once a day while there is one; its click opens the update dialog.
 
 import { checking, exec, notify, setShared, shared } from "herdr";
 import { record, setting } from "./handoff.js";
 import { VERSION } from "./version.js";
 
-export const REPO = "https://github.com/Danipulok/herdr-mods";
+export const REPO = "https://github.com/Danipulok/herdr-kai";
 export const UPDATE = "folders.update";
-const LATEST = "https://api.github.com/repos/Danipulok/herdr-mods/releases/latest";
+const LATEST = "https://api.github.com/repos/Danipulok/herdr-kai/releases/latest";
 const HOUR = 60 * 60 * 1000;
 const NOTIFY_MS = 24 * 60 * 60 * 1000;
 // Shared, not `localStorage`, which Herdr keeps per mod copy: the dialog stops and installs, the sidebar checks.
@@ -43,7 +43,7 @@ export async function checkUpdate({ now = false } = {}) {
   remember({ checked: Date.now() });
   // Herdr's `fetch` sends no `User-Agent`, which GitHub answers with 403.
   //  https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#user-agent-required
-  const headers = { Accept: "application/vnd.github+json", "User-Agent": "herdr-mods" };
+  const headers = { Accept: "application/vnd.github+json", "User-Agent": "herdr-kai" };
   const response = await fetch(LATEST, { headers }).catch((error) => ({ ok: /** @type {const} */ (false), status: String(error) }));
   const release = /** @type {any} */ (response.ok ? await response.json().catch(() => null) : null);
   const latest = release?.tag_name?.replace(/^v/, "") ?? null;
@@ -60,19 +60,19 @@ export async function checkUpdate({ now = false } = {}) {
   if (since("notified") < NOTIFY_MS) return;
 
   remember({ notified: Date.now() });
-  notify({ title: `herdr-mods ${latest} is out`, body: `This is ${VERSION}. Click to update.`, level: "info", action: { name: "folders.update" } });
+  notify({ title: `herdr-kai ${latest} is out`, body: `This is ${VERSION}. Click to update.`, level: "info", action: { name: "folders.update" } });
 }
 
 /** @param {{ latest: string, url: string }} release */
 export const updatePrompt = ({ latest, url }) =>
-  `Read ${REPO} and update my installed herdr-mods from ${VERSION} to ${latest}, as its README installs it. What changed: ${url}`;
+  `Read ${REPO} and update my installed herdr-kai from ${VERSION} to ${latest}, as its README installs it. What changed: ${url}`;
 
 // The release's own install: its tarball unpacked into the cache, then its `just deploy`, as the README installs a clone.
 const INSTALL = `set -eu
-dir="\${XDG_CACHE_HOME:-$HOME/.cache}/herdr-mods/$1"
+dir="\${XDG_CACHE_HOME:-$HOME/.cache}/herdr-kai/$1"
 rm -rf "$dir"
 mkdir -p "$dir"
-curl -fsSL "https://codeload.github.com/Danipulok/herdr-mods/tar.gz/refs/tags/v$1" | tar -xz -C "$dir" --strip-components=1
+curl -fsSL "https://codeload.github.com/Danipulok/herdr-kai/tar.gz/refs/tags/v$1" | tar -xz -C "$dir" --strip-components=1
 cd "$dir"
 just deploy`;
 
@@ -94,5 +94,5 @@ export function announceInstalled() {
   remember({ installing: null, checked: 0 });
   setShared(UPDATE, null);
   record({ kind: "update-install", latest: VERSION, code: 0 });
-  notify({ title: `herdr-mods ${VERSION} installed`, level: "success" });
+  notify({ title: `herdr-kai ${VERSION} installed`, level: "success" });
 }
