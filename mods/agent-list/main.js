@@ -379,10 +379,10 @@ export default class Agents extends View {
     const shown = focused()?.agent;
     const now = Date.now();
     this.track(list, now);
-    // A kept sub-agent (one with a pane) is in agents() too: under its parent it gets no row of its own, unless pinned.
+    // A kept sub-agent (one with a pane) is in agents() too: under its parent it gets no row of its own, unless pinned or marked waiting.
     const nested = new Set(list.flatMap((a) => descendants(all, a.address).map((k) => k.address)));
     const every = list;
-    list = list.filter((a) => this.pins.includes(a.address) || !nested.has(a.address));
+    list = list.filter((a) => this.pins.includes(a.address) || a.address in this.waiting || !nested.has(a.address));
     const byPriority = sort.id === "priority";
     const under = subAgents(every, all);
     const kidsOf = new Map(list.map((a) => [a.address, under(a.address)]));

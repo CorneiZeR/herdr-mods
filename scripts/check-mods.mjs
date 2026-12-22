@@ -1347,6 +1347,14 @@ const CASES = {
     host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "exited" }];
     list.draw(cx);
     expect("An ended agent loses its mark", sharedState.get("agents.waiting"), {});
+
+    host.agents = [agent("t1", "idle", 1), agent("k", "blocked", 3)];
+    host.terminals = [{ address: "t1", state: "live" }, { address: "k", parent: "t1", state: "live", status: "blocked" }];
+    sharedState.set("agents.pins", ["k"]);
+    sharedState.set("agents.waiting", { k: 1 });
+    const pinnedAndMarked = groups(list.draw(cx));
+    sharedState.set("agents.pins", []);
+    expect("A marked sub-agent keeps its row in Waiting once unpinned", [pinnedAndMarked, groups(list.draw(cx))], [["sec-4", "waiting"], ["sec-4", "waiting"]]);
   },
 };
 
