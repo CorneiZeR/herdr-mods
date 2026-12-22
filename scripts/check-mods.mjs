@@ -1293,6 +1293,36 @@ const CASES = {
     const { found, home } = await agentUnder((home) => `bash -c 'f() ( exec env -i PATH="$PATH" NOTE="$(printf "x\\nCLAUDE_CONFIG_DIR=/spoof")" CLAUDE_CONFIG_DIR="$0/acct" sleep 30 ); f' '${home}'`, "acct");
     expect("The agent's own CLAUDE_CONFIG_DIR is read, not a line inside another value", [found?.session, found?.env], ["chat-1", { CLAUDE_CONFIG_DIR: `${home}/acct` }]);
   },
+
+  async "agent-waiting"() {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    const agent = (/** @type {string} */ address, /** @type {string} */ status, /** @type {number} */ seq) => ({ address, space: "s1", space_name: "api", status, app: "claude-code", seq });
+    host.agents = [agent("t1", "blocked", 1), agent("t2", "idle", 2)];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    const cx = gpui.context();
+    const list = new Agents();
+    list.init(null, cx);
+    /** @param {any} root */
+    const groups = (root) => ["pinned", "sec-4", "sec-1", "waiting"].filter((id) => gpui.byId(root, id));
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:right"]({}, cx);
+    host.props = { .../** @type {any} */ (opened[0]).props, overlay: "m" };
+    const menu = new Agents();
+    menu.init(null, cx);
+    click(menu.draw(cx), "agent-waiting", cx);
+    host.props = {};
+    const marked = list.draw(cx);
+    expect("Waiting for a reply moves the agent out of Needs you into a Waiting group, folded at first", [closed, Object.keys(sharedState.get("agents.waiting") ?? {}), groups(marked), Boolean(gpui.byId(marked, "ag-t1"))], [["m"], ["t1"], ["sec-1", "waiting"], false]);
+
+    host.agents = [agent("t1", "working", 1), agent("t2", "idle", 2)];
+    const answered = groups(list.draw(cx));
+    expect("The mark goes once the agent works again", [Object.keys(sharedState.get("agents.waiting") ?? {}), answered], [[], ["sec-1"]]);
+
+    sharedState.set("agents.waiting", { t2: 1 });
+    host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "exited" }];
+    list.draw(cx);
+    expect("An ended agent loses its mark", sharedState.get("agents.waiting"), {});
+  },
 };
 
 const only = process.argv[2];
