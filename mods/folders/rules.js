@@ -181,6 +181,7 @@ export async function newSpaceIn(machine, id) {
   const file = await envFile(machine, id);
   if (file === false) return;
 
+  const argv = file ? { argv: shellArgv(await shellOf(machine), file) } : {};
   setShared("space-folders.new", { machine, id, before: spaces().map((s) => s.id), until: Date.now() + 60000 });
-  run("space.new", { machine: machine ?? "", ...(folder ? { folder } : {}), ...(file ? { argv: shellArgv(await shellOf(machine), file) } : {}) });
+  run("space.new", { machine: machine ?? "", ...(folder ? { folder } : {}), ...argv });
 }
