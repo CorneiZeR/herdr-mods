@@ -1357,6 +1357,18 @@ const CASES = {
     const parked = list.draw(cx);
     expect("A marked agent leaves Pinned, comes last in the agent order and counts from the mark; its opened group stays open, and a machine not heard from keeps its marks", [groups(parked), herdr.orders.at(-1), gpui.text(gpui.byId(parked, "when-t1")), Object.keys(sharedState.get("agents.waiting") ?? {})], [["sec-1", "waiting"], ["t2", "t1"], "2h", ["t1", "box/t9"]]);
 
+    sharedState.set("agents.sort", "grouped");
+    sharedState.set("agents.pins", []);
+    const bySpace = list.draw(cx);
+    sharedState.set("agents.pins", ["t1"]);
+    host.props = { agentMenu: "t1", overlay: "m" };
+    const menuOf = new Agents();
+    menuOf.init(null, cx);
+    const ticked = [...gpui.walk(menuOf.draw(cx))].some((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
+    host.props = {};
+    sharedState.set("agents.sort", "priority");
+    expect("Grouped by space, the open Waiting group shows its count and the row its space; the menu ticks Waiting for a reply", [gpui.text(gpui.byId(bySpace, "waiting")), gpui.text(gpui.byId(bySpace, "ag-t1")), ticked], ["Waiting | 1", "t1 | api | 2h", true]);
+
     /** @param {string} id */
     const pick = (id) => {
       host.props = { agentMenu: "t1", overlay: "m" };
