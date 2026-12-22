@@ -1523,6 +1523,11 @@ const CASES = {
       [`${home}/a b is not a readable file.`, "~/a b/acme.env"], [null, "~/a b/acme.env"], [null, null],
     ]);
     expect("Edit folder shows the field", gpui.text(dialog.view(t)).includes("Environment file"), true);
+    dialog.focused = "match";
+    dialog.editKey({ key: "tab", modifiers: { shift: false } }, cx);
+    dialog.env.type("~/a b/ac", cx);
+    await cx.settle();
+    expect("Tab reaches the field, and typing in it offers the file", [dialog.focused, dialog.hints, gpui.text(dialog.view(t)).includes("~/a b/acme.env")], ["env", ["~/a b/acme.env"], true]);
     rmSync(home, { recursive: true, force: true });
   },
 };
