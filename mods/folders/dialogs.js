@@ -56,6 +56,10 @@ const shortPath = (machine, path) => {
   return own && under(own) ? `~${path.slice(own.length)}` : path;
 };
 
+// The help under a folder field names the path variables only on a machine whose folders file names one.
+/** @param {string | null} machine */
+const typeVarHint = (machine) => (Object.keys(folders(machine).vars ?? {}).length ? " Type { for a path variable." : "");
+
 // A path's last folder name: "~/Projects/herdr/" gives "herdr"; "~" or "/" give "".
 /** @param {string} p */
 const lastPart = (p) => {
@@ -141,9 +145,9 @@ export class EditDialog {
     /** @type {TextState} */
     this.name = InputState.new({ value: f.name ?? "" });
     /** @type {TextState} */
-    this.path = InputState.new({ value: f.path ?? "", placeholder: "e.g. {PROJECTS_DIR}/owner/repo or ~/code/repo" });
+    this.path = InputState.new({ value: f.path ?? "", placeholder: "e.g. ~/Documents/github.com/owner/repo" });
     /** @type {TextState} */
-    this.match = InputState.new({ value: f.match ?? "", placeholder: "e.g. web, {PROJECTS_DIR}/client-*" });
+    this.match = InputState.new({ value: f.match ?? "", placeholder: "e.g. web, ~/code/client-*" });
     /** @type {string | null} */
     this.chosenMode = f.restore ?? null;
     this.colorState(f.color ?? null, /** @type {Theme} */ (theme()).dim);
@@ -415,11 +419,12 @@ export class EditDialog {
   spaceEditView(t) {
     const { machine, overlay } = this.editing;
     const { button, field, choice } = dialogParts(t);
+    const typeVar = typeVarHint(machine);
     return v_flex().id("space-edit").w_full().p(20).gap(16).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => this.editKey(e, cx))
       .child(div().text_size(15).font_semibold().child("Edit space"))
       .child(field("Name", this.name, null))
-      .child(field("Folder", this.path, "Its folder, git status and folder rules go by this one. Filled with where its first agent started.",
+      .child(field("Folder", this.path, `Its folder, git status and folder rules go by this one. Filled with where its first agent started.${typeVar}`,
         machine ? null : button("space-choose", "Choose…", false, (_e, cx) => this.choose(cx))))
       .when(this.hintFor === "path" && this.hints.length > 0, (el) => el.child(this.hintList("path", t)))
       .child(this.colorPart(t, { fill: t.input, label: "Automatic: by the space's id", mark: "mods/folders/auto.svg" }, false))
@@ -639,15 +644,16 @@ export class EditDialog {
   editView(t) {
     const { machine, overlay } = this.editing;
     const { button, field, choice } = dialogParts(t);
+    const typeVar = typeVarHint(machine);
     return v_flex().id("folder-edit").w_full().p(20).gap(16).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => this.editKey(e, cx))
       .child(div().text_size(15).font_semibold().child(this.editing.fresh ? "New folder" : "Edit folder"))
       .child(field("Name", this.name, null))
-      .child(field("Start new spaces in", this.path, "Its + and New space here open a space there. Start with { for a path variable.",
+      .child(field("Start new spaces in", this.path, `Its + and New space here open a space there.${typeVar}`,
         machine ? null : button("folder-choose", "Choose…", false, (_e, cx) => this.choose(cx))))
       .when(this.hintFor === "path" && this.hints.length > 0, (el) => el.child(this.hintList("path", t)))
       .child(field("Collect spaces from", this.match,
-        "Spaces working in these folders join this one. Comma-separated: a folder name like web, or a path like ~/code/client-* or {PROJECTS_DIR}/client-*."))
+        "Spaces working in these folders join this one. Comma-separated: a folder name like web, or a path like ~/code/client-*."))
       .when(this.hintFor === "match" && this.hints.length > 0, (el) => el.child(this.hintList("match", t)))
       .child(this.colorPart(t, { fill: t.dim, label: "Grey", mark: null }, true))
       .children(this.restoreChoices(choice, "As in Mod settings"))

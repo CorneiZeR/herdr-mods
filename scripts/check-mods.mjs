@@ -1087,6 +1087,7 @@ const CASES = {
     const { EditDialog } = await import(FOLDERS + "dialogs.js");
     const dialog = new EditDialog({ machine: null, fresh: true, overlay: "e" }, gpui.context());
     expect("A folder's restore choice names Mod settings as what leaving it unset means", gpui.text(dialog.view(t)).includes("Restoring an agent's chat from the archive | As in Mod settings | Resume the chat | Start a new chat"), true);
+    expect("With no path variables named, the help does not offer them", gpui.text(dialog.view(t)).includes("Type {"), false);
   },
 
   async "path-variables"() {
@@ -1115,6 +1116,7 @@ const CASES = {
     await cx.settle();
     expect("An empty start folder lists nothing, so Tab moves on; a typed { lists the variables, and completion keeps the variable",
       [empty, opened, started, dialog.hints], [[], ["{PROJECTS_DIR}", "{CLIENTS}", "{LOOP}", "{HOME_DIR}"], ["{PROJECTS_DIR}"], ["{PROJECTS_DIR}/web"]]);
+    expect("The help names the variables on a machine that has some", gpui.text(dialog.view(t)).includes("open a space there. Type { for a path variable."), true);
 
     dialog.path.type("{NOPE}/x", cx);
     dialog.saveFolder(cx);
