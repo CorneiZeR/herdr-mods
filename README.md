@@ -144,8 +144,8 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 | `cmd-shift-w`, `ctrl-shift-w` | Archive the front space |
 | `alt-shift-s` | New space in the front space's folder, started in its start folder, as the folder's `+` |
 | `cmd-shift-b` | Show or hide the sidebar (herdr-t3) |
-| `cmd-shift-a` | Switch between the tab and the agent view (herdr-t3) |
-| `cmd-shift-s` | Settle an agent in the inbox (herdr-t3) |
+| `cmd-shift-l` | Switch the sidebar between the lists and the inbox (herdr-t3) |
+| `cmd-shift-s` | Settle the agent in view, while the sidebar shows the inbox (herdr-t3) |
 
 </details>
 <!-- --8<-- [end:features] -->
