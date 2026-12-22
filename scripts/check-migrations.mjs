@@ -369,7 +369,7 @@ await startWith({ update_install: "start" });
 installCode = 1;
 await checkUpdate({ start: true });
 const failedToast = /** @type {any} */ (notified.at(-1));
-expect("Update install at start, a failed install: an error toast opening the update dialog", [failedToast?.level, failedToast?.action?.name, failedToast?.body], ["error", "folders.update", "tar: exiting now"]);
+expect("Update install at start, a failed install: an error toast opening the update dialog", [failedToast?.level, failedToast?.action?.name, failedToast?.body], ["error", "folders.update", "curl: 404\ntar: exiting now"]);
 await checkUpdate({ start: true });
 expect("Update install at start, a failed install: not tried again at the next start", installed, [MINOR]);
 
