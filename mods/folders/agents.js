@@ -6,12 +6,13 @@
 import { appHome, home, notify, readTextFile } from "herdr";
 import { object, valid } from "./agent-shape.js";
 import { STOCK } from "./providers/index.js";
+import { moved } from "./handoff.js";
 
 /** @typedef {import("./types.js").Agent} Agent */
 /** @typedef {Record<string, Agent>} Agents */
 
 export const PROVIDERS_DIR = `${appHome()}/mods/folders/providers`;
-export const CUSTOM = `${home()}/.config/herdr-mods/agents.json`;
+export const CUSTOM = `${home()}/.config/herdr-kai/agents.json`;
 const KEPT_FOR = 5000;
 
 /** @type {Agents | null} */
@@ -74,6 +75,7 @@ export function mergeAgent(agent, over) {
 export async function agentTable() {
   if (table && Date.now() - readAt < KEPT_FOR) return table;
 
+  await moved;
   const { version: _, ...custom } = await read(CUSTOM);
   /** @type {Record<string, any>} */
   const merged = JSON.parse(JSON.stringify(STOCK));

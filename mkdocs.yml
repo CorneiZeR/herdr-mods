@@ -1,8 +1,8 @@
-site_name: herdr-mods
+site_name: herdr-kai
 site_description: Spaces in colored folders and agents sorted by what needs you, for the Herdr desktop app
-site_url: https://danipulok.github.io/herdr-mods/
-repo_url: https://github.com/Danipulok/herdr-mods
-repo_name: Danipulok/herdr-mods
+site_url: https://danipulok.github.io/herdr-kai/
+repo_url: https://github.com/Danipulok/herdr-kai
+repo_name: Danipulok/herdr-kai
 edit_uri: ""
 
 # The pages include sections of `README.md` and `RECIPE.md`, which stay the one source, and the hook expands them and adapts their GitHub markup.

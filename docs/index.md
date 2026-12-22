@@ -1,4 +1,4 @@
-# herdr-mods
+# herdr-kai
 
 --8<-- "README.md:overview"
 

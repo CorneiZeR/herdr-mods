@@ -8,7 +8,7 @@
 import { checking, readTextFile, setShared, shared, writeTextFile } from "herdr";
 import { object } from "./agent-shape.js";
 import { CUSTOM } from "./agents.js";
-import { SETTINGS_FILE } from "./handoff.js";
+import { SETTINGS_FILE, moved } from "./handoff.js";
 import { STATE as UPDATE_STATE } from "./update.js";
 
 /** @typedef {"folders" | "settings" | "agents"} Kind */
@@ -168,4 +168,4 @@ async function upgrade(kind) {
   if (versionOf(parsed(before)) < currentVersion(kind)) await writeJson(kind, before, (values) => values);
 }
 
-export const upgradeFiles = () => Promise.all([upgrade("settings"), upgrade("agents")]);
+export const upgradeFiles = () => moved.then(() => Promise.all([upgrade("settings"), upgrade("agents")]));

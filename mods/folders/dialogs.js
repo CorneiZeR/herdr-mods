@@ -698,7 +698,7 @@ export class UpdateDialog {
         })));
     return v_flex().id("update").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
       .on_key_down((e) => { if (e.key === "escape") closeOverlay(overlay); })
-      .child(div().text_size(15).font_semibold().child(`Update herdr-mods to ${found.latest}`))
+      .child(div().text_size(15).font_semibold().child(`Update herdr-kai to ${found.latest}`))
       .child(div().text_size(12.5).text_color(t.muted).child(this.installing
         ? "Downloading the release and running its just deploy…"
         : "Update downloads the release and runs its just deploy, which needs curl, tar, just and jq."))

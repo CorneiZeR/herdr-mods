@@ -38,11 +38,17 @@ export const SETTINGS = [
     default: "ask", choices: [["ask", "Ask first"], ["now", "Delete at once"]] },
   { key: "git_refresh", section: "Spaces", label: "Git refresh", description: "How often the spaces' git status is read again when nothing in the folder changed.",
     default: 60, unit: "s", min: 5, choices: [[30, "30 s"], [60, "1 min"], [300, "5 min"]] },
-  { key: "update_check", section: "Updates", label: "Update check", description: "How often herdr-mods looks for a new release. 0 turns it off.",
+  { key: "update_check", section: "Updates", label: "Update check", description: "How often herdr-kai looks for a new release. 0 turns it off.",
     default: 6, unit: "h", min: 0, choices: [[6, "6 hours"], [24, "Daily"], [0, "Off"]] },
 ];
 
-export const SETTINGS_FILE = `${home()}/.config/herdr-mods/settings.json`;
+// The mods were named herdr-mods before 2.0.0. Their folders take the new name once, before anything there is read or
+//  written, so nothing saved under the old name is left behind.
+const MOVE = 'for dir in "$1/.config" "${XDG_STATE_HOME:-$1/.local/state}" "${XDG_CACHE_HOME:-$1/.cache}"; do'
+  + ' if [ -d "$dir/herdr-mods" ] && [ ! -e "$dir/herdr-kai" ]; then mv "$dir/herdr-mods" "$dir/herdr-kai"; fi; done';
+export const moved = checking() ? Promise.resolve() : exec("sh", ["-c", MOVE, "sh", home()]).catch(() => null);
+
+export const SETTINGS_FILE = `${home()}/.config/herdr-kai/settings.json`;
 const SETTINGS_READ_MS = 3000;
 
 /** @type {Record<string, unknown>} */
@@ -55,6 +61,7 @@ let settingsBroken = null;
 // Reads the user's values again; a missing, empty or broken file leaves every setting at its default.
 export async function readSettings() {
   settingsReadAt = Date.now();
+  await moved;
   const text = await readTextFile(SETTINGS_FILE).catch(() => null);
   try {
     const parsed = JSON.parse(text?.trim() || "{}");
@@ -101,7 +108,7 @@ export function setting(key) {
 readSettings();
 
 // Keeps the newest 2000 lines, trimmed once past 2400 so most appends rewrite nothing.
-const APPEND = 'dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-mods" && mkdir -p "$dir" && f="$dir/notifications.jsonl"'
+const APPEND = 'dir="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-kai" && mkdir -p "$dir" && f="$dir/notifications.jsonl"'
   + ' && printf "%s\\n" "$1" >> "$f" && if [ "$(wc -l < "$f")" -gt 2400 ]; then tail -n 2000 "$f" > "$f.$$" && mv "$f.$$" "$f"; fi';
 
 /** @param {number} number */
@@ -119,7 +126,8 @@ const localTime = (date) => {
 export const record = (entry) => {
   if (checking()) return;
 
-  exec("sh", ["-c", APPEND, "sh", JSON.stringify({ at: localTime(new Date()), ...entry })]);
+  const line = JSON.stringify({ at: localTime(new Date()), ...entry });
+  moved.then(() => exec("sh", ["-c", APPEND, "sh", line]));
 };
 
 const REPEAT_MS = 2000;

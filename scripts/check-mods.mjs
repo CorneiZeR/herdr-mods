@@ -4,7 +4,7 @@
 //  against the copies of `providers/` that `just _providers` makes.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, failures } from "./gate.mjs";
 
@@ -14,8 +14,8 @@ const FOLDERS = "../mods/folders/";
 const herdr = await import("herdr");
 const gpui = await import("gpui-kit");
 const { HOME, files, hooks, host, opened, closed, actions, notified, sharedState, logged } = herdr;
-const CUSTOM = `${HOME}/.config/herdr-mods/agents.json`;
-const SETTINGS = `${HOME}/.config/herdr-mods/settings.json`;
+const CUSTOM = `${HOME}/.config/herdr-kai/agents.json`;
+const SETTINGS = `${HOME}/.config/herdr-kai/settings.json`;
 const t = herdr.theme();
 
 // Every command but `sh`, which the stand-in answers, is recorded and answered with `answer`.
@@ -148,7 +148,7 @@ async function writeNotes(how) {
   for (const [file, note] of [["settings.json", dialog.settingProblems.finish_wait], ["agents.json", dialog.problem]]) {
     const why = how === "refused" ? "it changed since it was read." : "it is not valid JSON: ";
     const text = String(note);
-    expect(`The note when ${file} cannot be written, ${how}`, [text.startsWith(`~/.config/herdr-mods/${file} could not be written: ${why}`), text.endsWith(" Fix it if needed, then try again.")], [true, true]);
+    expect(`The note when ${file} cannot be written, ${how}`, [text.startsWith(`~/.config/herdr-kai/${file} could not be written: ${why}`), text.endsWith(" Fix it if needed, then try again.")], [true, true]);
   }
 }
 
@@ -209,7 +209,7 @@ const CASES = {
 
     await dialog.openFolder(cx);
     await cx.settle();
-    expect("Open the folder writes an empty agents.json and opens its folder", [files.get(CUSTOM), ran.at(-1), dialog.customText], ['{\n  "version": 1\n}\n', ["xdg-open", `${HOME}/.config/herdr-mods`], '{\n  "version": 1\n}\n']);
+    expect("Open the folder writes an empty agents.json and opens its folder", [files.get(CUSTOM), ran.at(-1), dialog.customText], ['{\n  "version": 1\n}\n', ["xdg-open", `${HOME}/.config/herdr-kai`], '{\n  "version": 1\n}\n']);
 
     dialog.edit(null, cx);
     dialog.name.set_value("my-agent");
@@ -223,7 +223,7 @@ const CASES = {
     const { dialog, cx } = await settingsDialog();
     await Promise.all([dialog.openFolder(cx), dialog.openFolder(cx)]);
     await cx.settle();
-    const opener = ["xdg-open", `${HOME}/.config/herdr-mods`];
+    const opener = ["xdg-open", `${HOME}/.config/herdr-kai`];
     expect("Open the folder pressed twice opens it twice with no toast", [ran.filter((command) => command[0] !== "mkdir"), notified], [[opener, opener], []]);
 
     dialog.edit(null, cx);
@@ -234,7 +234,7 @@ const CASES = {
     expect("An agent added after a double Open the folder is saved", [json(CUSTOM), dialog.problem], [{ version: 1, x: { fresh: ["x"] } }, null]);
 
     answer = { code: 1, stdout: "", stderr: "" };
-    for (const [platform, command, toasts] of [["windows", ["explorer", "\\home\\user\\.config\\herdr-mods"], 0], ["macos", ["open", `${HOME}/.config/herdr-mods`], 1]]) {
+    for (const [platform, command, toasts] of [["windows", ["explorer", "\\home\\user\\.config\\herdr-kai"], 0], ["macos", ["open", `${HOME}/.config/herdr-kai`], 1]]) {
       host.platform = String(platform);
       ran.length = 0;
       const before = notified.length;
@@ -306,7 +306,7 @@ const CASES = {
     const ask = dialog.view(t);
     expect("Back to stock asks first and names the agent", [dialog.deleting !== null, json(CUSTOM), gpui.byId(ask, "agent-delete-ask").kids.slice(0, 2).map((/** @type {any} */ kid) => kid.kids?.[0])], [
       true, { version: 1, mine: { fresh: ["mine"] }, claude: { fresh: ["claude", "--model", "opus", "--verbose"] } },
-      ['Put "claude" back to stock?', "Your own commands for it go from ~/.config/herdr-mods/agents.json, and Restore runs the built-in ones again."],
+      ['Put "claude" back to stock?', "Your own commands for it go from ~/.config/herdr-kai/agents.json, and Restore runs the built-in ones again."],
     ]);
 
     click(ask, "agent-delete-confirm", cx);
@@ -710,7 +710,7 @@ const CASES = {
     const view = dialog.view(t);
     const rows = [...gpui.walk(view)].map((el) => el.props?.id).filter((id) => /^agents?-/.test(id ?? ""));
     const text = gpui.text(gpui.byId(view, "settings"));
-    expect("A broken agents.json shows the built-in agents and says why, with no toast", [rows, text.includes("~/.config/herdr-mods/agents.json: it is not valid JSON:"), text.includes("Only the built-in agents show, and nothing is saved until it is fixed."), notified], [
+    expect("A broken agents.json shows the built-in agents and says why, with no toast", [rows, text.includes("~/.config/herdr-kai/agents.json: it is not valid JSON:"), text.includes("Only the built-in agents show, and nothing is saved until it is fixed."), notified], [
       ["agents-list", "agents-missing", "agents-built-in", "agents-folder", "agents-alias", "agents-add"], true, true, [],
     ]);
   },
@@ -721,7 +721,7 @@ const CASES = {
     const { agentTable } = await import(FOLDERS + "agents.js");
     await agentTable();
     expect("A broken agents file says which, why and what still works", notified, [
-      { title: "Agents file not used", body: "~/.config/herdr-mods/agents.json: it is not an object of agents. Until it is fixed, only the built-in agents are used.", level: "error" },
+      { title: "Agents file not used", body: "~/.config/herdr-kai/agents.json: it is not an object of agents. Until it is fixed, only the built-in agents are used.", level: "error" },
     ]);
   },
 
@@ -729,7 +729,7 @@ const CASES = {
     files.set(SETTINGS, '{ "version": 2, "finish_wait": 30, }');
     const { dialog } = await settingsDialog();
     const text = gpui.text(dialog.view(t));
-    expect("A broken settings.json shows the defaults and says why", [dialog.numbers.finish_wait.value(), dialog.settingProblems, text.includes("~/.config/herdr-mods/settings.json: it is not valid JSON:")], ["3", {}, true]);
+    expect("A broken settings.json shows the defaults and says why", [dialog.numbers.finish_wait.value(), dialog.settingProblems, text.includes("~/.config/herdr-kai/settings.json: it is not valid JSON:")], ["3", {}, true]);
   },
 
   async "finish-wait-long"() {
@@ -1203,6 +1203,75 @@ const CASES = {
     hooks.hc = () => ({ code: 0, stdout: JSON.stringify({ pid: 5, foreground: { pid: 6, name: "claude", argv: ["claude"], cwd: "/w" }, cwd: "/w", title: "x", status: { app: "claude-code" } }), stderr: "" });
     const found = await agentSession(null, "t1");
     expect("An agent with a find and no env names stores no env", [found?.session, found && "env" in found], ["chat-1", false]);
+  },
+
+  async "folders-move"() {
+    // The real move script on a scratch home: the old folders take the new name, a second start changes nothing,
+    //  and a folder already under the new name is never written over.
+    const scratch = fileURLToPath(new URL("../node_modules/.cache/check-mods/", import.meta.url));
+    mkdirSync(scratch, { recursive: true });
+    const home = mkdtempSync(scratch);
+    const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("XDG_")));
+    hooks.exec = (command, args) => {
+      const reply = spawnSync(command, [...args.slice(0, 3), home], { encoding: "utf8", env });
+      return { code: reply.status ?? 1, stdout: reply.stdout, stderr: reply.stderr };
+    };
+    const start = async (/** @type {number} */ count) => (await import(`${FOLDERS}handoff.js?move=${count}`)).moved;
+    const read = (/** @type {string} */ path) => (existsSync(`${home}/${path}`) ? readFileSync(`${home}/${path}`, "utf8") : null);
+
+    for (const dir of [".config", ".local/state", ".cache"]) mkdirSync(`${home}/${dir}/herdr-mods`, { recursive: true });
+    writeFileSync(`${home}/.config/herdr-mods/settings.json`, "old settings");
+    writeFileSync(`${home}/.local/state/herdr-mods/notifications.jsonl`, "old log");
+    await start(1);
+    await start(2);
+    expect("The three folders move to herdr-kai, and a second start changes nothing",
+      [read(".config/herdr-kai/settings.json"), read(".local/state/herdr-kai/notifications.jsonl"), existsSync(`${home}/.cache/herdr-kai`), existsSync(`${home}/.config/herdr-mods`)],
+      ["old settings", "old log", true, false]);
+
+    mkdirSync(`${home}/.config/herdr-mods`, { recursive: true });
+    writeFileSync(`${home}/.config/herdr-mods/settings.json`, "stale");
+    await start(3);
+    expect("A herdr-kai folder already there is kept, and the old one left as it is",
+      [read(".config/herdr-kai/settings.json"), read(".config/herdr-mods/settings.json")], ["old settings", "stale"]);
+
+    env.XDG_STATE_HOME = `${home}/state`;
+    env.XDG_CACHE_HOME = `${home}/cache`;
+    for (const dir of ["state", "cache"]) mkdirSync(`${home}/${dir}/herdr-mods`, { recursive: true });
+    await start(4);
+    expect("The log and the downloads move where XDG_STATE_HOME and XDG_CACHE_HOME put them",
+      [existsSync(`${home}/state/herdr-kai`), existsSync(`${home}/cache/herdr-kai`), existsSync(`${home}/state/herdr-mods`)], [true, true, false]);
+    rmSync(home, { recursive: true, force: true });
+  },
+
+  async "folders-move-first"() {
+    // Nothing under the new name is read or written before the move ends, or a file made there first stops the move
+    //  and leaves the old folder behind.
+    /** @type {(reply: { code: number, stdout: string, stderr: string }) => void} */
+    let finish = () => {};
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("herdr-mods")) return new Promise((resolve) => { finish = resolve; });
+
+      return null;
+    };
+    files.set(SETTINGS, JSON.stringify({ version: 1, update_check: 12 }));
+    const { readSettings, record } = await import(FOLDERS + "handoff.js");
+    const { agentTable } = await import(FOLDERS + "agents.js");
+    const { upgradeFiles } = await import(FOLDERS + "migrations.js");
+    /** @type {string[]} */
+    const done = [];
+    const reads = [
+      readSettings().then(() => done.push("settings")),
+      agentTable().then(() => done.push("agents")),
+      upgradeFiles().then(() => done.push("upgrade")),
+    ];
+    record({ kind: "toast" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect("Before the move ends nothing is read and nothing is logged", [done, logged.length], [[], 0]);
+
+    finish({ code: 0, stdout: "", stderr: "" });
+    await Promise.all(reads);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect("Once it ends the reads and the log go on", [done.sort(), logged.length], [["agents", "settings", "upgrade"], 1]);
   },
 
   async "no-proc-real"() {
