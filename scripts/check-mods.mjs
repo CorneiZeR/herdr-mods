@@ -201,8 +201,10 @@ async function sidebar(settings) {
   return bar;
 }
 
-// The shell Herdr starts argvs through in the `env-file-` cases.
+// The shell Herdr starts argvs through in the `env-file-` cases, and whether a new space was already marked for its
+//  folder when the machine was asked for it.
 let envShell = "bash";
+let markedBeforeShell = false;
 
 // A folder `f1` whose environment file holds `text` at `~/<dir>/acme.env` (no file for null), in a home of its own
 //  holding a `claude` and a stand-in login shell that print what they were given; `test` runs for real.
@@ -222,7 +224,10 @@ async function envFolder(text, dir) {
   writeFileSync(`${home}/bin/fake-shell`, '#!/bin/sh\necho "fake shell ${KEY_A-unset} $*"\n', { mode: 0o755 });
   hooks.exec = (command, args) => {
     if (command === "test") return { code: spawnSync(command, args).status ?? 1, stdout: "", stderr: "" };
-    if (command === "sh" && args[1].includes("SHELL##")) return { code: 0, stdout: envShell, stderr: "" };
+    if (command === "sh" && args[1].includes("SHELL##")) {
+      markedBeforeShell = sharedState.has("space-folders.new");
+      return { code: 0, stdout: envShell, stderr: "" };
+    }
     if (command === "sh" && args[1].includes('"$HOME"')) return { code: 0, stdout: home, stderr: "" };
     if (command === "sh" && args[1].startsWith("ls ")) return { code: 0, stdout: spawnSync(command, args, { encoding: "utf8" }).stdout, stderr: "" };
     return null;
@@ -230,6 +235,8 @@ async function envFolder(text, dir) {
 
   const data = { list: [{ id: "f1", name: "acme", folded: false, path: home, env: `~/${dir}/acme.env` }], of: {}, archive: [], colors: {}, at: 1, version: 3 };
   const store = await import(FOLDERS + "store.js");
+  // `expand` keeps the home it asked for first, so a second folder in one case would point into the first home.
+  store.homes[store.key(null)] = home;
   sharedState.set("space-folders", { [store.key(null)]: data });
   files.set(herdr.FOLDERS_FILE, JSON.stringify(data));
   return { home, file, folder: "f1" };
@@ -1470,6 +1477,7 @@ const CASES = {
     /** @param {string} shell */
     const opened = async (shell) => {
       envShell = shell;
+      sharedState.delete("space-folders.new");
       await newSpaceIn(null, folder);
       const args = /** @type {any} */ (actions.at(-1)?.[1]);
       // Herdr's wrapper, its `exec "$0" -i` standing for the shell the tab shows, here with no startup files, which
@@ -1482,6 +1490,7 @@ const CASES = {
       [home, ["eval", `set -a && . '${file}' && set +a`], "shell from file"],
       [home, ["sh", "-c", 'set -a && . "$1" && set +a && exec "${SHELL:-/bin/sh}" -i', "sh", file], "fake shell from file -i\nshell unset"],
     ]);
+    expect("The machine is asked for its shell before the new space is marked for the folder", markedBeforeShell, false);
     rmSync(home, { recursive: true, force: true });
   },
 
@@ -1524,6 +1533,11 @@ const CASES = {
       [`${home}/a b is not a readable file.`, "~/a b/acme.env"], [null, "~/a b/acme.env"], [null, null],
     ]);
     expect("Edit folder shows the field", gpui.text(dialog.view(t)).includes("Environment file"), true);
+    await saved("~/a b/acme.env");
+    const again = new EditDialog({ edit: folder, machine: null, fresh: false, overlay: "e" }, cx);
+    expect("Edit folder opens with the stored file", again.env.value(), "~/a b/acme.env");
+    dialog.path.set_value("");
+    expect("A folder with no start folder still has its file checked", await saved(`${home}/none.env`), [`${home}/none.env is not a readable file.`, "~/a b/acme.env"]);
     dialog.focused = "match";
     dialog.editKey({ key: "tab", modifiers: { shift: false } }, cx);
     dialog.env.type("~/a b/ac", cx);
