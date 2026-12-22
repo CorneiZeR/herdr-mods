@@ -407,6 +407,8 @@ export default class Agents extends View {
         .role("button").accessibility_label(open ? "Collapse sub-agents" : "Expand sub-agents")
         .text_color(lit(id))
         .on_hover(glow(id))
+        // A press on a button inside the row starts no pin drag.
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
           this.toggleFold(a.address, cx);
@@ -447,6 +449,8 @@ export default class Agents extends View {
         .rounded(4)
         .accessibility_label(isPinned ? "Unpin" : "Pin")
         .on_hover(glow(`pin-${a.address}`))
+        // A press on a button inside the row starts no pin drag.
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
           // Reordering can move the row without a pointer-leave event.
@@ -507,7 +511,7 @@ export default class Agents extends View {
         // agent.focus, not pane.focus: in tabs it focuses the pane, and it picks what the agent view shows.
         .on_click(() => run("agent.focus", { terminal: a.address }))
         .child(h_flex().id(`agent-fold-${a.address}`).size(18).flex_none().items_center().justify_center()
-          .when(subs.length > 0, el => el.accessibility_label(this.isFolded(a.address) ? "Expand sub-agents" : "Collapse sub-agents").on_click((_e, cx) => {
+          .when(subs.length > 0, el => el.accessibility_label(this.isFolded(a.address) ? "Expand sub-agents" : "Collapse sub-agents").on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => {
             cx.stop_propagation();
             this.toggleFold(a.address, cx);
           })).children(pic ? [pic] : []))

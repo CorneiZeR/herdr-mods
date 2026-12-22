@@ -1125,6 +1125,41 @@ const CASES = {
     gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({}, cx);
     expect("A drag released outside the list ends on the next move without the button", [list.dragPin, list.overPin], [null, null]);
 
+    // A press goes from the element under the pointer out to the list, until a handler stops it.
+    /**
+     * @param {any} root
+     * @param {string} id
+     * @returns {any[]}
+     */
+    const pathTo = (root, id) => {
+      if (root?.props?.id === id) return [root];
+      for (const kid of root?.kids ?? []) {
+        const found = pathTo(kid, id);
+        if (found.length) return [...found, root];
+      }
+      return [];
+    };
+    /** @param {string} id */
+    const pressOn = (id) => {
+      let stopped = false;
+      const press = { ...cx, stop_propagation: () => { stopped = true; } };
+      for (const el of pathTo(list.draw(cx), id)) {
+        el.handlers["on_mouse_down:left"]?.({}, press);
+        if (stopped) break;
+      }
+    };
+    list.hovered = "t1";
+    pressOn("pin-t1");
+    expect("A press on a pinned row's Unpin button starts no drag", list.dragPin, null);
+    list.hovered = null;
+    host.terminals = [...host.agents, { address: "k1", parent: "t1", status: "working" }].map((k) => ({ ...k, state: "live" }));
+    for (const id of ["fold-t1", "agent-fold-t1"]) {
+      pressOn(id);
+      expect(`A press on ${id} starts no drag`, [pathTo(list.draw(cx), id).length > 0, list.dragPin], [true, null]);
+      list.endPinDrag();
+    }
+    host.terminals = [];
+
     expect("A drop on an unpinned row changes no pin", [drag("t2", "t4"), sharedState.get("agents.pins"), list.dragPin], [0, ["t2", "t1", "t3"], null]);
   },
 
