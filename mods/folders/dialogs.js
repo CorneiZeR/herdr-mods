@@ -160,7 +160,7 @@ export class EditDialog {
     // The name follows the start folder's last part while it's still the default
     // (or already that part); typing a name of its own stops that.
     /** @param {string} n */
-    const named = (n) => !n || n === NEW_FOLDER || n === lastPart(this.path.value());
+    const named = (n) => !n || n === NEW_FOLDER || n === this.pathName();
     /** @type {boolean} */
     this.nameMirror = named(this.name.value());
     this.path.on("change", (_e, cx) => { this.follow(); cx.notify(); });
@@ -527,9 +527,14 @@ export class EditDialog {
     });
   }
 
+  // The start folder's last part, its variables filled in, so "{ACME}" names the folder after ACME's own directory.
+  pathName() {
+    return lastPart(fillVars(this.path.value(), pathVars(folders(this.editing.machine))));
+  }
+
   // The name, while it follows the start folder, set to that folder's last part.
   follow() {
-    const part = lastPart(this.path.value());
+    const part = this.pathName();
     if (this.nameMirror && part && part !== this.name.value()) this.name.set_value(part);
   }
 

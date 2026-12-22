@@ -224,7 +224,7 @@ As in an IDE, a path can start from a named directory instead of the root: `{PRO
 }
 ```
 
-A name is letters, digits and `_`, not starting with a digit. A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, a folder field starting with `{` lists the variables; Tab takes one, and completion goes on after it. Once a machine names a variable, the help under its folder fields says so. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error. A space's Folder is read once, when you save it, so changing a variable later moves start folders and rules, not that space.
+A name is letters, digits and `_`, not starting with a digit. A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, a folder field starting with `{` lists the variables; Tab takes one, and completion goes on after it. Once a machine names a variable, the help under its folder fields says so. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error, unless a folder with that very name exists, such as a template's `{{project_name}}`. A new folder started in a variable is named after the directory it stands for. A space's Folder is read once, when you save it, so changing a variable later moves start folders and rules, not that space.
 
 ### Restoring chats
 

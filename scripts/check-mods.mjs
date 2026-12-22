@@ -1120,6 +1120,9 @@ const CASES = {
     await cx.settle();
     expect("An empty start folder lists nothing, so Tab moves on; a typed { lists the variables, and completion keeps the variable",
       [empty, opened, started, dialog.hints], [[], ["{PROJECTS_DIR}", "{CLIENTS}", "{LOOP}", "{HOME_DIR}"], ["{PROJECTS_DIR}"], ["{PROJECTS_DIR}/web"]]);
+    const fresh = new EditDialog({ edit: "f2", machine: null, fresh: true, overlay: "n" }, cx);
+    fresh.path.type("{CLIENTS}", cx);
+    expect("A new folder started in a variable is named after the variable's folder", fresh.name.value(), "clients");
     expect("The help names the variables on a machine that has some", gpui.text(dialog.view(t)).includes("open a space there. Type { for a path variable."), true);
 
     dialog.path.type("{NOPE}/x", cx);
