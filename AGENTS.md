@@ -19,7 +19,7 @@ Rules for changing the code in this repository. How the mods look and behave is 
 
 ## Releases
 
-- **Breaking changes only in a major release.** A change that drops a setting, a key binding, a file key or a behaviour people rely on, or that a migration cannot carry over, is a `feat!:` or `fix!:` commit with a `BREAKING CHANGE:` footer, so release-please makes a major version. Everything else stays compatible.
+- **Breaking changes only in a major release.** A change that drops a setting, a key binding, a file key or a behaviour people rely on, or that a migration cannot carry over, is a `feat(scope)!:` or `fix(scope)!:` commit with a `BREAKING CHANGE:` footer, so release-please makes a major version. Everything else stays compatible.
 - **The README names the Herdr versions the mods support.** Its Requirements says `Supported: herdr-app <oldest> and newer` and the newest version tested; `<oldest>` is `herdr_from` in the `justfile`, below which `just deploy` (and so Update) refuses, and `just lint` checks the two agree. A change that calls a Herdr API older versions lack raises `herdr_from` and is a breaking change.
 - **Docs and screenshots ship with the change.** A commit that changes a setting, a menu or how something looks updates `README.md`, `RECIPE.md` and the screenshots in `docs/features/` in the same commit.
 - **The banner is rendered, never edited.** `docs/banner.png` comes from `scripts/banner/banner.html`, which lays the new left half and the inbox panel `scripts/banner/inbox.png` over the 1.5.0 banner in `scripts/banner/base.png`. Change the HTML and run `just docs-banner`, which also copies it to `preview.png`, the picture the herdr.dev gallery shows; `just lint` checks the two are equal.

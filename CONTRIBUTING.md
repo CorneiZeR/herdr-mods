@@ -23,14 +23,14 @@ On `main`, `ci.yml` runs the mod checks again, `docs.yml` publishes the site and
 
 ## Commits and releases
 
-[release-please](https://github.com/googleapis/release-please) cuts the releases from the commits on `main`, so each commit, and a pull request's title, is a [conventional commit](https://www.conventionalcommits.org): `type(scope): summary`, the scope a mod (`folders`, `agent-list`, `toast-filter`) or `readme`, `site`, `ci`.
+[release-please](https://github.com/googleapis/release-please) cuts the releases from the commits on `main`, so each commit, and a pull request's title, is a [conventional commit](https://www.conventionalcommits.org) with a scope: `type(scope): summary`, the scope a mod (`folders`, `agent-list`, `toast-filter`) or what else it changes (`readme`, `site`, `ci`).
 
 | Type | Release | Changelog |
 |---|---|---|
 | `feat` | minor | Features |
 | `fix` | patch | Bug Fixes |
 | `perf`, `revert` | patch | Performance Improvements, Reverts |
-| `type!:` or a `BREAKING CHANGE:` footer | major | ⚠ BREAKING CHANGES |
+| `type(scope)!:` with a `BREAKING CHANGE:` footer | major | ⚠ BREAKING CHANGES |
 | `docs`, `chore`, `refactor`, `test`, `build`, `ci`, `style` | none | left out |
 
 Merging the release pull request tags the release, and the folders mod's update check offers it to everyone.
