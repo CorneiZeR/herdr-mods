@@ -35,11 +35,17 @@ const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working", [BACKGROUND]: "w
 const STATS = "agents.stats";
 /** @typedef {{ total: number, sections: Record<number, number>, spaces: [string, number][] }} Stats */
 const RING = [4, 3, 2, BACKGROUND, 1];
+// Background shares Working's color in the list, where the section names tell them apart; in the ring, which has no
+//  names, it is Working's color at half strength.
 /**
  * @param {Theme} t
  * @param {number} rank
  */
-const ringColor = (t, rank) => (rank === 1 ? t.idle ?? t.dim : t[SECTION_STATUS[rank]] ?? t.dim);
+const ringColor = (t, rank) => {
+  if (rank === 1) return t.idle ?? t.dim;
+  if (rank === BACKGROUND) return alpha(t.working, "80");
+  return t[SECTION_STATUS[rank]] ?? t.dim;
+};
 
 // A ring of arcs, one per section with agents, clockwise from the top, a small gap between them.
 //  Drawn with GPUI paths in percent of a square box, so it scales with `size`.
