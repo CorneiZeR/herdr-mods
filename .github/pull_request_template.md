@@ -12,7 +12,7 @@ Closes #
 
 ## Verification
 
-<!-- CI checks the mods without Herdr; `herdr-app check` and trying the change need Herdr, so they are yours. -->
+<!-- CI runs `just lint` against the Herdr it pins; trying the change in your own Herdr is yours. -->
 
 - [ ] `just lint` passes (Herdr version: )
 - [ ] Tried after `just deploy`:
