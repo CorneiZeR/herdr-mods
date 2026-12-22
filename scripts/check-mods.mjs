@@ -1194,6 +1194,11 @@ const CASES = {
     click(folderMenuView(t, { id: "b", machine: null, overlay: "m" }), "folder-folder");
     const asked = /** @type {any} */ (opened.at(-1)?.props);
     expect("New folder here opens a new folder's dialog inside that folder", [asked.fresh, asked.parent, asked.machine], [true, "b", null]);
+    const before = sharedState.get("space-folders");
+    sharedState.set("space-folders", { ...before, [store.key("vm1")]: { ...data, list: chain } });
+    click(folderMenuView(t, { id: "b", machine: "vm1", overlay: "m" }), "folder-folder");
+    expect("New folder here on another machine's folder makes it on that machine", [opened.at(-1)?.props.machine, opened.at(-1)?.props.parent], ["vm1", "b"]);
+    sharedState.set("space-folders", before);
 
     const { default: Spaces } = await import(FOLDERS + "main.js");
     host.props = { ...asked, overlay: "e" };
@@ -1237,6 +1242,9 @@ const CASES = {
     expect("The drop line shows only where the folder may go", [line("d", "c"), line("a", "c"), line("c", "d")], [true, false, true]);
     bar.reorder(null, "a", "c");
     expect("A head dropped on a folder inside it stays where it was", store.folders(null).list, chain);
+    bar.reorder(null, "c", "a");
+    expect("A nested head dropped on a top-level head moves out to the top", store.folders(null).list.map((/** @type {any} */ x) => [x.id, x.parent ?? null]), [["c", null], ["a", null], ["b", "a"], ["d", null]]);
+    await reset(chain);
 
     const space = (/** @type {string} */ id, /** @type {string} */ status) => ({ w: { id, name: id, status, tabs: [], active: false, machine: null }, i: 0, g: null, tree: null, kids: 0 });
     await reset(chain.map((x) => x.id === "a" ? { ...x, folded: true } : x));
@@ -1260,6 +1268,8 @@ const CASES = {
     await reset(chain);
     const archived = bar.foldered([], null, t, false, { seen: [] }).find((/** @type {any} */ el) => el.props.id === "archive-/c");
     expect("A nested folder's archive sits with its spaces", archived?.props.pl, 62);
+    await reset(chain.map((x) => x.id === "a" ? { ...x, folded: true } : x));
+    expect("A folded folder hides the archive of a folder inside it", bar.foldered([], null, t, false, { seen: [] }).map((/** @type {any} */ el) => el.props.id), ["folder-a", "folder-d"]);
     data.archive = [];
 
     Object.assign(bar, { machines: [{ name: "vm1", state: "connected" }], folded: new Set() });
@@ -1269,13 +1279,18 @@ const CASES = {
     const machineHead = withMachine.find((/** @type {any} */ el) => el.props.id === "machine-vm1");
     const machineSpace = withMachine.find((/** @type {any} */ el) => el.props.id === "space-vm1:s9");
     expect("A machine in a nested folder sits with that folder's spaces", [machineHead?.props.pl, machineSpace?.props.pl], [44, 44]);
+    sharedState.set("space-folders", { ...sharedState.get("space-folders"), [store.key("vm1")]: { version: 3, list: [{ id: "r1", name: "own", folded: false }], of: { "vm1:s9": "r1" }, archive: [], at: 1 } });
+    const ownFolder = bar.foldered([], null, t, false, { guests: [guest], seen: [] }).find((/** @type {any} */ el) => el.props.id === "folder-r1");
+    expect("A machine's own folders sit level with the nested folder that machine is in", ownFolder?.props.pl, 26);
+    await reset(chain);
     await reset(chain.map((x) => x.id === "a" ? { ...x, folded: true } : x));
     /** @type {any[]} */
     const steps = [];
     const shut = bar.foldered([space("s1", "idle"), space("s2", "idle")], null, t, false, { guests: [guest], seen: steps });
     expect("A folded head counts a machine in a folder inside it, and the keys skip its spaces", [gpui.text(shut[0]).includes("3"), [...gpui.walk(shut[0])].some((el) => el.props?.icon?.endsWith("spinner.svg")), steps.find((e) => e.id === "vm1:s9")?.shown], [true, true, false]);
 
-    expect("The delete question says the folders in it move up", gpui.text(new DeleteDialog({ folder: "b", archived: null, machine: null, overlay: "q" }).view(t)).includes("The folders in it move up a level."), true);
+    const asks = (/** @type {string} */ folder) => gpui.text(new DeleteDialog({ folder, archived: null, machine: null, overlay: "q" }).view(t)).includes("The folders in it move up a level.");
+    expect("The delete question says the folders in it move up, only when it has some", [asks("b"), asks("d")], [true, false]);
     deleteFolder(null, "b");
     expect("Deleting a folder moves the folders in it up into its own", store.folders(null).list.map((/** @type {any} */ x) => [x.id, x.parent ?? null]), [["a", null], ["c", "a"], ["d", null]]);
   },
