@@ -1449,6 +1449,14 @@ const CASES = {
       [[...sourced, "env", "CLAUDE_CONFIG_DIR=/acct c", "claude", "--resume", "chat-1"], "binary /acct c from file --resume chat-1\nafter unset"],
       [["env", "CLAUDE_CONFIG_DIR=/acct c", ...sourced, "claude"], "binary /file-acct from file \nafter unset"],
     ]);
+    // Qwen Code has no `continue`, so its tab with no chat starts a new one, which takes the file's account.
+    writeFileSync(file, "QWEN_HOME=/file-acct\n");
+    writeFileSync(`${home}/bin/qwen`, '#!/bin/sh\necho "qwen ${QWEN_HOME-unset} $*"\n', { mode: 0o755 });
+    envShell = "bash";
+    await restore(null, { id: "a1", name: null, label: "s", folder, at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "qwen", session: null, env: { QWEN_HOME: null } }] }, "resume");
+    const qwen = /** @type {any} */ (actions.at(-1)?.[1]).argv;
+    const ran = spawnSync("bash", ["-c", '"$@"', "bash", ...qwen], { encoding: "utf8", env: { ...process.env, PATH: `${home}/bin:${process.env.PATH}` } });
+    expect("A tab with no chat to go back to starts a new one, on the file's account", ran.stdout.trim(), "qwen /file-acct");
     writeFileSync(file, 'KEY_A="from file"\n');
     expect("A new chat whose tab stored an account keeps it when the file sets none", await started("bash", { CLAUDE_CONFIG_DIR: "/acct c" }, "new"), [
       ["eval", `(export CLAUDE_CONFIG_DIR='/acct c'; ${read} && claude)`], "function /acct c from file \nafter unset",
