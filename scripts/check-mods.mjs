@@ -1094,7 +1094,15 @@ const CASES = {
     const vars = { PROJECTS_DIR: "~/Projects", CLIENTS: "{PROJECTS_DIR}/clients", LOOP: "{LOOP}/x" };
     sharedState.set("space-folders", { "": { version: 3, list: [{ id: "f1", name: "work", folded: false }], of: {}, archive: [], at: 0, vars } });
     const { folders, pathVars, unknownVar } = await import(FOLDERS + "store.js");
-    const { rule } = await import(FOLDERS + "rules.js");
+    const { folderOf, machineFolder, rule } = await import(FOLDERS + "rules.js");
+    const space = { id: "s9", folder: `${HOME}/Projects/clients/b/src`, tabs: [], machine: null };
+    expect("A space's folder and a machine's folder come from rules that name a variable",
+      [folderOf(space, { list: [{ id: "c", name: "c", match: "{CLIENTS}/b" }], of: {}, vars }, []),
+        machineFolder("vm-1", [], []), machineFolder("other", [{ w: space }], [])],
+      ["c", null, null]);
+    sharedState.get("space-folders")[""].list[0].match = "{CLIENTS}/b";
+    expect("A machine whose space works under a rule's variable joins that folder", machineFolder("other", [{ w: space }], []), "f1");
+    delete sharedState.get("space-folders")[""].list[0].match;
     expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
       [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x")?.test("/Users/me/x")], [true, true]);
     expect("A key that is no variable name is not offered", Object.keys(pathVars({ vars: { "PROJECTS-DIR": "~/Projects", OK: "/srv" } })), ["OK", "HOME_DIR"]);
@@ -1137,6 +1145,13 @@ const CASES = {
       '{LOOP} uses itself in "vars" of ~/.config/herdr-space-folders.json, so it has no folder.',
       [],
     ]);
+
+    dialog.path.type("~/Projects", cx);
+    dialog.match.type("{NOPE}/web", cx);
+    dialog.saveFolder(cx);
+    expect("Rules of their own are refused at once when they name an unknown variable", [dialog.problem, closed],
+      ['{NOPE} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json.', []]);
+    dialog.match.type("", cx);
 
     const template = `${HOME}/tpl/{{name}}`;
     const exec = hooks.exec;
