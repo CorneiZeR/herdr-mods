@@ -534,7 +534,12 @@ export default class Agents extends View {
         })
         // agent.focus, not pane.focus: in tabs it focuses the pane, and it picks what the agent view shows.
         .on_click(() => run("agent.focus", { terminal: a.address }))
-        .on_mouse_down("right", () => openOverlay({ mod: "agent-list", kind: "popup", width: 220, height: 76, props: { agentMenu: a.address } }))
+        .on_mouse_down("right", (_e, cx) => {
+          // Its pick can move the row without a pointer-leave event, as the pin button's click does.
+          this.hovered = this.hot = null;
+          cx.notify();
+          openOverlay({ mod: "agent-list", kind: "popup", width: 220, height: 76, props: { agentMenu: a.address } });
+        })
         .child(h_flex().id(`agent-fold-${a.address}`).size(18).flex_none().items_center().justify_center()
           .when(subs.length > 0, el => el.accessibility_label(this.isFolded(a.address) ? "Expand sub-agents" : "Collapse sub-agents").on_click((_e, cx) => {
             cx.stop_propagation();

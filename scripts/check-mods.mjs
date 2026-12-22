@@ -1308,7 +1308,9 @@ const CASES = {
     list.init(null, cx);
     /** @param {any} root */
     const groups = (root) => ["pinned", "sec-4", "sec-1", "waiting"].filter((id) => gpui.byId(root, id));
-    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:right"]({}, cx);
+    const row = gpui.byId(list.draw(cx), "ag-t1");
+    row.handlers.on_hover(true, cx);
+    row.handlers["on_mouse_down:right"]({}, cx);
     host.props = { .../** @type {any} */ (opened[0]).props, overlay: "m" };
     const menu = new Agents();
     menu.init(null, cx);
@@ -1316,6 +1318,10 @@ const CASES = {
     host.props = {};
     const marked = list.draw(cx);
     expect("Waiting for a reply moves the agent out of Needs you into a Waiting group, folded at first", [closed, Object.keys(sharedState.get("agents.waiting") ?? {}), groups(marked), Boolean(gpui.byId(marked, "ag-t1"))], [["m"], ["t1"], ["sec-1", "waiting"], false]);
+    click(marked, "waiting", cx);
+    const unfolded = list.draw(cx);
+    expect("The marked row shows its time, not the pin button its hover left behind", [Boolean(gpui.byId(unfolded, "when-t1")), Boolean(gpui.byId(unfolded, "pin-t1"))], [true, false]);
+    click(unfolded, "waiting", cx);
 
     host.agents = [agent("t1", "working", 1), agent("t2", "idle", 2)];
     const answered = groups(list.draw(cx));
