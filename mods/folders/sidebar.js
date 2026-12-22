@@ -102,19 +102,6 @@ function find(node, id) {
   return null;
 }
 
-// The agent view keeps the space of the agent it shows, so space.select alone changes nothing there:
-// show this space's agent (its active tab's first), or the tabs when it has none.
-/** @param {Space} s */
-function select(s) {
-  if (find(/** @type {LayoutNode} */ (layout()), "view")?.active === "agent") {
-    const tab = s.tabs.find((c) => c.active)?.id, mine = agents().filter((a) => a.space === s.id);
-    const a = mine.find((a) => a.tab === tab) ?? mine[0];
-    if (a) return run("agent.focus", { terminal: a.address });
-    run("layout.select", { stack: "view", child: "main" });
-  }
-  run("space.select", { id: s.id });
-}
-
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(/** @type {LayoutNode} */ (layout()), "sidebar")?.size?.px ?? Infinity) < 160;
 
@@ -303,7 +290,7 @@ export class Sidebar {
     for (let n = 1; n <= len; n++) {
       const s = seen[(((from + dir * n) % len) + len) % len];
       const w = s.shown && spaces().find((x) => x.id === s.id);
-      if (w) { select(w); return; }
+      if (w) { run("space.select", { id: w.id }); return; }
     }
   }
 
@@ -854,7 +841,7 @@ export class Sidebar {
         this.over = null;
         // Dropped on a space: it goes to that place, and into that space's folder.
         if (from !== null && over === i && from !== i) { this.drop(from, folder); run("space.move", { id: spaces()[from].id, index: i + 1 }); }
-        else if (from === i) select(w);
+        else if (from === i) run("space.select", { id: w.id });
         cx.notify();
       })
       .on_mouse_down("right", (_e, cx) => { this.hovered = null; cx.notify(); this.menu(w, folder); })
@@ -989,7 +976,7 @@ export class Sidebar {
       .gap(4)
       .when(w.active, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
-      .on_click(() => select(w))
+      .on_click(() => run("space.select", { id: w.id }))
       .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
       .children(setting("space_status") === "hide" ? [] : [div().text_color(tone(t, stateOf(w))).child(glyph(stateOf(w)))]);
   }
