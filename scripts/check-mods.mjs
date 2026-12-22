@@ -1097,6 +1097,7 @@ const CASES = {
     const { rule } = await import(FOLDERS + "rules.js");
     expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
       [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x")?.test("/Users/me/x")], [true, true]);
+    expect("A key that is no variable name is not offered", Object.keys(pathVars({ vars: { "PROJECTS-DIR": "~/Projects", OK: "/srv" } })), ["OK", "HOME_DIR"]);
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
 
     hooks.exec = (command, args) => {

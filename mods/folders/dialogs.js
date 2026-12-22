@@ -59,7 +59,7 @@ const shortPath = (path) => {
 
 // The help under a folder field names the path variables only on a machine whose folders file names one.
 /** @param {string | null} machine */
-const typeVarHint = (machine) => (Object.keys(folders(machine).vars ?? {}).length ? " Type { for a path variable." : "");
+const typeVarHint = (machine) => (Object.keys(pathVars(folders(machine))).length > 1 ? " Type { for a path variable." : "");
 
 // A path's last folder name: "~/Projects/herdr/" gives "herdr"; "~" or "/" give "".
 /** @param {string} p */

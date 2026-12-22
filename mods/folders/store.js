@@ -142,11 +142,16 @@ export async function readFolders(machine) {
 //  named once under `vars` in the machine's folders file ({ "PROJECTS_DIR": "~/Projects" }), so a path is typed from
 //  there and not from the root each time. {HOME_DIR} is always home. A variable may use another; an unknown one, or
 //  one that loops, is left as written and named by `unknownVar`.
-const VAR = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+// A name is letters, digits and "_", not starting with a digit; a key of `vars` that is no such name, or whose value
+//  is no string, is left out, so the dialogs never offer a variable that is not filled in.
+const NAME = "[A-Za-z_][A-Za-z0-9_]*";
+const VAR = new RegExp(`\\{(${NAME})\\}`, "g");
 // A value's trailing "/" is dropped, so "{PROJECTS_DIR}/web" never holds the "//" that no rule matches.
 /** @param {Partial<Folders>} [data] */
 export const pathVars = (data) => ({
-  ...Object.fromEntries(Object.entries(data?.vars ?? {}).map(([name, value]) => [name, typeof value === "string" ? value.replace(/(.)\/+$/, "$1") : value])),
+  ...Object.fromEntries(Object.entries(data?.vars ?? {})
+    .filter(([name, value]) => new RegExp(`^${NAME}$`).test(name) && typeof value === "string")
+    .map(([name, value]) => [name, value.replace(/(.)\/+$/, "$1")])),
   HOME_DIR: "~",
 });
 /**
@@ -172,7 +177,7 @@ export function fillVars(path, vars) {
  * @param {Record<string, unknown>} vars
  */
 export function unknownVar(path, vars) {
-  const left = fillVars(path, vars).match(/\{([A-Za-z_][A-Za-z0-9_]*)\}/);
+  const left = fillVars(path, vars).match(new RegExp(`\\{(${NAME})\\}`));
   if (!left) return null;
   return typeof vars[left[1]] === "string"
     ? `${left[0]} uses itself in "vars" of ${FILE}, so it has no folder.`
