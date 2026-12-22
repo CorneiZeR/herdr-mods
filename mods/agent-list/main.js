@@ -36,6 +36,8 @@ const STATS = "agents.stats";
 /** @typedef {{ total: number, sections: Record<number, number>, spaces: [string, number][] }} Stats */
 const RING = [4, 3, 2, BACKGROUND, 1];
 const MIN_ARC = 36;
+// The stats popup lists this many spaces, the busiest first, and folds the rest into one row.
+const SPACES_SHOWN = 8;
 // Background shares Working's color in the list, where the section names tell them apart; in the ring, which has no
 //  names, it is Working's color at half strength.
 /**
@@ -298,7 +300,12 @@ export default class Agents extends View {
       .children(RING.filter((r) => stats.sections[r]).map((r) => line(`stats-${r}`, ringColor(t, r), SECTION[r], stats.sections[r])))
       .when(stats.spaces.length > 0, (el) => el
         .child(div().px(8).pt(10).pb(4).text_size(11).text_color(t.dim).child("By space"))
-        .children(stats.spaces.slice(0, 8).map(([name, n], i) => line(`stats-space-${i}`, t.input, name || "No name", n))));
+        .children(stats.spaces.slice(0, SPACES_SHOWN).map(([name, n], i) => line(`stats-space-${i}`, t.input, name || "No name", n)))
+        .when(stats.spaces.length > SPACES_SHOWN, (el) => {
+          const more = stats.spaces.slice(SPACES_SHOWN);
+          const label = `${more.length} more ${more.length === 1 ? "space" : "spaces"}`;
+          return el.child(line("stats-space-more", t.input, label, more.reduce((n, [, count]) => n + count, 0)));
+        }));
   }
 
   /** @param {string} addr */
@@ -410,14 +417,15 @@ export default class Agents extends View {
     // Counted once per render, published only when it changed.
     /** @type {Stats} */
     const stats = { total: list.length, sections: {}, spaces: [] };
-    /** @type {Map<string, number>} */
+    // By the space's id, as the list groups them: two spaces of one folder often share a name.
+    /** @type {Map<string, [string, number]>} */
     const perSpace = new Map();
     for (const a of list) {
       const r = rankOf(a) || RANK.idle;
       stats.sections[r] = (stats.sections[r] ?? 0) + 1;
-      perSpace.set(a.space_name ?? "", (perSpace.get(a.space_name ?? "") ?? 0) + 1);
+      perSpace.set(a.space, [a.space_name ?? "", (perSpace.get(a.space)?.[1] ?? 0) + 1]);
     }
-    stats.spaces = [...perSpace].sort((x, y) => y[1] - x[1]);
+    stats.spaces = [...perSpace.values()].sort((x, y) => y[1] - x[1]);
     if (JSON.stringify(stats) !== JSON.stringify(shared(STATS))) setShared(STATS, stats);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     this.prune(all);
@@ -636,7 +644,7 @@ export default class Agents extends View {
                 .text_size(11.5)
                 .text_color(t.dim)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 240, height: 140 + 26 * (RING.filter((r) => stats.sections[r]).length + Math.min(stats.spaces.length, 8)) + (stats.spaces.length ? 30 : 0), props: { statsMenu: true } }))
+                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 240, props: { statsMenu: true } }))
                 .child(ring(t, stats.sections, 14, 2.5))
                 .child(String(list.length))))
               .child(
