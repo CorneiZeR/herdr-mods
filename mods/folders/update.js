@@ -105,7 +105,7 @@ async function autoInstall(latest) {
   if (!failure) return;
 
   remember({ failed: latest, notified: Date.now() });
-  notify({ title: `herdr-kai ${latest} did not install`, body: failure.split("\n").at(-1), level: "error", action: { name: "folders.update" } });
+  notify({ title: `herdr-kai ${latest} did not install`, body: failure, level: "error", action: { name: "folders.update" } });
 }
 
 export function announceInstalled() {
