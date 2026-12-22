@@ -1089,6 +1089,27 @@ const CASES = {
     expect("A folder's restore choice names Mod settings as what leaving it unset means", gpui.text(dialog.view(t)).includes("Restoring an agent's chat from the archive | As in Mod settings | Resume the chat | Start a new chat"), true);
   },
 
+  async "space-folders"() {
+    const bar = await sidebar({});
+    Object.assign(bar, { machines: [{ name: "vm", state: "connected" }], folded: new Set(), seen: [] });
+    const store = await import(FOLDERS + "store.js");
+    sharedState.set("space-folders", {
+      [store.key(null)]: { list: [{ id: "f1", name: "work" }, { id: "f2", name: "home" }], of: { s1: "f2", s2: "f1" }, archive: [] },
+      [store.key("vm")]: { list: [{ id: "v1", name: "lab" }], of: { "r2": "v1" }, archive: [] },
+    });
+    /** @param {string} id @param {Partial<Record<string, any>>} more */
+    const row = (id, more = {}) => ({ w: { id, name: id, status: "idle", tabs: [], active: false }, i: 0, g: null, tree: null, kids: 0, ...more });
+    /** @type {{ order: string[], of: Record<string, string> }} */
+    const named = { order: [], of: {} };
+    // s1 in home with its worktree s4 drawn under it and s5 folded away; s3 in no folder; the machine vm housed in work.
+    bar.foldered([row("s1", { kids: 2, under: ["s5"] }), row("s4", { tree: "└─" }), row("s2"), row("s3")], null, t, false, {
+      guests: [{ m: "vm", rows: [row("vm/r1", { w: { id: "vm/r1", machine: "vm", name: "r1", tabs: [] } }), row("vm/r2", { w: { id: "vm/r2", machine: "vm", name: "r2", tabs: [] } })], folder: "f1" }],
+      named,
+    });
+    expect("The sidebar shares its folders in the order it draws them, a housed machine's inside the folder taking it in, and the folder each space is drawn in: a worktree, folded or not, its checkout's, another machine's space its own folder, else the folder taking the machine in",
+      named, { order: ["work", "lab", "home"], of: { s1: "home", s5: "home", s4: "home", s2: "work", s3: "", "vm/r1": "work", "vm/r2": "lab" } });
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
