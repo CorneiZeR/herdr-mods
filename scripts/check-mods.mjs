@@ -1114,6 +1114,13 @@ const CASES = {
     const up = drag("t1", "t3");
     expect("A pinned row dragged onto another lands after it going down and before it going up, with one line where it goes", [down, afterDown, up, sharedState.get("agents.pins")], [1, ["t2", "t3", "t1"], 1, ["t2", "t1", "t3"]]);
 
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_mouse_move({}, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_hover(false, cx);
+    const left = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
+    list.endPinDrag();
+    expect("Leaving a pinned row for a header takes its line away", left, 0);
+
     expect("A drop on an unpinned row changes no pin", [drag("t2", "t4"), sharedState.get("agents.pins"), list.dragPin], [0, ["t2", "t1", "t3"], null]);
   },
 

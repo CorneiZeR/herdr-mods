@@ -479,6 +479,8 @@ export default class Agents extends View {
         .on_hover((on, cx) => {
           if (on) this.hovered = a.address;
           else if (this.hovered === a.address) this.hovered = null;
+          // Headers and sub-agent rows have no move handler, so leaving a row is what takes its line away.
+          if (!on && this.overPin === a.address) this.overPin = null;
           cx.notify();
         })
         .when(dragging === a.address && this.overPin !== a.address, (el) => el.opacity(0.5))
