@@ -1103,7 +1103,7 @@ const CASES = {
     const drag = (from, to) => {
       gpui.byId(list.draw(cx), `ag-${from}`).handlers["on_mouse_down:left"]({}, cx);
       const target = gpui.byId(list.draw(cx), `ag-${to}`);
-      target.handlers.on_mouse_move({}, cx);
+      target.handlers.on_mouse_move({ pressed_button: "left" }, cx);
       const lines = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
       gpui.byId(list.draw(cx), `ag-${to}`).handlers["on_mouse_up:left"]({}, cx);
       return lines;
@@ -1115,11 +1115,15 @@ const CASES = {
     expect("A pinned row dragged onto another lands after it going down and before it going up, with one line where it goes", [down, afterDown, up, sharedState.get("agents.pins")], [1, ["t2", "t3", "t1"], 1, ["t2", "t1", "t3"]]);
 
     gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
-    gpui.byId(list.draw(cx), "ag-t3").handlers.on_mouse_move({}, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_mouse_move({ pressed_button: "left" }, cx);
     gpui.byId(list.draw(cx), "ag-t3").handlers.on_hover(false, cx);
     const left = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
     list.endPinDrag();
     expect("Leaving a pinned row for a header takes its line away", left, 0);
+
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({}, cx);
+    expect("A drag released outside the list ends on the next move without the button", [list.dragPin, list.overPin], [null, null]);
 
     expect("A drop on an unpinned row changes no pin", [drag("t2", "t4"), sharedState.get("agents.pins"), list.dragPin], [0, ["t2", "t1", "t3"], null]);
   },

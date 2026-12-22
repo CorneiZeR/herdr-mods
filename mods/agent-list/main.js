@@ -194,7 +194,7 @@ export default class Agents extends View {
     this.setPins(next);
   }
 
-  // Ends a pin drag, wherever the button came up.
+  // Ends a pin drag: on a release over the list, or on the next move anywhere in the window after a release elsewhere.
   endPinDrag() {
     this.dragPin = null;
     this.overPin = null;
@@ -606,6 +606,14 @@ export default class Agents extends View {
         // Released anywhere but on a pinned row: the drag ends where it started.
         .on_mouse_up("left", (_e, cx) => {
           if (!this.dragPin) return;
+          this.endPinDrag();
+          cx.notify();
+        })
+        // A release outside the list reaches no handler here, so the next move without the button ends the drag,
+        //  as Herdr's own tab strip does.
+        .on_window_mouse_move((e, cx) => {
+          if (!this.dragPin || e.pressed_button === "left") return;
+
           this.endPinDrag();
           cx.notify();
         })
