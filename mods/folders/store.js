@@ -147,9 +147,9 @@ export async function readFolders(machine) {
 const NAME = "[A-Za-z_][A-Za-z0-9_]*";
 const VAR = new RegExp(`\\{(${NAME})\\}`, "g");
 // A value's trailing "/" is dropped, so "{PROJECTS_DIR}/web" never holds the "//" that no rule matches.
-/** @param {Partial<Folders>} [data] */
+/** @param {Partial<Folders>} data */
 export const pathVars = (data) => ({
-  ...Object.fromEntries(Object.entries(data?.vars ?? {})
+  ...Object.fromEntries(Object.entries(data.vars ?? {})
     .filter(([name, value]) => new RegExp(`^${NAME}$`).test(name) && typeof value === "string")
     .map(([name, value]) => [name, value.replace(/(.)\/+$/, "$1")])),
   HOME_DIR: "~",

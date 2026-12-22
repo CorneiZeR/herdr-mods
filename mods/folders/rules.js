@@ -16,7 +16,7 @@ import { expand, fillVars, folders, isFolder, localId, panes, pathVars, setShare
  * @param {string} pattern
  * @param {Record<string, unknown>} vars
  */
-export function rule(pattern, vars = pathVars()) {
+export function rule(pattern, vars) {
   const p = fillVars(pattern, vars).trim().replace(/\/+$/, "");
   if (!p) return null;
   const body = p.replace(/^~/, "\u0000").split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")

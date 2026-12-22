@@ -1104,7 +1104,7 @@ const CASES = {
     expect("A machine whose space works under a rule's variable joins that folder", machineFolder("other", [{ w: space }], []), "f1");
     delete sharedState.get("space-folders")[""].list[0].match;
     expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
-      [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x")?.test("/Users/me/x")], [true, true]);
+      [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x", pathVars({}))?.test("/Users/me/x")], [true, true]);
     expect("A key that is no variable name is not offered", Object.keys(pathVars({ vars: { "PROJECTS-DIR": "~/Projects", OK: "/srv" } })), ["OK", "HOME_DIR"]);
     expect("A variable another machine lacks is named with that machine's file", unknownVar("{PROJECTS_DIR}/x", "box"),
       '{PROJECTS_DIR} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json on box.');
