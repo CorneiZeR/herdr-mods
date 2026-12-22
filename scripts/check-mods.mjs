@@ -1472,7 +1472,8 @@ const CASES = {
       envShell = shell;
       await newSpaceIn(null, folder);
       const args = /** @type {any} */ (actions.at(-1)?.[1]);
-      // Herdr's wrapper, its `exec "$0" -i` standing for the shell the tab shows.
+      // Herdr's wrapper, its `exec "$0" -i` standing for the shell the tab shows, here with no startup files, which
+      //  would win over the file (see `shellArgv`).
       const script = '"$@"; exec "$0" -c \'echo "shell ${KEY_A-unset}"\'';
       const reply = spawnSync("bash", ["-c", script, "bash", ...args.argv], { encoding: "utf8", env: { ...process.env, SHELL: `${home}/bin/fake-shell` } });
       return [args.folder, args.argv, reply.stdout.trim()];
