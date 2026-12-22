@@ -600,6 +600,7 @@ export class EditDialog {
     const next = parts.join(",");
     input.set_value(next);
     if (field === "path") this.followPath();
+    else this.mirror = next === this.path.value();
     input.set_selected_range({ start: next.length, end: next.length });
     input.focus();
     this.suggest(field, cx);

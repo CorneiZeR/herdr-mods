@@ -1182,6 +1182,24 @@ const CASES = {
     expect("A start folder taken from a hint carries on to the rules and the name, as typing does", [dialog.path.value(), dialog.match.value(), dialog.name.value()], ["/srv/Projects/web", "/srv/Projects/web", "web"]);
   },
 
+  async "folder-hint-own-rules"() {
+    const { EditDialog } = await import(FOLDERS + "dialogs.js");
+    const cx = gpui.context();
+    const dialog = new EditDialog({ machine: null, fresh: true, overlay: "e" }, cx);
+    dialog.path.type("/srv/code/", cx);
+    dialog.match.type("/srv/code/", cx);
+    Object.assign(dialog, { hints: ["/srv/code/web"], hintFor: "match", hintAt: 0 });
+    click(dialog.view(t), "folder-hint-match-0", cx);
+    const rules = dialog.match.value();
+    Object.assign(dialog, { hints: ["/srv/code/api"], hintFor: "path", hintAt: 0 });
+    click(dialog.view(t), "folder-hint-path-0", cx);
+    expect("Rules taken from a hint stay when the start folder is taken from one", [rules, dialog.path.value(), dialog.match.value()], ["/srv/code/web", "/srv/code/api", "/srv/code/web"]);
+    Object.assign(dialog, { hints: ["/srv/code/api"], hintFor: "match", hintAt: 0 });
+    click(dialog.view(t), "folder-hint-match-0", cx);
+    dialog.path.type("/srv/code/ui", cx);
+    expect("Rules taken from a hint that is the start folder follow it again", dialog.match.value(), "/srv/code/ui");
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
