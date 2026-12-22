@@ -58,7 +58,7 @@ const ringColor = (t, rank) => {
  * @param {number} size
  * @param {number} width
  */
-function ring(t, sections, size, width = 3) {
+function ring(t, sections, size, width) {
   const total = RING.reduce((n, r) => n + (sections[r] ?? 0), 0);
   const box = div().relative().size(size).flex_none();
   if (!total) return box.child(div().absolute().size_full().rounded_full().border(width).border_color(t.input));
@@ -279,13 +279,13 @@ export default class Agents extends View {
   // The ring's popup: every agent counted by section, with its share, then by space.
   /** @param {Theme} t */
   statsMenu(t) {
-    const stats = /** @type {Stats} */ (shared(STATS) ?? { total: 0, sections: {}, spaces: [] });
+    const stats = /** @type {Stats} */ (shared(STATS));
     /** @type {(key: string, color: import("gpui-kit").Color, label: string, n: number) => ReturnType<typeof h_flex>} */
     const line = (key, color, label, n) => h_flex().id(key).h(26).px(8).gap(8).items_center()
       .child(div().size(8).flex_none().rounded_full().bg(color))
       .child(div().flex_1().min_w(0).truncate().child(label))
       .child(div().text_color(t.foreground).child(String(n)))
-      .child(div().w(36).flex_none().text_right().text_color(t.dim).child(stats.total ? `${Math.round((100 * n) / stats.total)}%` : ""));
+      .child(div().w(36).flex_none().text_right().text_color(t.dim).child(`${Math.round((100 * n) / stats.total)}%`));
     return v_flex()
       .w_full()
       .p(4)
@@ -423,7 +423,7 @@ export default class Agents extends View {
     for (const a of list) {
       const r = rankOf(a) || RANK.idle;
       stats.sections[r] = (stats.sections[r] ?? 0) + 1;
-      perSpace.set(a.space, [a.space_name ?? "", (perSpace.get(a.space)?.[1] ?? 0) + 1]);
+      perSpace.set(a.space, [a.space_name, (perSpace.get(a.space)?.[1] ?? 0) + 1]);
     }
     stats.spaces = [...perSpace.values()].sort((x, y) => y[1] - x[1]);
     if (JSON.stringify(stats) !== JSON.stringify(shared(STATS))) setShared(STATS, stats);
@@ -640,7 +640,7 @@ export default class Agents extends View {
               .when(list.length > 0, (el) => el.child(h_flex()
                 .id("ag-stats")
                 .h(26).px(6).gap(6).flex_none().items_center().rounded(6)
-                .role("button").accessibility_label(`${list.length} agents`)
+                .role("button").accessibility_label(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
                 .text_size(11.5)
                 .text_color(t.dim)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -648,16 +648,16 @@ export default class Agents extends View {
                 .child(ring(t, stats.sections, 14, 2.5))
                 .child(String(list.length))))
               .child(
-              div()
-                .id("ag-sort")
-                .size(26).flex_none().flex().items_center().justify_center().rounded(6)
-                .role("button").accessibility_label("Sort agents")
-                .text_size(11)
-                .text_color(t.dim)
-                .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: 76, props: { sortMenu: true } }))
-                .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
-            )),
+                div()
+                  .id("ag-sort")
+                  .size(26).flex_none().flex().items_center().justify_center().rounded(6)
+                  .role("button").accessibility_label("Sort agents")
+                  .text_size(11)
+                  .text_color(t.dim)
+                  .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                  .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: 76, props: { sortMenu: true } }))
+                  .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
+              )),
       )
       .when(list.length === 0, (el) =>
         el.child(div().px(16).text_size(12).text_color(t.dim).child("No agents yet.")),
