@@ -1,5 +1,70 @@
 # Changelog
 
+## [2.0.0](https://github.com/Danipulok/herdr-kai/compare/v1.5.0...v2.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release:** the repository, the release URL and every folder the mods keep (`~/.config/herdr-kai`, the notification log under `~/.local/state/herdr-kai`, downloads under `~/.cache/herdr-kai`) take the name herdr-kai. The first start of 2.0.0 moves the old `herdr-mods` folders there, so nothing needs redoing, but a script or backup that reads the old paths must follow. The docs move to https://danipulok.github.io/herdr-kai/, and the old https://danipulok.github.io/herdr-mods/ stops answering, since GitHub does not redirect a Pages site after a rename.
+* **folders:** an archived tab in the folders file no longer holds its `terminal`, so anything reading that key gets nothing.
+* **keys:** the mods no longer ship the `ctrl-v` and `ctrl-shift-t` keys; add them to your own Herdr keys to keep them.
+* **folders:** the folders mod no longer writes the `herdr.folder` label on a terminal, so a script reading it gets nothing.
+* **agent-list:** a done agent you look at no longer stays in Done until you leave it; it leaves Done once seen, as Herdr `v0.1.21` marks it.
+
+### Features
+
+* **agents:** add a right-click menu on each agent, and ask before Delete and Back to stock ([a88c1f3](https://github.com/Danipulok/herdr-kai/commit/a88c1f358decf1db28f93b9cee9e9dbc77aed983))
+* **agents:** find and restore the chat of a second account started through a shell function, with the agent's own `env` values such as `CLAUDE_CONFIG_DIR` ([2b1f585](https://github.com/Danipulok/herdr-kai/commit/2b1f5858b0fe562173a0064e04f44b7d328b2c10))
+* **agents:** list agent commands in three groups with search, a tooltip, a link to the built-in list and Open the folder ([82dea78](https://github.com/Danipulok/herdr-kai/commit/82dea7811d8c051bb9419a19163b831595bd23bb))
+* **folders:** add a `version` to every stored file and `MIGRATIONS` in `migrations.js`, moving the folders file's old `restore` into the `restore_chat` setting ([feadf91](https://github.com/Danipulok/herdr-kai/commit/feadf91b0fe10fdb097f9f8f28eab1c2b864ab29))
+* **folders:** add icons to the folder menu, make Delete folder red and ask first unless the `folder_delete` setting says to delete at once ([192e230](https://github.com/Danipulok/herdr-kai/commit/192e230914e93bb6b80d434efa3e55b10c797878))
+* **folders:** add Qwen Code, Droid, Devin, Kilo, Oh My Pi, Mastra Code, Letta and Aider to the stock agents ([1fd3887](https://github.com/Danipulok/herdr-kai/commit/1fd38871678032e788b59a6fb5300dce067c67a5))
+* **folders:** add the `space_git` setting, showing after a space's name its repo, branch and counts, only the counts, or nothing ([d4e08ac](https://github.com/Danipulok/herdr-kai/commit/d4e08acd2ce800508eef83c300df25ebd1e03faf))
+* **folders:** ask before deleting an archived space, as `folder_delete` says ([1a5cf59](https://github.com/Danipulok/herdr-kai/commit/1a5cf598bd9dff6abcf33ccac4700204e755e001))
+* **folders:** edit an archived space, and keep its color, pin and restore mode through the archive ([32c95fc](https://github.com/Danipulok/herdr-kai/commit/32c95fc36d0584eeb67ac5f0f659069de3f78567))
+* **folders:** let an agent entry be an alias of another through `type`, told apart by the program name ([7b40bb4](https://github.com/Danipulok/herdr-kai/commit/7b40bb4d1f2af35439947704c88daf94eb7d67a1))
+* **folders:** pick a space's automatic color from its id, and keep an archived space's avatar grey until it is restored ([169eb70](https://github.com/Danipulok/herdr-kai/commit/169eb7041df9d35265dea717a68088882f3ef717))
+* **folders:** pin a space to the folder its first agent started in, so a later `cd` or `/clear` never moves it ([349e84e](https://github.com/Danipulok/herdr-kai/commit/349e84ec163eb5c00d2952e31b3a2566248bf817))
+* **folders:** read every agent from the stock and the user's `agents.json`, and bring back only a chat known for sure after a recovery ([b3b0ed0](https://github.com/Danipulok/herdr-kai/commit/b3b0ed00544b44994ca7776176b40c1e2b8f9816))
+* **folders:** resume archived Claude Code and OpenCode chats from their terminal, without ccgram ([65ea62e](https://github.com/Danipulok/herdr-kai/commit/65ea62e02205e1bd79e139b6b56d9a11e18e241f))
+* **folders:** show each space's agent state as a colored bar at its left, or a mark at its right, or nothing, as the `space_status` setting says ([4662716](https://github.com/Danipulok/herdr-kai/commit/4662716e5fff9b438aceda4064dfcd9facd06beb))
+* **folders:** type a Claude Code or OpenCode chat back into its terminal after `herdr-core` recovers it ([575ca02](https://github.com/Danipulok/herdr-kai/commit/575ca02ec69676f8a14ff04b3e33ff518a2c07ed))
+* **release:** rename the mods to herdr-kai, moving their folders from `herdr-mods` on the first start ([9024eaf](https://github.com/Danipulok/herdr-kai/commit/9024eafff47611206dbd2f8839431f95bd27819a))
+* **settings:** add a Settings dialog under the gear with typed numbers, choice settings and an Agents tab, kept in `~/.config/herdr-kai/settings.json` ([5d406a8](https://github.com/Danipulok/herdr-kai/commit/5d406a8142e25fc147dfda9aec5db05d3da27cf1))
+* **settings:** group the Settings tab into Agents, Spaces and Updates sections through a `section` on each spec ([da2782a](https://github.com/Danipulok/herdr-kai/commit/da2782a5f59c81a9bbdf024fe17e8f11ed451154))
+* **settings:** open the Settings dialog from one Settings row at the bottom of the sidebar, with Herdr sections in its left column, and drop the gear beside Spaces ([5bbd6d3](https://github.com/Danipulok/herdr-kai/commit/5bbd6d3bfc9503cee20146c75abe126c06eac249))
+* **settings:** save a typed number half a second after typing stops ([20e3ffd](https://github.com/Danipulok/herdr-kai/commit/20e3ffd07d451333fbe255f5ff14a32650a98367))
+* **settings:** show a hand edit of `settings.json` or `agents.json` in Mod settings within a few seconds, and apply each agent save to `agents.json` as read just before the write ([81f43bb](https://github.com/Danipulok/herdr-kai/commit/81f43bb9c0b2ad55a51ec207648219137ef7bf44))
+* **settings:** split the footer into Settings, opening Herdr's window, and Mod settings, opening the mods' dialog ([f639272](https://github.com/Danipulok/herdr-kai/commit/f6392728eb432100239bda51355f35ca741e2c2e))
+
+
+### Bug Fixes
+
+* **agent-list:** carry the fixes of Herdr `v0.1.21` and `t3-agents` `c329f3a`: sub-agent trees and counts, names, times and broken saved values ([b7373a5](https://github.com/Danipulok/herdr-kai/commit/b7373a523070c6aa79526f45eb53e5057a488999))
+* **agent-list:** put a share of a theme color through `alpha`, so a `#rrggbbaa` theme's blocked tile stays a valid color, as `herdr-t3` `536ce19` does ([df3db7f](https://github.com/Danipulok/herdr-kai/commit/df3db7f76c5219f6694da574258b24c750006555))
+* **agent-list:** read the background footer of Claude Code agents only, so an idle OpenCode never lands under Background ([87abacc](https://github.com/Danipulok/herdr-kai/commit/87abacc5852ec9218435dc1cc5abcd1c01931d94))
+* **agent-list:** ring the finish of an agent other than Claude Code without reading its footer, so a `3 files changed` line never drops it ([cc5fdd1](https://github.com/Danipulok/herdr-kai/commit/cc5fdd1428408a7f698d05894ded32d0f5551855))
+* **folders:** apply each save to the folders file as read just before the write, show the file whenever no save runs, and write it through `writeTextFile` on this computer, with a toast when a write fails ([e96aa6c](https://github.com/Danipulok/herdr-kai/commit/e96aa6c38a0897614bcb785c000208d1258f141f))
+* **folders:** carry the fixes of Herdr `v0.1.21`, `d0d3202`, `37f6c0e` and `7dd8cc2` and `herdr-t3` `f23efd3`: git look-ups, long names, emoji avatars and broken saved values ([8fb07fa](https://github.com/Danipulok/herdr-kai/commit/8fb07fac6b5f9a0b9bbce84d1e53ffc9c407e919))
+* **folders:** find each tab's Claude Code and OpenCode chat from the agent's own state, so archive and restore need no hook or Ovis ([ce4548f](https://github.com/Danipulok/herdr-kai/commit/ce4548f3e879e314c9c9b89c9fd50556fd590665))
+* **folders:** never write over a folders file that does not parse, say why in a toast, and pin no space before its machine's file is read ([795b2ee](https://github.com/Danipulok/herdr-kai/commit/795b2eebdb5c8ac3fd32cb032194f82fe11b1eaf))
+* **folders:** redraw the spaces within 3 seconds of a changed setting instead of at their next change ([612595d](https://github.com/Danipulok/herdr-kai/commit/612595d4ab7886b9a88499530c6fa1feab0bd597))
+* **folders:** refuse a folders file whose lists or objects have the wrong shape with a toast naming the key, and report every failed save ([4970d11](https://github.com/Danipulok/herdr-kai/commit/4970d1103ccd16cb47823c98067c3c943e10dd65))
+* **folders:** show a folder under the home as `~/...` in Edit space, as Edit folder does, and retake both dialog screenshots ([4dd40fd](https://github.com/Danipulok/herdr-kai/commit/4dd40fdcc1f72b510ef1b5b9258287128012ebb3))
+* **handoff:** keep the newest 2000 lines of `notifications.jsonl` instead of letting it grow forever ([5409a34](https://github.com/Danipulok/herdr-kai/commit/5409a345b9cefd65219620760a9c8a0e808ef95f))
+* **lint:** fail `just lint` and `just deploy` when any mod fails to load, not only the last one ([b6663f1](https://github.com/Danipulok/herdr-kai/commit/b6663f19cc34d4d869f44b08d6926a7f3faa0d9b))
+* **settings:** highlight only the selected mods section, not the Herdr item sharing its name ([4390b8f](https://github.com/Danipulok/herdr-kai/commit/4390b8fc5668f5cab26e3b7f21e422c028b0ee8b))
+* **settings:** say why `settings.json` or `agents.json` could not be written, instead of always asking to check the JSON ([0d32ef1](https://github.com/Danipulok/herdr-kai/commit/0d32ef1524e2fc7c122b93cb7bdc2197e3d9b7e8))
+* **spaces:** show a space as working while one of its agents runs a shell, monitor or workflow after its turn, as the agent list does ([8a000b8](https://github.com/Danipulok/herdr-kai/commit/8a000b81c9e29da72ff8a6b272f2b76107384e00))
+* **ui:** title a new folder "New folder", keep the remote machine buttons off "This computer", open the archive menu only on a folder and drop three stock texts ([0134c01](https://github.com/Danipulok/herdr-kai/commit/0134c01bd11a3749a9bbaf6ac43fc60b42a9d975))
+
+
+### Code Refactoring
+
+* **folders:** stop storing each archived tab's `terminal`, which no restore reads ([d71f5ec](https://github.com/Danipulok/herdr-kai/commit/d71f5ec2222539df3c6f1901ca406ab876b094d9))
+* **folders:** stop writing the `herdr.folder` label, which no tool the mods name reads ([2b4d35b](https://github.com/Danipulok/herdr-kai/commit/2b4d35be6265bc2ca410848bd2f39305bd11c7d8))
+* **keys:** stop shipping `ctrl-v` and `ctrl-shift-t`, personal keys no mod needs, so an update no longer puts them back over the user's own ([fe91021](https://github.com/Danipulok/herdr-kai/commit/fe910213d3e4cce03d14980baf89d05e9ad69a6a))
+
 ## [1.5.0](https://github.com/Danipulok/herdr-mods/compare/v1.4.0...v1.5.0) (2026-11-23)
 
 
