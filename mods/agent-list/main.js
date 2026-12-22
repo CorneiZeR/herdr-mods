@@ -579,7 +579,9 @@ export default class Agents extends View {
     const header = (g, i) => {
       const initial = foldedAtFirst(g.id);
       const open = !this.isFolded(g.id, initial);
-      const top = g.members.map(shownStatus).reduce((m, s) => ((RANK[s ?? ""] ?? 0) > (RANK[m ?? ""] ?? 0) ? s : m), /** @type {string | null | undefined} */ (null));
+      // Waiting sets an agent's own state aside, never a sub-agent's question, which still marks the folded header.
+      const top = g.id === "waiting" ? (g.members.some((a) => (kidsOf.get(a.address) ?? []).includes("blocked")) ? "blocked" : null)
+        : g.members.map(shownStatus).reduce((m, s) => ((RANK[s ?? ""] ?? 0) > (RANK[m ?? ""] ?? 0) ? s : m), /** @type {string | null | undefined} */ (null));
       return h_flex()
         .id(g.id)
         .px(8)
@@ -595,7 +597,7 @@ export default class Agents extends View {
         .when(byPriority || !open || g.id === "waiting", (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
         .child(div().flex_1())
         .when(!open, (el) => el
-          .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top })))
+          .when((!byPriority || g.id === "waiting") && top && top !== "idle", (el) => el.child(this.status(t, { status: top })))
           .child(svg("mods/workspace-chrome/chevron-right.svg").size(12).flex_none().text_color(t.dim)));
     };
     const rows = groups.flatMap((g, i) => [header(g, i), ...(this.isFolded(g.id, foldedAtFirst(g.id)) ? [] : g.members.flatMap(withKids))]);

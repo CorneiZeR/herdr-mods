@@ -1326,6 +1326,17 @@ const CASES = {
     for (const run of every) run(cx);
     expect("An agent answered while the list is not drawn loses its mark too", sharedState.get("agents.waiting"), {});
 
+    /** @param {Record<string, any>[]} terminals */
+    const headerBlocked = (terminals) => {
+      host.terminals = terminals;
+      const header = gpui.byId(list.draw(cx), "waiting");
+      return [...gpui.walk(header)].some((element) => element.props?.text_color === "theme.blocked");
+    };
+    host.agents = [agent("t1", "blocked", 1), agent("t2", "idle", 2)];
+    sharedState.set("agents.waiting", { t1: 1 });
+    const live = [{ address: "t1", state: "live" }, { address: "t2", state: "live" }];
+    expect("The folded Waiting header marks a sub-agent that needs you, never the agent's own question", [headerBlocked(live), headerBlocked([...live, { address: "t3", parent: "t1", state: "live", status: "blocked" }])], [false, true]);
+
     sharedState.set("agents.waiting", { t2: 1 });
     host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "exited" }];
     list.draw(cx);
