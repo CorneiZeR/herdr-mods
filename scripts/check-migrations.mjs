@@ -374,6 +374,11 @@ await checkUpdate({ start: true });
 expect("Update install at start, a failed install: not tried again at the next start", installed, [MINOR]);
 
 await startWith({ update_install: "start" });
+sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), failed: `${MAJOR}.98.0` });
+await checkUpdate({ start: true });
+expect("Update install at start, an older release failed: the next one still installs", installed, [MINOR]);
+
+await startWith({ update_install: "start" });
 installCode = 0;
 await checkUpdate({ start: true });
 await checkUpdate({ start: true });
@@ -383,6 +388,19 @@ await startWith({ update_install: "start" });
 sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), installing: MINOR });
 await checkUpdate({ start: true });
 expect("Update install at start, an install cut short or still running: not started again, nothing said installed", [installed, notified], [[], []]);
+
+await startWith({ update_install: "start" });
+sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), installing: `${MAJOR}.98.0` });
+await checkUpdate({ start: true });
+expect("Update install at start, an older install cut short: the next release still installs", installed, [MINOR]);
+
+await startWith({ update_install: "start" });
+sharedState.set(STATE, { checked: Date.now() });
+installCode = 1;
+await checkUpdate({ start: true });
+await checkUpdate({ start: true });
+expect("Update install at start, a failed install: its error toast is not followed by the click one", levels(), ["info", "error"]);
+installCode = 0;
 
 await startWith({ update_install: "start" });
 sharedState.set(STATE, { checked: Date.now() });
