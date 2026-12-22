@@ -7,7 +7,7 @@ import { FinishAlerts } from "./finish.js";
 import { providerOf } from "./providers/index.js";
 import { namer } from "./name.js";
 import { descendants, kidStatus, kidTree, ownStatus, subAgents, treeStatus } from "./tree.js";
-import { BUSY, busyAgents, recordFailures } from "./handoff.js";
+import { BUSY, busyAgents, recordFailures, setting } from "./handoff.js";
 import { alpha } from "./color.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
@@ -133,6 +133,8 @@ export default class Agents extends View {
     this.hot = null;
     /** @type {string | null} */
     this.hovered = null;
+    /** @type {import("./handoff.js").SettingValue | null} */
+    this.statsShown = null;
     if (props()?.sortMenu || props()?.statsMenu) return;
     /** @type {Record<string, string>} */
     this.background = {};
@@ -141,6 +143,10 @@ export default class Agents extends View {
     cx.timer.every(5000, (cx) => this.readBackground(cx));
     // The rows' times move with nothing else changing.
     cx.timer.every(30000, (cx) => cx.notify());
+    // A changed `agent_stats` shows within the few seconds `setting` takes to read the file again.
+    cx.timer.every(3000, (cx) => {
+      if (setting("agent_stats") !== this.statsShown) cx.notify();
+    });
     const finishes = new FinishAlerts();
     cx.timer.every(1000, (cx) => finishes.watch(cx));
     /** @type {Record<string, boolean>} */
@@ -386,6 +392,7 @@ export default class Agents extends View {
     if (props()?.sortMenu) return this.sortMenu(t);
     if (props()?.statsMenu) return this.statsMenu(t);
     const sort = sortOf();
+    this.statsShown = setting("agent_stats");
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
@@ -637,7 +644,7 @@ export default class Agents extends View {
             .child(div().text_size(12).font_medium().text_color(t.muted).child("Agents"))
             .child(h_flex().gap(2).items_center()
               // How many agents, and a ring of their sections; a click opens the counts.
-              .when(list.length > 0, (el) => el.child(h_flex()
+              .when(list.length > 0 && this.statsShown !== "hide", (el) => el.child(h_flex()
                 .id("ag-stats")
                 .h(26).px(6).gap(6).flex_none().items_center().rounded(6)
                 .role("button").accessibility_label(`${list.length} ${list.length === 1 ? "agent" : "agents"}`)
