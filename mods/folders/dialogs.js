@@ -407,7 +407,7 @@ export class EditDialog {
     cx.spawn(async (cx) => {
       const full = await expand(machine, folder).catch(() => null);
       if (full && await isFolder(machine, full)) return save(full.replace(/(.)\/+$/, "$1"));
-      this.problem = unknownVar(folder, pathVars(folders(machine))) ?? `${folder} is not a folder${machine ? ` on ${machine}` : ""}.`;
+      this.problem = unknownVar(folder, machine) ?? `${folder} is not a folder${machine ? ` on ${machine}` : ""}.`;
       cx.notify();
     });
   }
@@ -508,7 +508,7 @@ export class EditDialog {
       closeOverlay(overlay);
     };
     // Rules that follow the start folder are checked with it, so a folder whose own name holds "{name}" still saves.
-    const vars = pathVars(folders(machine)), unknown = match && match !== path && unknownVar(match, vars);
+    const unknown = match && match !== path && unknownVar(match, machine);
     if (unknown) {
       this.problem = unknown;
       cx.notify();
@@ -522,7 +522,7 @@ export class EditDialog {
     }
     cx.spawn(async (cx) => {
       if (await isFolder(machine, await expand(machine, path).catch(() => null))) return save();
-      this.problem = unknownVar(path, vars) ?? `${path} is not a folder${machine ? ` on ${machine}` : ""}.`;
+      this.problem = unknownVar(path, machine) ?? `${path} is not a folder${machine ? ` on ${machine}` : ""}.`;
       cx.notify();
     });
   }

@@ -171,17 +171,17 @@ export function fillVars(path, vars) {
   return out;
 }
 
-// Why a path's variables cannot all be filled, or `null` when they can.
+// Why a path's variables cannot all be filled on a machine, or `null` when they can.
 /**
  * @param {string} path
- * @param {Record<string, unknown>} vars
+ * @param {string | null} machine
  */
-export function unknownVar(path, vars) {
-  const left = fillVars(path, vars).match(new RegExp(`\\{(${NAME})\\}`));
+export function unknownVar(path, machine) {
+  const vars = pathVars(folders(machine)), left = fillVars(path, vars).match(new RegExp(`\\{(${NAME})\\}`));
   if (!left) return null;
-  return typeof vars[left[1]] === "string"
-    ? `${left[0]} uses itself in "vars" of ${FILE}, so it has no folder.`
-    : `${left[0]} is not a path variable: name its folder under "vars" in ${FILE}.`;
+  return left[1] in vars
+    ? `${left[0]} uses itself in "vars" of ${where(machine)}, so it has no folder.`
+    : `${left[0]} is not a path variable: name its folder under "vars" in ${where(machine)}.`;
 }
 
 // A machine's home, asked once, for a start folder written with "~" or a path variable.

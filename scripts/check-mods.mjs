@@ -1093,11 +1093,13 @@ const CASES = {
   async "path-variables"() {
     const vars = { PROJECTS_DIR: "~/Projects", CLIENTS: "{PROJECTS_DIR}/clients", LOOP: "{LOOP}/x" };
     sharedState.set("space-folders", { "": { version: 3, list: [{ id: "f1", name: "work", folded: false }], of: {}, archive: [], at: 0, vars } });
-    const { folders, pathVars } = await import(FOLDERS + "store.js");
+    const { folders, pathVars, unknownVar } = await import(FOLDERS + "store.js");
     const { rule } = await import(FOLDERS + "rules.js");
     expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
       [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x")?.test("/Users/me/x")], [true, true]);
     expect("A key that is no variable name is not offered", Object.keys(pathVars({ vars: { "PROJECTS-DIR": "~/Projects", OK: "/srv" } })), ["OK", "HOME_DIR"]);
+    expect("A variable another machine lacks is named with that machine's file", unknownVar("{PROJECTS_DIR}/x", "box"),
+      '{PROJECTS_DIR} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json on box.');
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
 
     hooks.exec = (command, args) => {
