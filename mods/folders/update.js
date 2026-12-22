@@ -60,8 +60,11 @@ export async function checkUpdate({ now = false, start = false } = {}) {
   }
 
   setShared(UPDATE, { latest, url: release.html_url ?? REPO });
-  // A new major release may drop something people rely on, so it waits for a click.
-  if (auto && parts(latest)[0] === parts(VERSION)[0] && memo().failed !== latest) return autoInstall(latest);
+  // A new major release may drop something people rely on, so it waits for a click. So does one still marked
+  //  `installing`: its install runs in another copy of this mod, was cut short, or ended without bringing it, and
+  //  starting it again would race the first or reload forever.
+  const installable = parts(latest)[0] === parts(VERSION)[0] && memo().failed !== latest && memo().installing !== latest;
+  if (auto && installable) return autoInstall(latest);
   if (since("notified") < NOTIFY_MS) return;
 
   remember({ notified: Date.now() });
@@ -94,16 +97,14 @@ export async function install(latest) {
 }
 
 // A release that fails to install is not tried again at every start: its toast opens the update dialog, which can still
-//  try it or hand it to an agent, and the next release is tried again. `installing` still naming it means its install
-//  finished but this copy is not that release, so a reload would only install it again.
+//  try it or hand it to an agent, and the next release is tried again.
 /** @param {string} latest */
 async function autoInstall(latest) {
-  const looped = memo().installing === latest;
-  if (!looped) notify({ title: `Updating herdr-kai to ${latest}`, body: `From ${VERSION}, as Update install says.`, level: "info" });
-  const failure = looped ? `${latest} installed, but ${VERSION} still runs` : await install(latest);
+  notify({ title: `Updating herdr-kai to ${latest}`, body: `From ${VERSION}, as Update install says.`, level: "info" });
+  const failure = await install(latest);
   if (!failure) return;
 
-  remember({ installing: null, failed: latest, notified: Date.now() });
+  remember({ failed: latest, notified: Date.now() });
   notify({ title: `herdr-kai ${latest} did not install`, body: failure.split("\n").at(-1), level: "error", action: { name: "folders.update" } });
 }
 
