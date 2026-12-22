@@ -5,7 +5,6 @@
 
 ### ⚠ BREAKING CHANGES
 
-* **release:** rename `herdr-mods` to `herdr-kai`, moving `mods` folders from `herdr-mods` on the first start ([#50](https://github.com/Danipulok/herdr-kai/issues/50))
 * **release:** the repository, the release URL and every folder the mods keep (`~/.config/herdr-kai`, the notification log under `~/.local/state/herdr-kai`, downloads under `~/.cache/herdr-kai`) take the name herdr-kai. The first start of 2.0.0 moves the old `herdr-mods` folders there, so nothing needs redoing, but a script or backup that reads the old paths must follow. The docs move to https://danipulok.github.io/herdr-kai/, and the old https://danipulok.github.io/herdr-mods/ stops answering, since GitHub does not redirect a Pages site after a rename.
 * **folders:** an archived tab in the folders file no longer holds its `terminal`, so anything reading that key gets nothing.
 * **keys:** the mods no longer ship the `ctrl-v` and `ctrl-shift-t` keys; add them to your own Herdr keys to keep them.
@@ -30,9 +29,8 @@
 * **folders:** resume archived Claude Code and OpenCode chats from their terminal, without ccgram ([65ea62e](https://github.com/Danipulok/herdr-kai/commit/65ea62e02205e1bd79e139b6b56d9a11e18e241f))
 * **folders:** show each space's agent state as a colored bar at its left, or a mark at its right, or nothing, as the `space_status` setting says ([4662716](https://github.com/Danipulok/herdr-kai/commit/4662716e5fff9b438aceda4064dfcd9facd06beb))
 * **folders:** type a Claude Code or OpenCode chat back into its terminal after `herdr-core` recovers it ([575ca02](https://github.com/Danipulok/herdr-kai/commit/575ca02ec69676f8a14ff04b3e33ff518a2c07ed))
-* **release:** rename `herdr-mods` to `herdr-kai`, moving `mods` folders from `herdr-mods` on the first start ([#50](https://github.com/Danipulok/herdr-kai/issues/50)) ([0e53c1c](https://github.com/Danipulok/herdr-kai/commit/0e53c1c6aa2a618e83e802f261a5c4a1e58faaa5))
 * **release:** rename the mods to herdr-kai, moving their folders from `herdr-mods` on the first start ([9024eaf](https://github.com/Danipulok/herdr-kai/commit/9024eafff47611206dbd2f8839431f95bd27819a))
-* **settings:** add a Settings dialog under the gear with typed numbers, choice settings and an Agents tab, kept in `~/.config/herdr-mods/settings.json` ([5d406a8](https://github.com/Danipulok/herdr-kai/commit/5d406a8142e25fc147dfda9aec5db05d3da27cf1))
+* **settings:** add a Settings dialog under the gear with typed numbers, choice settings and an Agents tab, kept in `~/.config/herdr-kai/settings.json` ([5d406a8](https://github.com/Danipulok/herdr-kai/commit/5d406a8142e25fc147dfda9aec5db05d3da27cf1))
 * **settings:** group the Settings tab into Agents, Spaces and Updates sections through a `section` on each spec ([da2782a](https://github.com/Danipulok/herdr-kai/commit/da2782a5f59c81a9bbdf024fe17e8f11ed451154))
 * **settings:** open the Settings dialog from one Settings row at the bottom of the sidebar, with Herdr sections in its left column, and drop the gear beside Spaces ([5bbd6d3](https://github.com/Danipulok/herdr-kai/commit/5bbd6d3bfc9503cee20146c75abe126c06eac249))
 * **settings:** save a typed number half a second after typing stops ([20e3ffd](https://github.com/Danipulok/herdr-kai/commit/20e3ffd07d451333fbe255f5ff14a32650a98367))
