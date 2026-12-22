@@ -65,7 +65,8 @@ export async function restore(machine, entry, mode) {
   /** @param {ArchivedTab} c */
   const argv = (c) => {
     const agent = agents[agentOf(c)];
-    return agent && startArgv(shell, fresh(c) ? agent.fresh : chatArgv(agent, c.session) ?? agent.fresh, c.env, agent.env ?? [], { file, fresh: fresh(c) });
+    const chat = agent && !fresh(c) ? chatArgv(agent, c.session) : null;
+    return agent && startArgv(shell, chat ?? agent.fresh, c.env, agent.env ?? [], { file, fresh: !chat });
   };
   /** @param {ArchivedTab} c */
   const startIn = (c) => (fresh(c) ? c.live ?? c.cwd : c.cwd);
