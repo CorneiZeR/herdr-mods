@@ -1089,6 +1089,43 @@ const CASES = {
     expect("A folder's restore choice names Mod settings as what leaving it unset means", gpui.text(dialog.view(t)).includes("Restoring an agent's chat from the archive | As in Mod settings | Resume the chat | Start a new chat"), true);
   },
 
+  async "path-variables"() {
+    const vars = { PROJECTS_DIR: "~/Projects", CLIENTS: "{PROJECTS_DIR}/clients", LOOP: "{LOOP}/x" };
+    sharedState.set("space-folders", { "": { version: 3, list: [{ id: "f1", name: "work", folded: false }], of: {}, archive: [], at: 0, vars } });
+    const { pathVars } = await import(FOLDERS + "store.js");
+    const { rule } = await import(FOLDERS + "rules.js");
+    expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
+      [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x")?.test("/Users/me/x")], [true, true]);
+
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "sh" && args[1].startsWith("ls -d")) return { code: 0, stdout: args[3] === `${HOME}/Projects/w` ? `${HOME}/Projects/web/\n` : "", stderr: "" };
+      return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
+    };
+    const { EditDialog } = await import(FOLDERS + "dialogs.js");
+    const cx = gpui.context();
+    const dialog = new EditDialog({ edit: "f1", machine: null, fresh: false, overlay: "e" }, cx);
+    dialog.path.emit("focus", cx);
+    const empty = dialog.hints;
+    dialog.path.type("{PRO", cx);
+    const started = dialog.hints;
+    dialog.path.type("{PROJECTS_DIR}/w", cx);
+    await cx.settle();
+    expect("An empty start folder lists the variables, a typed { the matching ones, and completion keeps the variable",
+      [empty, started, dialog.hints], [["{PROJECTS_DIR}", "{CLIENTS}", "{LOOP}", "{HOME_DIR}"], ["{PROJECTS_DIR}"], ["{PROJECTS_DIR}/web"]]);
+
+    dialog.path.type("{NOPE}/x", cx);
+    dialog.saveFolder(cx);
+    const unknown = dialog.problem;
+    dialog.path.type("{LOOP}", cx);
+    dialog.saveFolder(cx);
+    expect("Save refuses a variable that is not named, or that uses itself, and says which", [unknown, dialog.problem, closed], [
+      '{NOPE} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json.',
+      '{LOOP} uses itself in "vars" of ~/.config/herdr-space-folders.json, so it has no folder.',
+      [],
+    ]);
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
