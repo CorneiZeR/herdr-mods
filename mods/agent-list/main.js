@@ -101,8 +101,8 @@ export default class Agents extends View {
     cx.timer.every(1000, () => this.track(agents(), Date.now()));
     /** @type {Record<string, boolean>} */
     this.folded = readLocal("folded", {});
-    // Each agent's last state and when it changed (ms), kept across restarts.
-    /** @type {Record<string, { s: string | null, at: number }>} */
+    // Each agent's last state, its `since` and when it changed (ms), kept across restarts.
+    /** @type {Record<string, { s: string | null, since?: number | null, at: number }>} */
     this.changed = readLocal("changed", {});
   }
 
@@ -158,7 +158,8 @@ export default class Agents extends View {
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
   // finished agent turns done into idle, and looking isn't the agent doing anything.
-  // An agent marked waiting that starts working was answered, so it is waiting no more.
+  // A marked agent that worked since it was last seen was answered: it turned working, or, missed by the 1s check
+  //  or while the app was closed, its `since` moved on and it now asks or has finished. A dismissed question (idle) keeps the mark.
   /**
    * @param {Agent[]} list
    * @param {number} now
@@ -171,9 +172,11 @@ export default class Agents extends View {
     const answered = [];
     for (const a of list) {
       const s = a.status === "done" ? "idle" : a.status;
-      if (this.changed[a.address]?.s === s) continue;
-      if (s === "working" && this.changed[a.address] && a.address in this.waiting) answered.push(a.address);
-      this.changed[a.address] = { s, at: changedAt.get(a.tab) ?? now };
+      const last = this.changed[a.address];
+      if (last?.s === s && last.since === a.since) continue;
+      const moved = !!last?.since && !!a.since && a.since > last.since && a.status !== "idle";
+      if (last && last.s !== "working" && (s === "working" || moved) && a.address in this.waiting) answered.push(a.address);
+      this.changed[a.address] = { s, since: a.since, at: last?.s === s ? last.at : changedAt.get(a.tab) ?? now };
       dirty = true;
     }
     if (answered.length) this.setWaiting(answered, false);

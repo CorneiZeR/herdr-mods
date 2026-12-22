@@ -1375,6 +1375,13 @@ const CASES = {
     const pinnedAndMarked = groups(list.draw(cx));
     sharedState.set("agents.pins", []);
     expect("A marked sub-agent keeps its row in Waiting once unpinned", [pinnedAndMarked, groups(list.draw(cx))], [["sec-4", "waiting"], ["sec-4", "waiting"]]);
+    /** @param {[string, string, number][]} states */
+    const seen = (states) => list.track(states.map(([address, status, since], i) => ({ ...agent(address, status, 10 + i), since })), Date.now());
+    sharedState.set("agents.waiting", {});
+    seen([["w1", "blocked", 100], ["w2", "blocked", 100], ["w3", "idle", 100], ["w4", "working", 100], ["w5", "idle", 100]]);
+    sharedState.set("agents.waiting", { w1: 1, w2: 1, w3: 1, w4: 1, w5: 1 });
+    seen([["w1", "blocked", 300], ["w2", "idle", 300], ["w3", "done", 300], ["w4", "done", 300], ["w5", "idle", 100]]);
+    expect("Unseen work clears a mark (a new question, a new finish); a dismissed question, a turn already running and no change keep it", Object.keys(sharedState.get("agents.waiting") ?? {}), ["w2", "w4", "w5"]);
   },
 };
 
