@@ -535,6 +535,7 @@ export class EditDialog {
   // The start folder set by the dialog itself, a hint taken or a folder chosen: `set_value` sends no "change",
   //  so the rules and the name follow it here as they follow typing. Without this, Tab on a hint left the rules
   //  at what had been typed before it.
+  //  https://github.com/herdrdev/herdr-app/blob/8fbd830d97137177d53f3383130c37193491cdd6/vendor/gpui-kit/crates/base/src/input/base/state.rs#L1331-L1333
   followPath() {
     if (this.mirror) this.match.set_value(this.path.value());
     this.follow();
