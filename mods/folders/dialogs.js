@@ -30,30 +30,31 @@ const NEW_FOLDER = "New folder";
 /** @type {Field[]} */
 const FIELDS = ["name", "path", "match"];
 
-// A path on `machine` written from the path variable whose folder holds it most closely ("{PROJECTS_DIR}/web"),
-//  else from "~" when it is under the home, else as it is; `expand` reads it back.
+// A path under the home of `machine` written from "~", as the folder picker writes it; `expand` reads it back.
 /**
  * @param {string | null} machine
  * @param {string} path
  */
-const shortPath = (machine, path) => {
-  const own = machine ? homes[key(machine)] : home(), vars = pathVars(folders(machine));
-  /** @param {string | null | undefined} dir */
-  const under = (dir) => Boolean(dir) && (path === dir || path.startsWith(dir === "/" ? "/" : `${dir}/`));
-  /** @param {string} value */
-  const full = (value) => {
-    const dir = fillVars(value, vars).replace(/(.)\/+$/, "$1");
-    if (!/^~(?=\/|$)/.test(dir)) return dir;
-    return own ? own + dir.slice(1) : null;
-  };
+const homeAsTilde = (machine, path) => {
+  const own = machine ? homes[key(machine)] : home();
+  return own && (path === own || path.startsWith(`${own}/`)) ? `~${path.slice(own.length)}` : path;
+};
+
+// A path on this computer written from the path variable whose folder holds it most closely ("{PROJECTS_DIR}/web"),
+//  else as `homeAsTilde` writes it.
+/** @param {string} path */
+const shortPath = (path) => {
+  const own = home(), vars = pathVars(folders(null));
   /** @type {{ name: string, dir: string } | null} */
   let best = null;
   for (const [name, value] of Object.entries(vars)) {
-    const dir = name === "HOME_DIR" || typeof value !== "string" ? null : full(value);
-    if (dir && under(dir) && dir !== own && (!best || dir.length > best.dir.length)) best = { name, dir };
+    if (name === "HOME_DIR" || typeof value !== "string") continue;
+
+    const dir = fillVars(value, vars).replace(/^~(?=\/|$)/, own).replace(/(.)\/+$/, "$1");
+    const under = path === dir || path.startsWith(dir === "/" ? "/" : `${dir}/`);
+    if (under && dir !== own && (!best || dir.length > best.dir.length)) best = { name, dir };
   }
-  if (best) return `{${best.name}}${path.slice(best.dir.length)}`;
-  return own && under(own) ? `~${path.slice(own.length)}` : path;
+  return best ? `{${best.name}}${path.slice(best.dir.length)}` : homeAsTilde(null, path);
 };
 
 // The help under a folder field names the path variables only on a machine whose folders file names one.
@@ -313,9 +314,9 @@ export class EditDialog {
 
     const pinned = space ? folders(machine).pins?.[localId(space)] ?? null : null;
     /** @type {string} */
-    this.live = space ? shortPath(machine, place({ ...space, machine }, panes())) : "";
+    this.live = space ? homeAsTilde(machine, place({ ...space, machine }, panes())) : "";
     /** @type {TextState} */
-    this.path = InputState.new({ value: pinned ? shortPath(machine, pinned) : this.live, placeholder: "Empty: where its first agent started" });
+    this.path = InputState.new({ value: pinned ? homeAsTilde(machine, pinned) : this.live, placeholder: "Empty: where its first agent started" });
     if (space && !pinned) this.fillSessionFolder(space, machine, cx);
 
     /** @type {boolean} */
@@ -371,7 +372,7 @@ export class EditDialog {
       const folder = await agentStartFolder(machine, terminals);
       if (!folder || this.path.value() !== this.live) return;
 
-      this.live = shortPath(machine, folder);
+      this.live = homeAsTilde(machine, folder);
       this.path.set_value(this.live);
       cx.notify();
     });
@@ -399,7 +400,7 @@ export class EditDialog {
       closeOverlay(overlay);
     };
     if (!folder) return save(null);
-    if (!pinned && folder === this.live && folder === shortPath(machine, place({ ...space, machine }, panes()))) return save(null);
+    if (!pinned && folder === this.live && folder === homeAsTilde(machine, place({ ...space, machine }, panes()))) return save(null);
     const unknown = unknownVar(folder, pathVars(folders(machine)));
     if (unknown) {
       this.problem = unknown;
@@ -633,7 +634,7 @@ export class EditDialog {
     cx.spawn(async (cx) => {
       const picked = await pickFolder({ prompt: "Start new spaces in" });
       if (!picked) return;
-      this.path.set_value(shortPath(null, picked));
+      this.path.set_value(shortPath(picked));
       if (this.mirror) this.match.set_value(this.path.value());
       this.follow();
       cx.notify();
