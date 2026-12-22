@@ -143,8 +143,12 @@ export async function readFolders(machine) {
 //  there and not from the root each time. {HOME_DIR} is always home. A variable may use another; an unknown one, or
 //  one that loops, is left as written and named by `unknownVar`.
 const VAR = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+// A value's trailing "/" is dropped, so "{PROJECTS_DIR}/web" never holds the "//" that no rule matches.
 /** @param {Partial<Folders>} [data] */
-export const pathVars = (data) => ({ ...(data?.vars ?? {}), HOME_DIR: "~" });
+export const pathVars = (data) => ({
+  ...Object.fromEntries(Object.entries(data?.vars ?? {}).map(([name, value]) => [name, typeof value === "string" ? value.replace(/(.)\/+$/, "$1") : value])),
+  HOME_DIR: "~",
+});
 /**
  * @param {string} path
  * @param {Record<string, unknown>} vars
