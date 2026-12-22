@@ -35,6 +35,7 @@ const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working", [BACKGROUND]: "w
 const STATS = "agents.stats";
 /** @typedef {{ total: number, sections: Record<number, number>, spaces: [string, number][] }} Stats */
 const RING = [4, 3, 2, BACKGROUND, 1];
+const MIN_ARC = 36;
 // Background shares Working's color in the list, where the section names tell them apart; in the ring, which has no
 //  names, it is Working's color at half strength.
 /**
@@ -65,10 +66,13 @@ function ring(t, sections, size, width = 3) {
     return [`${50 + 42 * Math.cos(rad)}%`, `${50 + 42 * Math.sin(rad)}%`];
   };
   const shown = RING.filter((r) => sections[r]);
-  const gap = shown.length > 1 ? 14 : 0;
+  const gap = shown.length > 1 ? 10 : 0;
+  // Each section takes `MIN_ARC` first and shares the rest by count, so one agent that needs you stays a visible arc
+  //  among twenty working ones.
+  const spare = 360 - MIN_ARC * shown.length;
   let at = 0;
   return box.children(shown.map((r) => {
-    const sweep = (360 * sections[r]) / total, from = at + gap / 2, to = at + Math.max(sweep - gap / 2, gap / 2 + 1);
+    const sweep = MIN_ARC + (spare * sections[r]) / total, from = at + gap / 2, to = at + sweep - gap / 2;
     at += sweep;
     let path = PathBuilder.stroke(width).move_to(...point(from));
     // A whole ring is two half arcs: one arc can't end where it starts.
