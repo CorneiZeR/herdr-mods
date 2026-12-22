@@ -345,7 +345,7 @@ What the mods kept stays: your folders in `~/.config/herdr-space-folders.json`, 
 
 ## Contributing
 
-The checks, what CI runs on a pull request and how releases are cut are in [CONTRIBUTING.md](https://github.com/Danipulok/herdr-mods/blob/main/CONTRIBUTING.md).
+The checks, what CI runs on a pull request and how releases are cut are in [CONTRIBUTING.md](https://github.com/Danipulok/herdr-kai/blob/main/CONTRIBUTING.md).
 
 ## Where the code comes from
 
