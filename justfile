@@ -63,6 +63,13 @@ docs-banner:
 deploy: _load
     #!/usr/bin/env bash
     set -euo pipefail
+    # The layout and its keys name herdr-t3 mods (`t3-picker` is opened from `t3-home`). With one missing nothing is copied,
+    #  and the failure is what makes Update show this line: it shows a release's output only when its deploy fails.
+    missing=$( { jq -r '.. | strings | select(test("^t3-[a-z-]+$"))' layouts/my-t3.json; echo t3-picker; } | sort -u | while read -r mod; do [ -d "{{ herdr }}/mods/$mod" ] || printf '%s ' "$mod"; done)
+    if [ -n "$missing" ]; then
+        echo "Nothing installed: herdr-t3 lacks ${missing% }. Update herdr-t3 to c329f3a or later (https://github.com/JinJieBeWater/herdr-t3), then run just deploy again." >&2
+        exit 1
+    fi
     for mod in mods/*/; do
         mkdir -p "{{ herdr }}/$mod"
         if [ -d "$mod"providers ]; then mkdir -p "{{ herdr }}/$mod"providers && cp "$mod"providers/*.js "{{ herdr }}/$mod"providers/; fi
