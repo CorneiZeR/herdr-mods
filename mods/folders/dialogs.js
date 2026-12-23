@@ -55,7 +55,7 @@ const shortPath = (path) => {
   return best ? `{${best.name}}${path.slice(best.dir.length)}` : homeAsTilde(null, path);
 };
 
-// The help under a folder field names the path variables only on a machine whose folders file names one.
+// The help under a path field names the path variables only on a machine whose folders file names one.
 /** @param {string | null} machine */
 const typeVarHint = (machine) => (Object.keys(pathVars(folders(machine))).length > 1 ? " Type { for a path variable." : "");
 
@@ -493,7 +493,7 @@ export class EditDialog {
   }
 
   // A start folder is one folder that is there: `space.new` starts no terminal anywhere else. An environment file is a
-  //  readable file named by its full path, since `.` looks a bare name up on the `PATH`.
+  //  readable file named by its full path, its variables filled in, since `.` looks a bare name up on the `PATH`.
   /** @param {Context} cx */
   saveFolder(cx) {
     const { id, machine, fresh, overlay } = this.editing;
@@ -520,13 +520,15 @@ export class EditDialog {
     const unknown = match && match !== path && match !== stored && unknownVar(match, machine);
     if (unknown) return refuse(unknown, cx);
     if (path && /[*?[]/.test(path)) return refuse("Start new spaces in takes one folder, not a pattern: patterns go in Collect spaces from.", cx);
-    if (env && !/^[~/]/.test(env)) return refuse("Environment file takes a full path, starting with / or ~.", cx);
+    if (env && !/^[~/]/.test(fillVars(env, pathVars(folders(machine))))) {
+      return refuse(unknownVar(env, machine) ?? "Environment file takes a full path, starting with /, ~ or a path variable.", cx);
+    }
     if (!path && !env) return save();
 
     cx.spawn(async (cx) => {
       const on = machine ? ` on ${machine}` : "";
       if (path && !(await isFolder(machine, await expand(machine, path).catch(() => null)))) return refuse(unknownVar(path, machine) ?? `${path} is not a folder${on}.`, cx);
-      if (env && !(await isFile(machine, await expand(machine, env).catch(() => null)))) return refuse(`${env} is not a readable file${on}.`, cx);
+      if (env && !(await isFile(machine, await expand(machine, env).catch(() => null)))) return refuse(unknownVar(env, machine) ?? `${env} is not a readable file${on}.`, cx);
       save();
     });
   }
@@ -664,7 +666,7 @@ export class EditDialog {
         "Spaces working in these folders join this one. Comma-separated: a folder name like web, or a path like ~/code/client-*."))
       .when(this.hintFor === "match" && this.hints.length > 0, (el) => el.child(this.hintList("match", t)))
       .child(field("Environment file", this.env,
-        "Agents restored here, and the first shell of a space the folder's + or New space here opens, read its KEY=value lines first, such as ANTHROPIC_API_KEY. Only the path is saved."))
+        `Agents restored here, and the first shell of a space the folder's + or New space here opens, read its KEY=value lines first, such as ANTHROPIC_API_KEY. Only the path is saved.${typeVar}`))
       .when(this.hintFor === "env" && this.hints.length > 0, (el) => el.child(this.hintList("env", t)))
       .child(this.colorPart(t, { fill: t.dim, label: "Grey", mark: null }, true))
       .children(this.restoreChoices(choice, "As in Mod settings"))
