@@ -138,7 +138,7 @@ export async function readFolders(machine) {
   return { ...upgraded, version: versionOf(upgraded), list: upgraded.list ?? [], of: upgraded.of ?? {}, archive: upgraded.archive ?? [], at: upgraded.at ?? 0 };
 }
 
-// Path variables, as IDEs have them: "{NAME}" in a start folder, a space's folder or a rule stands for a directory
+// Path variables, as IDEs have them: "{NAME}" in a start folder, a space's folder, a rule or an environment file stands for a directory
 //  named once under `path_vars` in the machine's folders file ({ "PROJECTS_DIR": "~/Projects" }), so a path is typed from
 //  there and not from the root each time. {HOME_DIR} is always home. A variable may use another; an unknown one, or
 //  one that loops, is left as written and named by `unknownVar`.
@@ -184,7 +184,7 @@ export function unknownVar(path, machine) {
     : `${left[0]} is not a path variable: name its folder under "path_vars" in ${where(machine)}.`;
 }
 
-// A machine's home, asked once, for a start folder written with "~" or a path variable.
+// A machine's home, asked once, for a start folder or an environment file written with "~" or a path variable.
 /** @type {Record<string, string>} */
 export const homes = {};
 /**

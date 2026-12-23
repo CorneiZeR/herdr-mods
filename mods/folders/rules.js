@@ -3,7 +3,7 @@
 import { notify, run } from "herdr";
 import { shellArgv, shellOf } from "./agents.js";
 import { agentSession } from "./sessions.js";
-import { expand, fillVars, folders, isFile, isFolder, localId, panes, pathVars, setShared, spaces } from "./store.js";
+import { expand, fillVars, folders, isFile, isFolder, localId, panes, pathVars, setShared, spaces, unknownVar } from "./store.js";
 
 /** @typedef {import("./types.js").Folder} Folder */
 /** @typedef {import("herdr").SpaceInfo} Space */
@@ -163,7 +163,7 @@ export async function envFile(machine, id) {
   const full = await expand(machine, file).catch(() => null);
   if (await isFile(machine, full)) return full;
 
-  notify({ title: "Can't read the environment file", body: `${file} is not a readable file. Fix it in Edit folder.`, level: "error" });
+  notify({ title: "Can't read the environment file", body: `${unknownVar(file, machine) ?? `${file} is not a readable file.`} Fix it in Edit folder.`, level: "error" });
   return false;
 }
 

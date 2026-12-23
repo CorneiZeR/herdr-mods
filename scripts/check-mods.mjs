@@ -1537,7 +1537,7 @@ const CASES = {
       return [dialog.problem, store.folders(null).list[0].env];
     };
     expect("Edit folder refuses a bare name and a path that is no file, and saves a readable file", [await saved("acme.env"), await saved(`${home}/none.env`), await saved(`${home}/a b`), await saved("~/a b/acme.env"), await saved("")], [
-      ["Environment file takes a full path, starting with / or ~.", "~/a b/acme.env"], [`${home}/none.env is not a readable file.`, "~/a b/acme.env"],
+      ["Environment file takes a full path, starting with /, ~ or a path variable.", "~/a b/acme.env"], [`${home}/none.env is not a readable file.`, "~/a b/acme.env"],
       [`${home}/a b is not a readable file.`, "~/a b/acme.env"], [null, "~/a b/acme.env"], [null, null],
     ]);
     expect("Edit folder shows the field", gpui.text(dialog.view(t)).includes("Environment file"), true);
@@ -1551,6 +1551,44 @@ const CASES = {
     dialog.env.type("~/a b/ac", cx);
     await cx.settle();
     expect("Tab reaches the field, and typing in it offers the file", [dialog.focused, dialog.hints, gpui.text(dialog.view(t)).includes("~/a b/acme.env")], ["env", ["~/a b/acme.env"], true]);
+    rmSync(home, { recursive: true, force: true });
+  },
+
+  async "env-file-vars"() {
+    const { home, folder } = await envFolder("KEY_A=1\n", "a b");
+    const store = await import(FOLDERS + "store.js");
+    const { envFile } = await import(FOLDERS + "rules.js");
+    const { EditDialog } = await import(FOLDERS + "dialogs.js");
+    // Saving reads the file back, so the variable goes into the file as well as the shared state.
+    const data = { ...store.folders(null), path_vars: { ACME: "~/a b" } };
+    sharedState.set("space-folders", { [store.key(null)]: data });
+    files.set(herdr.FOLDERS_FILE, JSON.stringify(data));
+    const cx = gpui.context();
+    const dialog = new EditDialog({ edit: folder, machine: null, fresh: false, overlay: "e" }, cx);
+    /** @param {string} value */
+    const saved = async (value) => {
+      dialog.problem = null;
+      dialog.env.set_value(value);
+      dialog.saveFolder(cx);
+      await cx.settle();
+      return [dialog.problem, store.folders(null).list[0].env];
+    };
+    expect("Edit folder saves a file named from a path variable, and names a variable that is not there", [await saved("{NOPE}/acme.env"), await saved("{ACME}/none.env"), await saved("{ACME}/acme.env")], [
+      ['{NOPE} is not a path variable: name its folder under "path_vars" in ~/.config/herdr-space-folders.json.', "~/a b/acme.env"],
+      ["{ACME}/none.env is not a readable file.", "~/a b/acme.env"], [null, "{ACME}/acme.env"],
+    ]);
+    expect("A variable that is not there is named inside a full path too", (await saved("~/{NOPE}/acme.env"))[0],
+      '{NOPE} is not a path variable: name its folder under "path_vars" in ~/.config/herdr-space-folders.json.');
+    expect("Restore and a new space read the file through the variable", await envFile(null, folder), `${home}/a b/acme.env`);
+    store.folders(null).path_vars = {};
+    expect("A variable dropped from path_vars later is named in the toast", [await envFile(null, folder), notified.at(-1)?.body],
+      [false, '{ACME} is not a path variable: name its folder under "path_vars" in ~/.config/herdr-space-folders.json. Fix it in Edit folder.']);
+    store.folders(null).path_vars = { ACME: "~/a b" };
+    dialog.env.emit("focus", cx);
+    dialog.env.type("{ACME}/ac", cx);
+    await cx.settle();
+    expect("Typing after a variable offers the file, variable kept, and the help names the variables",
+      [dialog.hints, gpui.text(dialog.view(t)).includes("Only the path is saved. Type { for a path variable.")], [["{ACME}/acme.env"], true]);
     rmSync(home, { recursive: true, force: true });
   },
 };

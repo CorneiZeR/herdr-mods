@@ -60,7 +60,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
   - Name.
   - Start new spaces in: the directory its `+` and New space here open a space in, with Choose… and path completion. It may start from a path variable such as `{PROJECTS_DIR}`; typing `{` lists them. A path that is not a directory shows an error.
   - Collect spaces from: comma-separated rules, explained with examples under [Configuration](#configuration). It follows the start folder until you edit it.
-  - Environment file: the full path of a file of `KEY=value` lines, such as an `ANTHROPIC_API_KEY`, that the agents Restore starts in this folder and the first shell of a space its `+` or New space here opens read first. See [Environment files](#environment-files). A path that is not a readable file shows an error.
+  - Environment file: the full path of a file of `KEY=value` lines, such as an `ANTHROPIC_API_KEY`, that the agents Restore starts in this folder and the first shell of a space its `+` or New space here opens read first. It may start from a path variable, as the start folder can. See [Environment files](#environment-files). A path that is not a readable file shows an error.
   - Color: the presets and grey, a `#rrggbb` field, and hue, saturation and lightness sliders, each track drawn in the colors it gives.
   - Restoring an agent's chat from the archive: as in Mod settings, resume it, or start a new one.
   - Tab and Shift+Tab move between fields; Up, Down and Tab pick a completion.
@@ -213,7 +213,7 @@ A space dragged into a folder by hand stays there, whatever the rules say. A fol
 
 ### Path variables
 
-As in an IDE, a path can start from a named directory instead of the root: `{PROJECTS_DIR}/acme` in Start new spaces in, in Collect spaces from, and in a space's Folder. `{HOME_DIR}` is always home; name your own under `path_vars` in that machine's `~/.config/herdr-space-folders.json`:
+As in an IDE, a path can start from a named directory instead of the root: `{PROJECTS_DIR}/acme` in Start new spaces in, in Collect spaces from, in Environment file, and in a space's Folder. `{HOME_DIR}` is always home; name your own under `path_vars` in that machine's `~/.config/herdr-space-folders.json`:
 
 ```json
 {
@@ -225,7 +225,7 @@ As in an IDE, a path can start from a named directory instead of the root: `{PRO
 }
 ```
 
-A name is letters, digits and `_`, not starting with a digit. A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, a folder field starting with `{` lists the variables; Tab takes one, and completion goes on after it. Once a machine names a variable, the help under its folder fields says so. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error. A start folder or a space's Folder whose own name holds braces, such as a template's `{{project_name}}`, still saves when that folder exists; a rule newly typed into Collect spaces from that names it is refused, since a rule is a pattern and not one folder; rules already stored keep saving until you edit that field. A new folder started in a variable is named after the directory it stands for. A space's Folder is read once, when you save it, so changing a variable later moves start folders and rules, not that space.
+A name is letters, digits and `_`, not starting with a digit. A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, a path field starting with `{` lists the variables; Tab takes one, and completion goes on after it. Once a machine names a variable, the help under its path fields says so. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error. A start folder, a space's Folder or an environment file whose path holds braces, such as a template's `{{project_name}}`, still saves when that folder or file exists; a rule newly typed into Collect spaces from that names it is refused, since a rule is a pattern and not one folder; rules already stored keep saving until you edit that field. A new folder started in a variable is named after the directory it stands for. A space's Folder is read once, when you save it, so changing a variable later moves start folders, rules and environment files, not that space.
 
 ### Restoring chats
 
