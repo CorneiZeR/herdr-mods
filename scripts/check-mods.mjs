@@ -1087,6 +1087,88 @@ const CASES = {
     const { EditDialog } = await import(FOLDERS + "dialogs.js");
     const dialog = new EditDialog({ machine: null, fresh: true, overlay: "e" }, gpui.context());
     expect("A folder's restore choice names Mod settings as what leaving it unset means", gpui.text(dialog.view(t)).includes("Restoring an agent's chat from the archive | As in Mod settings | Resume the chat | Start a new chat"), true);
+    expect("With no path variables named, the help does not offer them", gpui.text(dialog.view(t)).includes("Type {"), false);
+  },
+
+  async "path-variables"() {
+    const vars = { PROJECTS_DIR: "~/Projects", CLIENTS: "{PROJECTS_DIR}/clients", LOOP: "{LOOP}/x" };
+    sharedState.set("space-folders", { "": { version: 3, list: [{ id: "f1", name: "work", folded: false }], of: {}, archive: [], at: 0, vars } });
+    const { folders, pathVars, unknownVar } = await import(FOLDERS + "store.js");
+    const { folderOf, machineFolder, rule } = await import(FOLDERS + "rules.js");
+    const space = { id: "s9", folder: `${HOME}/Projects/clients/b/src`, tabs: [], machine: null };
+    expect("A space's folder and a machine's folder come from rules that name a variable",
+      [folderOf(space, { list: [{ id: "c", name: "c", match: "{CLIENTS}/b" }], of: {}, vars }, []),
+        machineFolder("vm-1", [], []), machineFolder("other", [{ w: space }], [])],
+      ["c", null, null]);
+    sharedState.get("space-folders")[""].list[0].match = "{CLIENTS}/b";
+    expect("A machine whose space works under a rule's variable joins that folder", machineFolder("other", [{ w: space }], []), "f1");
+    delete sharedState.get("space-folders")[""].list[0].match;
+    expect("A rule takes a variable that uses another, and {HOME_DIR} is any home",
+      [rule("{CLIENTS}/a-*", pathVars({ vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x", pathVars({}))?.test("/Users/me/x")], [true, true]);
+    expect("A key that is no variable name, or whose value is no text, is not offered",
+      Object.keys(pathVars({ vars: /** @type {any} */ ({ "PROJECTS-DIR": "~/Projects", OK: "/srv", N: 1 }) })), ["OK", "HOME_DIR"]);
+    expect("A variable another machine lacks is named with that machine's file", unknownVar("{PROJECTS_DIR}/x", "box"),
+      '{PROJECTS_DIR} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json on box.');
+    expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
+
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "sh" && args[1].startsWith("ls -d")) return { code: 0, stdout: args[3] === `${HOME}/Projects/w` ? `${HOME}/Projects/web/\n` : "", stderr: "" };
+      return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
+    };
+    const { EditDialog } = await import(FOLDERS + "dialogs.js");
+    const cx = gpui.context();
+    const dialog = new EditDialog({ edit: "f1", machine: null, fresh: false, overlay: "e" }, cx);
+    dialog.path.emit("focus", cx);
+    const empty = dialog.hints;
+    dialog.path.type("{", cx);
+    const opened = dialog.hints;
+    dialog.path.type("{PRO", cx);
+    const started = dialog.hints;
+    dialog.path.type("{PROJECTS_DIR}/w", cx);
+    await cx.settle();
+    expect("An empty start folder lists nothing, so Tab moves on; a typed { lists the variables, and completion keeps the variable",
+      [empty, opened, started, dialog.hints], [[], ["{PROJECTS_DIR}", "{CLIENTS}", "{LOOP}", "{HOME_DIR}"], ["{PROJECTS_DIR}"], ["{PROJECTS_DIR}/web"]]);
+    const fresh = new EditDialog({ edit: "f2", machine: null, fresh: true, overlay: "n" }, cx);
+    fresh.path.type("{CLIENTS}", cx);
+    expect("A new folder started in a variable is named after the variable's folder", fresh.name.value(), "clients");
+    expect("The help names the variables on a machine that has some", gpui.text(dialog.view(t)).includes("open a space there. Type { for a path variable."), true);
+
+    dialog.path.type("{NOPE}/x", cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    const unknown = dialog.problem;
+    dialog.path.type("{LOOP}", cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    expect("Save refuses a variable that is not named, or that uses itself, and says which", [unknown, dialog.problem, closed], [
+      '{NOPE} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json.',
+      '{LOOP} uses itself in "vars" of ~/.config/herdr-space-folders.json, so it has no folder.',
+      [],
+    ]);
+
+    dialog.path.type("~/Projects", cx);
+    dialog.match.type("{NOPE}/web", cx);
+    dialog.saveFolder(cx);
+    expect("Rules of their own are refused at once when they name an unknown variable", [dialog.problem, closed],
+      ['{NOPE} is not a path variable: name its folder under "vars" in ~/.config/herdr-space-folders.json.', []]);
+    dialog.match.type("", cx);
+
+    const template = `${HOME}/tpl/{{name}}`;
+    const exec = hooks.exec;
+    hooks.exec = (command, args) => command === "test" ? { code: args[1] === template ? 0 : 1, stdout: "", stderr: "" } : exec(command, args);
+    dialog.path.type(template, cx);
+    dialog.match.type(template, cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    expect("A folder whose own name holds {name} saves as it is", [closed, folders(null).list[0].path], [["e"], template]);
+
+    sharedState.get("space-folders")[""].list[0].match = `${template}, web`;
+    const kept = new EditDialog({ edit: "f1", machine: null, fresh: false, overlay: "k" }, cx);
+    kept.saveFolder(cx);
+    await cx.settle();
+    expect("Rules already stored are not checked again, so a change of colour alone saves", [kept.problem, closed], [null, ["e", "k"]]);
+    hooks.exec = exec;
   },
 
   async "busy-claude-only"() {

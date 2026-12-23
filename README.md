@@ -58,7 +58,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - Right-click a head: color swatches, New space here, Edit folder…, Delete folder… in red. Delete asks first (Deleting a folder, archived space or agent in [Mod settings](#settings) can turn that off).
 - Edit folder:
   - Name.
-  - Start new spaces in: the directory its `+` and New space here open a space in, with Choose… and path completion. A path that is not a directory shows an error.
+  - Start new spaces in: the directory its `+` and New space here open a space in, with Choose… and path completion. It may start from a path variable such as `{PROJECTS_DIR}`; typing `{` lists them. A path that is not a directory shows an error.
   - Collect spaces from: comma-separated rules, explained with examples under [Configuration](#configuration). It follows the start folder until you edit it.
   - Color: the presets and grey, a `#rrggbb` field, and hue, saturation and lightness sliders, each track drawn in the colors it gives.
   - Restoring an agent's chat from the archive: as in Mod settings, resume it, or start a new one.
@@ -205,9 +205,26 @@ A folder collects every space working in a directory its rules match; when sever
 | `~/code/client-*` | `~/code/client-a`, `~/code/client-b`: `*` is any one directory name |
 | `web` | a directory named `web` at any depth, since it starts with neither `/` nor `~` |
 | `/srv/sites` | that absolute path |
+| `{PROJECTS_DIR}/client-*` | the same as the rule with the variable's directory in its place; see [Path variables](#path-variables) |
 | `vm-*` | also another machine whose name matches, with all its spaces |
 
 A space dragged into a folder by hand stays there, whatever the rules say. A folder without rules follows its start folder.
+
+### Path variables
+
+As in an IDE, a path can start from a named directory instead of the root: `{PROJECTS_DIR}/acme` in Start new spaces in, in Collect spaces from, and in a space's Folder. `{HOME_DIR}` is always home; name your own under `vars` in that machine's `~/.config/herdr-space-folders.json`:
+
+```json
+{
+  "vars": {
+    "PROJECTS_DIR": "~/Projects",
+    "CLIENTS_DIR": "{PROJECTS_DIR}/clients"
+  },
+  "list": []
+}
+```
+
+A name is letters, digits and `_`, not starting with a digit. A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, a folder field starting with `{` lists the variables; Tab takes one, and completion goes on after it. Once a machine names a variable, the help under its folder fields says so. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error. A start folder or a space's Folder whose own name holds braces, such as a template's `{{project_name}}`, still saves when that folder exists; a rule newly typed into Collect spaces from that names it is refused, since a rule is a pattern and not one folder; rules already stored keep saving until you edit that field. A new folder started in a variable is named after the directory it stands for. A space's Folder is read once, when you save it, so changing a variable later moves start folders and rules, not that space.
 
 ### Restoring chats
 
@@ -287,7 +304,7 @@ How often, or 0 for never, is Update check in [Mod settings](#settings). See Upd
 
 | Path | Holds |
 | --- | --- |
-| `~/.config/herdr-space-folders.json` | Folders, rules, colors, restore choices and archived spaces; re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
+| `~/.config/herdr-space-folders.json` | Folders, rules, colors, restore choices, archived spaces and path variables (`vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
 | `~/.config/herdr-app/` (or `$XDG_CONFIG_HOME/herdr-app`) | The deployed mods and layout, `keys.json`, `settings.json` |
 | `~/.local/state/herdr-kai/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-kai`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |
 | `~/.cache/herdr-kai/<version>` (or `$XDG_CACHE_HOME/herdr-kai`) | Releases Update downloaded |
