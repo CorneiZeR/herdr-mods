@@ -12,7 +12,7 @@
  * @typedef {{ id: string, name: string | null, label: string, folder: string | null, at: number,
  *   restore: string | null, color: string | null, pin: string | null, tabs: ArchivedTab[] }} Archived
  * @typedef {{ list: Folder[], of: Record<string, string>, archive: Archived[], colors?: Record<string, string>,
- *   pins?: Record<string, string>, restores?: Record<string, string>, vars?: Record<string, string>, at: number,
+ *   pins?: Record<string, string>, restores?: Record<string, string>, path_vars?: Record<string, string>, at: number,
  *   version?: number }} Folders
  */
 

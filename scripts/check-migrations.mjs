@@ -100,7 +100,7 @@ expect("a folders file of the wrong shape: left as it was, a toast names the key
 const WRONG = [
   ["a version 1 file whose archive is not a list", { list: [], of: {}, archive: { a1: {} }, at: 5 }, "its \"archive\" is not a list"],
   ["a folders file whose of is a list", { list: [], of: [], archive: [], at: 5, version: 3 }, "its \"of\" is not an object"],
-  ["a folders file whose vars is a list", { list: [], of: {}, archive: [], at: 5, version: 3, vars: ["~/Projects"] }, "its \"vars\" is not an object"],
+  ["a folders file whose path_vars is a list", { list: [], of: {}, archive: [], at: 5, version: 3, path_vars: ["~/Projects"] }, "its \"path_vars\" is not an object"],
   ["a folders file with an archived entry that is not an object", { list: [], of: {}, archive: [1], at: 5, version: 3 }, "its \"archive\" holds an entry that is not an object"],
   ["a folders file with an archived entry whose tabs are not a list", { list: [], of: {}, archive: [{ id: "a1", tabs: {} }], at: 5, version: 3 }, "an entry of its \"archive\" has \"tabs\" that is not a list"],
 ];
