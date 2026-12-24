@@ -9,7 +9,7 @@ import { expand, fillVars, folders, isFolder, localId, panes, pathVars, setShare
 /** @typedef {import("herdr").PaneInfo} Pane */
 
 // A rule of "Collect spaces from" takes a folder and everything in it. "~" is
-// any home, "*" any one folder name, "{NAME}" a path variable of `vars`, and a
+// any home, "*" any one folder name, "{NAME}" a path variable of `path_vars`, and a
 // rule starting with neither "/" nor "~" once its variables are filled is a
 // folder name at any depth ("web").
 /**
@@ -61,7 +61,7 @@ function deepest(list, score) {
 // the folder whose rules reach deepest into the folder it works in.
 /**
  * @param {Space} s
- * @param {{ list: Folder[], of: Record<string, string>, vars?: Record<string, string> }} data
+ * @param {{ list: Folder[], of: Record<string, string>, path_vars?: Record<string, string> }} data
  * @param {Pane[]} ps
  */
 export function folderOf(s, data, ps) {

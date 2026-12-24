@@ -212,11 +212,11 @@ A space dragged into a folder by hand stays there, whatever the rules say. A fol
 
 ### Path variables
 
-As in an IDE, a path can start from a named directory instead of the root: `{PROJECTS_DIR}/acme` in Start new spaces in, in Collect spaces from, and in a space's Folder. `{HOME_DIR}` is always home; name your own under `vars` in that machine's `~/.config/herdr-space-folders.json`:
+As in an IDE, a path can start from a named directory instead of the root: `{PROJECTS_DIR}/acme` in Start new spaces in, in Collect spaces from, and in a space's Folder. `{HOME_DIR}` is always home; name your own under `path_vars` in that machine's `~/.config/herdr-space-folders.json`:
 
 ```json
 {
-  "vars": {
+  "path_vars": {
     "PROJECTS_DIR": "~/Projects",
     "CLIENTS_DIR": "{PROJECTS_DIR}/clients"
   },
@@ -304,7 +304,7 @@ How often, or 0 for never, is Update check in [Mod settings](#settings). See Upd
 
 | Path | Holds |
 | --- | --- |
-| `~/.config/herdr-space-folders.json` | Folders, rules, colors, restore choices, archived spaces and path variables (`vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
+| `~/.config/herdr-space-folders.json` | Folders, rules, colors, restore choices, archived spaces and path variables (`path_vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
 | `~/.config/herdr-app/` (or `$XDG_CONFIG_HOME/herdr-app`) | The deployed mods and layout, `keys.json`, `settings.json` |
 | `~/.local/state/herdr-kai/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-kai`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |
 | `~/.cache/herdr-kai/<version>` (or `$XDG_CACHE_HOME/herdr-kai`) | Releases Update downloaded |

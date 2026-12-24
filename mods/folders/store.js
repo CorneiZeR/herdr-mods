@@ -84,7 +84,7 @@ const READ = `[ -e ${FILE} ] || exit ${MISSING}; cat ${FILE}`;
 class Broken extends Error {}
 // The keys of a folders file that hold a list, and those that hold an object.
 const LISTS = ["list", "archive"];
-const OBJECTS = ["of", "colors", "pins", "restores", "vars"];
+const OBJECTS = ["of", "colors", "pins", "restores", "path_vars"];
 
 // What is of the wrong shape in a parsed folders file, or `null`: checked before `migrate`, whose steps read it.
 /** @param {unknown} data */
@@ -139,17 +139,17 @@ export async function readFolders(machine) {
 }
 
 // Path variables, as IDEs have them: "{NAME}" in a start folder, a space's folder or a rule stands for a directory
-//  named once under `vars` in the machine's folders file ({ "PROJECTS_DIR": "~/Projects" }), so a path is typed from
+//  named once under `path_vars` in the machine's folders file ({ "PROJECTS_DIR": "~/Projects" }), so a path is typed from
 //  there and not from the root each time. {HOME_DIR} is always home. A variable may use another; an unknown one, or
 //  one that loops, is left as written and named by `unknownVar`.
-// A name is letters, digits and "_", not starting with a digit; a key of `vars` that is no such name, or whose value
+// A name is letters, digits and "_", not starting with a digit; a key of `path_vars` that is no such name, or whose value
 //  is no string, is left out, so the dialogs never offer a variable that is not filled in.
 const NAME = "[A-Za-z_][A-Za-z0-9_]*";
 const VAR = new RegExp(`\\{(${NAME})\\}`, "g");
 // A value's trailing "/" is dropped, so "{PROJECTS_DIR}/web" never holds the "//" that no rule matches.
 /** @param {Partial<Folders>} data */
 export const pathVars = (data) => ({
-  ...Object.fromEntries(Object.entries(data.vars ?? {})
+  ...Object.fromEntries(Object.entries(data.path_vars ?? {})
     .filter(([name, value]) => new RegExp(`^${NAME}$`).test(name) && typeof value === "string")
     .map(([name, value]) => [name, value.replace(/(.)\/+$/, "$1")])),
   HOME_DIR: "~",
@@ -180,8 +180,8 @@ export function unknownVar(path, machine) {
   const vars = pathVars(folders(machine)), left = fillVars(path, vars).match(new RegExp(`\\{(${NAME})\\}`));
   if (!left) return null;
   return left[1] in vars
-    ? `${left[0]} uses itself in "vars" of ${where(machine)}, so it has no folder.`
-    : `${left[0]} is not a path variable: name its folder under "vars" in ${where(machine)}.`;
+    ? `${left[0]} uses itself in "path_vars" of ${where(machine)}, so it has no folder.`
+    : `${left[0]} is not a path variable: name its folder under "path_vars" in ${where(machine)}.`;
 }
 
 // A machine's home, asked once, for a start folder written with "~" or a path variable.
