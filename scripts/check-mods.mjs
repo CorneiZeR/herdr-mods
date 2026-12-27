@@ -1423,6 +1423,47 @@ const CASES = {
     expect("A row grouped by folder names its space", gpui.text(root).includes("s1"), true);
   },
 
+  async "hover-lets-go"() {
+    const bounds = { x: 0, y: 0, width: 200, height: 30 };
+    const near = { local_position: { x: 20, y: 10 }, bounds };
+    const outside = [{ x: 20, y: 300 }, { x: 250, y: 10 }, { x: 20, y: -5 }, { x: -5, y: 10 }].map((local_position) => ({ local_position, bounds }));
+    /** Holds on a move inside, lets go on one outside, from each side. @param {(move: object) => unknown} move @param {() => unknown} read @param {() => void} reset */
+    const sides = (move, read, reset) => outside.map((away) => {
+      reset();
+      move(near);
+      const held = read();
+      move(away);
+      return [held, read()];
+    });
+
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    host.agents = [{ address: "t1", space: "s1", space_name: "s1", status: "working", app: "claude-code", tab: "c1", seq: 1 }];
+    host.terminals = [{ address: "t1", state: "live" }];
+    sharedState.set("agents.sort", "priority");
+    sharedState.set("agents.pins", []);
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const list = Object.create(Agents.prototype);
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    const cx = gpui.context();
+    const rowSides = sides((e) => gpui.byId(list.draw(cx), "ag-t1").handlers.on_window_mouse_move(e, cx), () => list.hovered, () => { list.hovered = "t1"; });
+    expect("A hovered agent row lets go when the pointer moves outside it on any side", rowSides, outside.map(() => ["t1", null]));
+    list.hovered = "t1";
+    const pinSides = sides((e) => gpui.byId(list.draw(cx), "pin-t1").handlers.on_window_mouse_move(e, cx), () => list.hot, () => { list.hot = "pin-t1"; });
+    expect("A lit pin lets go when the pointer moves outside it, even back onto its own row", pinSides, outside.map(() => ["pin-t1", null]));
+    host.terminals = [{ address: "t1", state: "live" }, { address: "k1", parent: "t1", state: "live", status: "working" }];
+    const foldSides = sides((e) => gpui.byId(list.draw(cx), "fold-t1").handlers.on_window_mouse_move(e, cx), () => list.hot, () => { list.hot = "fold-t1"; });
+    expect("A lit fold arrow lets go when the pointer moves outside it", foldSides, outside.map(() => ["fold-t1", null]));
+    host.terminals = [{ address: "t1", state: "live" }];
+
+    const bar = await sidebar({});
+    const row = { w: { id: "s1", name: "acme-api", status: "idle", tabs: [], active: false }, i: 0, g: null, tree: null, kids: 0, folder: "f1" };
+    const spaceSides = sides((e) => bar.row(row, t).handlers.on_window_mouse_move(e, cx), () => bar.hovered, () => { bar.hovered = "s1"; });
+    expect("A hovered space row lets go when the pointer moves outside it on any side", spaceSides, outside.map(() => ["s1", null]));
+    const archived = { id: "a1", label: "old-api", archived_at: 0 };
+    const archivedSides = sides((e) => bar.archivedRow(null, archived, 8, t).handlers.on_window_mouse_move(e, cx), () => bar.hovered, () => { bar.hovered = "a1"; });
+    expect("A hovered archived row lets go when the pointer moves outside it on any side", archivedSides, outside.map(() => ["a1", null]));
+  },
+
   async "agent-order"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", space_name: "s1", status: "idle", app: "claude-code", tab: "c1", seq: 1 }];

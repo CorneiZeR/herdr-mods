@@ -20,6 +20,7 @@ import { keepChats } from "./recovery.js";
 import { Repos, pull } from "./git.js";
 import { RESTORE_LABEL, otherMode, restore, restoreMode } from "./restore.js";
 import { MARK, autoColor, fillOf } from "./colors.js";
+import { inside } from "./hover.js";
 import { agentStartFolder, folderOf, machineFolder, newSpaceIn, place, where } from "./rules.js";
 import { SETTINGS, SETTINGS_FILE, SPACE_FOLDERS, busyAgents, readSettings, setting, settingsProblem, spaceFolders } from "./handoff.js";
 import { report } from "./agents.js";
@@ -847,6 +848,7 @@ export class Sidebar {
       .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .on_hover((over, cx) => this.hover(w.id, over, cx))
+      .when(this.hovered === w.id, (el) => el.on_window_mouse_move((e, cx) => this.leave(w.id, e, cx)))
       .when(this.pressed === i && this.over !== i, (el) => el.opacity(0.5))
       .children(this.pressed !== null && this.over === i && this.pressed !== i ? [
         div().absolute().left(0).right(0).h(2).bg(t.accent)
@@ -916,6 +918,15 @@ export class Sidebar {
     cx.notify();
   }
 
+  /**
+   * @param {string} id
+   * @param {import("gpui-kit").MouseMoveEvent} e
+   * @param {Context} cx
+   */
+  leave(id, e, cx) {
+    if (!inside(e)) this.hover(id, false, cx);
+  }
+
   // A 20px icon button inside a row, which neither drags nor selects the row.
   /**
    * @param {string} id
@@ -970,6 +981,7 @@ export class Sidebar {
     return h_flex().id(`archived-${e.id}`).h(30).flex_none().pl(indent).pr(8).gap(8).items_center().rounded(8)
       .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
       .on_hover((over, cx) => this.hover(e.id, over, cx))
+      .when(this.hovered === e.id, (el) => el.on_window_mouse_move((move, cx) => this.leave(e.id, move, cx)))
       .on_mouse_down("right", (_e, cx) => { this.hovered = null; cx.notify(); openOverlay({ mod: "folders", kind: "popup", width: 230, height: 141, props: { archivedMenu: e.id, machine } }); })
       .child(h_flex().size(18).flex_none().rounded(5).bg(t.input).items_center().justify_center().text_size(11).font_bold()
         .child(initial(e.label)))

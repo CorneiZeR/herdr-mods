@@ -3,8 +3,9 @@ set shell := ["bash", "-uc"]
 export HERDR_DEMO := justfile_directory() / ".demo"
 
 herdr := env("XDG_CONFIG_HOME", env("HOME") / ".config") / "herdr-app"
-# A layout names its toast mod only from this Herdr on; before it a silent done sound would mute every finish.
-held_alerts_from := "0.1.16"
+# The oldest Herdr the mods support. `on_window_mouse_move`, which lets a hovered row go (`shared/hover.js`), ships from it.
+#  https://github.com/herdrdev/herdr-app/blob/9a9ae13d998e6ed74c76e8eb13bdeb2e1420f50c/vendor/gpui-kit/crates/shell/src/materialize.rs#L2814
+herdr_from := "0.1.18"
 mkdocs := "uvx --from mkdocs==1.6.1 --with mkdocs-material==9.8.2 mkdocs"
 chrome := env("CHROME", "google-chrome")
 
@@ -27,6 +28,7 @@ lint: _load typecheck
     node scripts/check-inbox.cjs
     node scripts/check-layout.mjs
     cmp docs/banner.png preview.png
+    grep -qF "Supported: \`herdr-app {{ herdr_from }}\` and newer" README.md || { echo "README.md: Requirements must say Supported: herdr-app {{ herdr_from }} and newer, as herdr_from in the justfile" >&2; exit 1; }
 
 [group("check")]
 [doc("Type check every mod against the `herdr` and `gpui-kit` declarations of the installed Herdr")]
@@ -64,10 +66,15 @@ docs-banner:
     cp docs/banner.png preview.png
 
 [group("deploy")]
-[doc("Copy the mods and the layout into the herdr-app home, move an install off the old `my-t3` layout, merge the layout's keys and, on a Herdr that holds finish alerts, the sound settings")]
+[doc("Copy the mods and the layout into the herdr-app home, move an install off the old `my-t3` layout, merge the layout's keys and the sound settings, refusing a Herdr older than the mods need")]
 deploy: _load
     #!/usr/bin/env bash
     set -euo pipefail
+    version=$(herdr-app --version | awk '{ print $2 }')
+    if [ "$(printf '%s\n' {{ herdr_from }} "$version" | sort -V | head -1)" != {{ herdr_from }} ]; then
+        echo "herdr-app $version is too old: the mods need herdr-app {{ herdr_from }} or newer. Nothing was copied; update Herdr, then run this again." >&2
+        exit 1
+    fi
     for mod in mods/*/; do
         mkdir -p "{{ herdr }}/$mod"
         if [ -d "$mod"providers ]; then mkdir -p "{{ herdr }}/$mod"providers && cp "$mod"providers/*.js "{{ herdr }}/$mod"providers/; fi
@@ -83,11 +90,6 @@ deploy: _load
         mv "$target.tmp" "$target"
     }
     merge keys.json
-    version=$(herdr-app --version | awk '{ print $2 }')
-    if [ "$(printf '%s\n' {{ held_alerts_from }} "$version" | sort -V | head -1)" != {{ held_alerts_from }} ]; then
-        echo "herdr-app $version: settings.json not merged, finish alerts stay immediate until Herdr {{ held_alerts_from }}" >&2
-        exit 0
-    fi
     current=$(jq -r '.sounds.done // ""' "{{ herdr }}/settings.json" 2>/dev/null || true)
     ours=$(jq -r '.sounds.done' settings.json)
     if [ -n "$current" ] && [ "$current" != "$ours" ]; then

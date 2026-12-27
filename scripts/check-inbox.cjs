@@ -76,8 +76,8 @@ function fixture() {
     run: (...args) => f.calls.push(args), notify: (n) => f.notifications.push(n), openOverlay() {}, closeOverlay() {},
     hc: async () => ({ code: 0 }), nextCommand: () => f.commands.length ? Promise.resolve(f.commands.shift()) : new Promise(() => {}),
   };
-  // The shared files the inbox imports (`tree.js`, the status rule, and `colors.js`) are inlined, as each mod's own copy is.
-  const tree = ["tree.js", "colors.js"].map((f) => fs.readFileSync(path.join(root, "shared", f), "utf8")).join("\n")
+  // The shared files the inbox imports (`tree.js`, the status rule, `colors.js` and `hover.js`) are inlined, as each mod's own copy is.
+  const tree = ["tree.js", "colors.js", "hover.js"].map((f) => fs.readFileSync(path.join(root, "shared", f), "utf8")).join("\n")
     .replace(/export (function|const) /g, "$1 ");
   const src = tree + fs.readFileSync(path.join(root, "mods/inbox/main.js"), "utf8")
     .replace(/^import .*;\r?\n/gm, "").replace("export default class", "globalThis.Mod = class");
@@ -386,6 +386,48 @@ test("Settle pressed and moved over more cards settles every card it passed", ()
   f.event("card-B", "on_mouse_move");
   f.event("inbox-root", "on_mouse_up:left");
   assert.deepEqual(["A", "B", "C"].map((x) => f.mod.pending[x] !== undefined), [true, true, false]);
+});
+
+test("a hovered card lets go when the pointer moves anywhere outside it, as when it left the window from the card", () => {
+  const f = fixture(); f.add("A", "idle", 300);
+  f.render(); f.event("card-A", "on_hover", true); f.render();
+  const bounds = { x: 0, y: 0, width: 200, height: 50 };
+  f.event("card-A", "on_window_mouse_move", { local_position: { x: 20, y: 20 }, bounds });
+  const held = f.mod.hovered;
+  f.render();
+  f.event("card-A", "on_window_mouse_move", { local_position: { x: 20, y: 300 }, bounds });
+  assert.deepEqual([held, f.mod.hovered], ["A", null]);
+});
+
+test("a lit button lets go when the pointer moves anywhere outside it", () => {
+  const f = fixture(), a = f.add("A", "idle", 300), b = f.add("B"); f.terms[1].labels.settled = "500:0"; f.mod.open = true;
+  a.tab = "t2"; b.tab = "t1";
+  f.env.spaces = () => [{ id: "s1", name: "One", active: true, tabs: [{ id: "t1" }, { id: "t2", active: true }] }];
+  f.env.panes = () => [{ pane: "A", tab: "t2" }, { pane: "B", tab: "t1" }];
+  const bounds = { x: 0, y: 0, width: 26, height: 26 };
+  const ids = ["settle-A", "unsettle-B", "settled-clear", "inbox-scope", "inbox-search", "inbox-new-space", "inbox-new-tab"];
+  const after = ids.map((id) => {
+    f.mod.hot = id; f.mod.hovered = id === "settle-A" ? "A" : id === "unsettle-B" ? "B" : null; f.render();
+    f.event(id, "on_window_mouse_move", { local_position: { x: 10, y: 10 }, bounds });
+    const held = f.mod.hot;
+    f.render();
+    f.event(id, "on_window_mouse_move", { local_position: { x: 10, y: 40 }, bounds });
+    return [id, held, f.mod.hot];
+  });
+  assert.deepEqual(after, ids.map((id) => [id, id, null]));
+});
+
+test("Clear stops asking once the pointer moves outside it, as when it left the window from Clear", () => {
+  const f = fixture(), a = f.add("A", "idle", 300), b = f.add("B"); f.terms[1].labels.settled = "500:0"; f.mod.open = true;
+  a.tab = "t2"; b.tab = "t1";
+  f.env.spaces = () => [{ id: "s1", name: "One", active: true, tabs: [{ id: "t1" }, { id: "t2", active: true }] }];
+  f.env.panes = () => [{ pane: "A", tab: "t2" }, { pane: "B", tab: "t1" }];
+  f.render(); f.event("settled-clear", "on_hover", true); f.render();
+  f.event("settled-clear", "on_click"); f.render();
+  const asked = f.mod.clearing;
+  f.event("settled-clear", "on_window_mouse_move", { local_position: { x: 10, y: 40 }, bounds: { x: 0, y: 0, width: 60, height: 20 } });
+  f.render(f.now + 500);
+  assert.deepEqual([asked, f.mod.clearing], [true, false]);
 });
 
 test("the settle key settles the agent in view", async () => {
