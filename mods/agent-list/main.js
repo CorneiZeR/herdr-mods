@@ -7,6 +7,7 @@ import { agents, terminals, spaces, focused, run, theme, shared, setShared, setA
 import { FinishAlerts } from "./finish.js";
 import { providerOf } from "./providers/index.js";
 import { namer } from "./name.js";
+import { animatePrivacy, mask } from "./privacy.js";
 import { descendants, kidStatus, kidTree, ownStatus, subAgents, treeStatus } from "./tree.js";
 import { BUSY, busyAgents, recordFailures, setting, spaceFolders } from "./handoff.js";
 import { alpha } from "./color.js";
@@ -423,7 +424,7 @@ export default class Agents extends View {
     for (const a of list) {
       const name = of[a.space] ?? "";
       /** @type {Group} */
-      const group = groups.get(name) ?? { id: `fo-${name}`, label: name || "No folder", status: null, members: [] };
+      const group = groups.get(name) ?? { id: `fo-${name}`, label: mask(name) || "No folder", status: null, members: [] };
       groups.set(name, group);
       group.members.push(a);
     }
@@ -536,7 +537,7 @@ export default class Agents extends View {
       .items_center()
       .gap(8)
       .text_size(13)
-      .role("button").accessibility_label(name)
+      .role("button").accessibility_label(mask(name))
       .when(on, (el) => el.bg(t.selected))
       .when(!on, el => el.hover(s => s.bg(t.hover)))
       .on_click(() => (this.listed.has(k.address) ? run("agent.focus", { terminal: k.address }) : this.peek(k.address)))
@@ -548,7 +549,7 @@ export default class Agents extends View {
       .child(h_flex().size(18).flex_none().items_center().justify_center()
         .children(pic ? [pic] : []))
       .child(h_flex().flex_1().min_w(0).overflow_hidden()
-        .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(name)))
+        .child(div().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(mask(name))))
       .child(this.status(t, { status: st }).id(`sub-status-${k.address}`));
   }
 
@@ -571,6 +572,7 @@ export default class Agents extends View {
 
   /** @param {Context} cx */
   render(cx) {
+    animatePrivacy(this, cx);
     return recordFailures("agent-list", () => this.draw(cx));
   }
 
@@ -721,7 +723,8 @@ export default class Agents extends View {
         .when(!open, (el) => el.child(String(subs.length)));
     };
 
-    // A row's detail is what the agent is on, as the inbox, tabs and pane headers name it.
+    // A row's detail is what the agent is on, as the inbox, tabs and pane headers name it. Privacy mode masks every
+    //  name a row or header shows as it is drawn; statuses, counts and times stay.
     const label = namer();
     const detail = new Map(list.map(a => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]));
     /** @type {Record<string, number>} */
@@ -783,7 +786,7 @@ export default class Agents extends View {
         .items_center()
         .gap(8)
         .when(a.focused, (el) => el.bg(t.selected))
-        .role("button").accessibility_label(label(a) || a.program?.name || a.address)
+        .role("button").accessibility_label(mask(label(a) || a.program?.name || a.address))
         .when(!a.focused, el => el.hover(s => s.bg(t.hover)))
         .on_hover((on, cx) => {
           if (on) this.hovered = a.address;
@@ -832,15 +835,15 @@ export default class Agents extends View {
             this.toggleFold(a.address, cx);
           })).children(pic ? [pic] : []))
         .child(h_flex().flex_1().min_w(0).gap(8).items_center()
-          .child(div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(name))
-          .when(Boolean(where), el => el.child(div().flex_1().flex_shrink(1000).min_w(0).truncate().text_size(12).text_color(t.dim).child(where))))
-        .when(Boolean(machine), el => el.child(div().text_size(11).text_color(t.dim).child(machine)))
+          .child(div().min_w(0).truncate().text_color(idle ? t.muted : t.foreground).child(mask(name)))
+          .when(Boolean(where), el => el.child(div().flex_1().flex_shrink(1000).min_w(0).truncate().text_size(12).text_color(t.dim).child(mask(where)))))
+        .when(Boolean(machine), el => el.child(div().text_size(11).text_color(t.dim).child(mask(machine))))
         .child(h_flex().id(`controls-${a.address}`).flex_none().items_center().gap(4)
           .when(subs.length > 0, el => el.child(fold(a, subs)))
           .when(Boolean(this.background[a.address]), el => el.child(div().id(`bg-${a.address}`).text_size(11).text_color(t.working).child(this.background[a.address])))
           // The name gives way first, so the row's own name and the steps done stay readable.
           .children((this.workflows[a.address] ?? []).map(([flow, done], index) => h_flex().id(`wf-${a.address}-${index}`).min_w(0).gap(4).text_size(11).text_color(t.working)
-            .child(div().min_w(0).max_w(90).truncate().child(flow))
+            .child(div().min_w(0).max_w(90).truncate().child(mask(flow)))
             .child(div().flex_none().child(done))))
           // The time and the pin share one slot at least the pin's width, so hovering moves nothing else.
           .child(this.hovered === a.address ? pin
@@ -860,7 +863,7 @@ export default class Agents extends View {
       const id = byPriority ? `sec-${r}` : recent ? recent.id : `sp-${a.space}`;
       const last = groups.at(-1);
       if (last?.id === id) last.members.push(a);
-      else groups.push({ id, label: byPriority ? SECTION[r] : recent ? recent.label : a.space_name || "", status: byPriority ? SECTION_STATUS[r] : recent ? recent.status : null, members: [a] });
+      else groups.push({ id, label: byPriority ? SECTION[r] : recent ? recent.label : mask(a.space_name) || "", status: byPriority ? SECTION_STATUS[r] : recent ? recent.status : null, members: [a] });
     }
     if (waiting.length) groups.push({ id: "waiting", label: "Waiting", status: null, members: waiting });
 

@@ -3,6 +3,7 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { theme, spaces, panes, run, closeOverlay, props, window, keys, shared, home, layout } from "herdr";
 import { MARK } from "./colors.js";
+import { animatePrivacy, mask, maskInitial } from "./privacy.js";
 
 /** @typedef {{ id?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
 // Herdr's `theme()` names every color as a plain string; each one is a `#rrggbb` or `#rrggbbaa` value.
@@ -108,7 +109,9 @@ export default class NewTab extends View {
       .child(div().flex_none().text_size(11).text_color(t.dim).child(hint));
   }
 
-  render() {
+  /** @param {import("gpui-kit").Context} cx */
+  render(cx) {
+    animatePrivacy(this, cx);
     const t = /** @type {Theme} */ (theme()), ps = panes(), h = home();
     /** @param {string | null | undefined} p */
     const short = (p) => (p && h && p.startsWith(h) ? "~" + p.slice(h.length) : p ?? "");
@@ -123,8 +126,8 @@ export default class NewTab extends View {
       const color = colors[space.id] ?? "ansi6", fill = /** @type {import("gpui-kit").Color} */ (color.startsWith("#") ? color : MARK[color] ?? t[color]);
       const num = ++n;
       return this.row(`space-${space.id}`, i,
-        h_flex().size(18).rounded(5).bg(fill).items_center().justify_center().text_size(11).font_bold().text_color("#ffffff").child([...space.name][0]?.toUpperCase() ?? "?"),
-        space.name, `${space.machine ?? "Local"} · ${short(place(space, ps))}`, num <= 9 ? `⌘${num}` : "", () => this.choose(space));
+        h_flex().size(18).rounded(5).bg(fill).items_center().justify_center().text_size(11).font_bold().text_color("#ffffff").child(maskInitial([...space.name][0]?.toUpperCase() ?? "?")),
+        mask(space.name), `${mask(space.machine) ?? "Local"} · ${mask(short(place(space, ps)))}`, num <= 9 ? `⌘${num}` : "", () => this.choose(space));
     });
     return v_flex().id("new-menu").size_full().min_h(0).p(8).gap(4).bg(t.popover).text_size(13)
       .on_key_down((e, cx) => {
