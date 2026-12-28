@@ -1,5 +1,35 @@
 # herdr-kai
 
+> [!NOTE]
+> This is the preview build of [CorneiZeR/herdr-mods](https://github.com/CorneiZeR/herdr-mods), its `preview` branch: herdr-kai `main` with these open pull requests merged in, so they can be tried together before they land.
+>
+> - [#44](https://github.com/Danipulok/herdr-kai/pull/44) ci(checks): check the mods, the docs build and conventional commits on every pull request
+> - [#38](https://github.com/Danipulok/herdr-kai/pull/38) feat(update): install a new release by itself when the folders mod starts, if turned on
+> - [#15](https://github.com/Danipulok/herdr-kai/pull/15) feat(keys): cmd-shift twins of the ctrl-shift keys for macOS
+> - [#25](https://github.com/Danipulok/herdr-kai/pull/25) fix(folders): start a space in no folder in a default start folder, not the focused terminal's project
+> - [#29](https://github.com/Danipulok/herdr-kai/pull/29) fix(folders): carry a start folder taken from a hint on to the rules and the name
+> - [#23](https://github.com/Danipulok/herdr-kai/pull/23) feat(folders): read a folder's environment file before the chats it restores and the spaces it opens
+> - [#18](https://github.com/Danipulok/herdr-kai/pull/18) feat(folders): nest folders inside folders, three levels deep
+> - [#21](https://github.com/Danipulok/herdr-kai/pull/21) feat(folders): start a folder's agent from its menu, when the folder opens or when Herdr starts, with an optional Bionic local model
+> - [#13](https://github.com/Danipulok/herdr-kai/pull/13) feat(agent-list): priority order inside space and folder groups
+> - [#36](https://github.com/Danipulok/herdr-kai/pull/36) feat(agent-list): reorder pinned agents by dragging one onto another
+> - [#42](https://github.com/Danipulok/herdr-kai/pull/42) feat(agent-list): a ring of agents by section next to the sort button, with the counts in a popup
+> - [#33](https://github.com/Danipulok/herdr-kai/pull/33) feat(agent-list): mark an agent as waiting for a reply, in a Waiting group at the bottom
+> - [#34](https://github.com/Danipulok/herdr-kai/pull/34) feat(agent-list): sort and group agents by recent activity
+> - [#46](https://github.com/Danipulok/herdr-kai/pull/46) feat(privacy): an eye beside the tab bar that hides names and the terminal, statuses kept
+> - [#40](https://github.com/Danipulok/herdr-kai/pull/40) feat(folders): snapshots of spaces, tabs and each agent's chat, restored after a reboot
+>
+> To install it, clone the `preview` branch and deploy it as [Install](#install) says:
+>
+> ```sh
+> git clone -b preview https://github.com/CorneiZeR/herdr-mods herdr-kai-preview
+> cd herdr-kai-preview
+> just deploy
+> herdr-app do layout.switch --name herdr-kai
+> ```
+>
+> To go back, deploy a clone of herdr-kai `main` the same way.
+
 <!-- --8<-- [start:overview] -->
 <img src="docs/banner.png" alt="herdr-kai: spaces in colored folders, agents sorted by what needs you, and the inbox with the agent that needs you">
 
