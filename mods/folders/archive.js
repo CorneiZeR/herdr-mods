@@ -5,13 +5,14 @@ import { LABEL, keptChat, quitIn } from "./recovery.js";
 import { agentSession } from "./sessions.js";
 import { agents, folders, localId, panes, saveFolders } from "./store.js";
 
+// Each tab of `s` as an archive records it, with what a snapshot keeps besides: `id` the tab's, `terminal` its
+//  terminal's address and `shell` the pid of that terminal's shell while an agent runs in it.
 /**
  * @param {import("herdr").SpaceInfo} s
- * @param {string | null} folder
+ * @returns {Promise<(import("./types.js").ArchivedTab & { id: string, terminal: string | null, shell: number | null })[]>}
  */
-export async function archive(s, folder) {
+export async function tabsOf(s) {
   const machine = s.machine ?? null, ps = panes(), mine = agents().filter((a) => a.space === s.id);
-  /** @type {import("./types.js").ArchivedTab[]} */
   const tabs = [];
   for (const c of s.tabs) {
     const agent = mine.find((a) => a.tab === c.id);
@@ -26,9 +27,19 @@ export async function archive(s, folder) {
       : labelled ? { agent: labelled.agent, session: labelled.session, cwd: labelled.folder, env: labelled.env }
         : running && { agent: running.agent, session: null, cwd: null, env: running.env };
     const live = ps.find((p) => p.tab === c.id && p.cwd)?.cwd ?? s.folder;
-    tabs.push({ name: c.named ? c.name : null, cwd: found?.cwd || live, live, agent: found?.agent ?? null, session: found?.session ?? null, ...(found?.env ? { env: found.env } : {}) });
+    const shell = found ? running?.shell ?? held?.pid ?? null : null;
+    tabs.push({ name: c.named ? c.name : null, cwd: found?.cwd || live, live, agent: found?.agent ?? null, session: found?.session ?? null, ...(found?.env ? { env: found.env } : {}), id: c.id, terminal, shell });
   }
+  return tabs;
+}
 
+/**
+ * @param {import("herdr").SpaceInfo} s
+ * @param {string | null} folder
+ */
+export async function archive(s, folder) {
+  const machine = s.machine ?? null;
+  const tabs = (await tabsOf(s)).map(({ id: _, terminal: _terminal, shell: _shell, ...tab }) => tab);
   const spaceId = localId(s), kept = folders(machine);
   const entry = {
     id: `a${Date.now().toString(36)}`, name: s.named ? s.name : null, label: s.name, folder, archived_at: Date.now(),

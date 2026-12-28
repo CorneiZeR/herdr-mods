@@ -16,6 +16,17 @@
  *   version?: number }} Folders
  */
 
+// A snapshot of what was open, one file each (see `snapshots.js`): every space with its tabs as an archive records them,
+//  and for each tab its `id`, `terminal`, the pid of its agent's `shell`, Herdr's `status` for the agent then and
+//  whether it still ran something in the `background`. `lost` marks a copy kept aside after a loss.
+/**
+ * @typedef {ArchivedTab & { id: string, terminal: string | null, shell: number | null, status: string | null,
+ *   background: boolean }} SnapshotTab
+ * @typedef {{ id: string, machine: string | null, name: string | null, label: string, folder: string | null,
+ *   restore: string | null, color: string | null, pin: string | null, tabs: SnapshotTab[] }} SnapshotSpace
+ * @typedef {{ version: number, at: number, spaces: SnapshotSpace[], lost?: boolean }} Snapshot
+ */
+
 // An agent entry, from `providers/` or the user's `agents.json`, as Agent commands in the README describes it.
 /**
  * @typedef {{ run: string | string[], session: string, folder?: string, title?: string, title_prefix?: string,

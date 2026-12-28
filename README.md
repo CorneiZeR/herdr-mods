@@ -40,6 +40,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - **Fewer false finish alerts**: the toast and sound come only once an agent stayed done with nothing running behind it, and every notification, even one gone in seconds, stays in a log file. See Agents.
 - **Agents on other machines**: their spaces get a header of their own, or join the local folder whose rules match them. See Spaces.
 - **Chats back after a reboot**: when `herdr-core` brings a terminal back as a bare shell, its agent's chat is resumed in it. See [Requirements](#requirements).
+- **Agents back after a lost session**: snapshots keep every space, tab and agent's chat; when a reboot, a logout or a crash of `herdr-core` left agents with no terminal to come back in, a window at the next start offers them back. See Snapshots.
 - **Staying up to date**: a toast says when a release is out, and one button installs it. See Updates.
 <!-- --8<-- [end:use-cases] -->
 
@@ -137,6 +138,21 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 </details>
 
 <details>
+<summary><b>Snapshots</b>: what is open and each agent's chat, to bring them back after a reboot</summary>
+
+<img src="docs/features/snapshots.png" width="440" alt="The Snapshots dialog after a reboot: 3 agents are not running, Snapshot of Today 21:27: 4 spaces · 3 agents, with Not now and Restore 3 agents; below, three snapshots with their counts, one kept after a loss, 3 not running and a Restore button each, the one with 0 agents all running, then Take one now and Close">
+<img src="docs/features/snapshot-restore.png" width="340" alt="The toast Restoring 3 agents: Snapshot: 4 spaces · 3 agents, 1 space made again">
+
+- A reboot, a logout or a crash of `herdr-core` ends every program. A kept terminal comes back as a bare shell and gets its chat typed in (see [Requirements](#requirements)), but a terminal that was not kept, a space that is gone, an agent on another machine or a chat a recovery dropped has nothing to come back in.
+- So the folders mod takes a snapshot every 5 minutes when something changed: every space with its tabs as Archive records them, each agent's chat as its [Agent commands](#agent-commands) entry finds it, its state then, and whether it still ran a shell, a monitor or a workflow. Snapshot interval and Snapshots kept in [Mod settings](#settings) set how often (0 for off) and how many hours' worth stay.
+- When Herdr starts and the shells of the newest snapshot with agents are all gone, with some of its agents running nowhere, the Snapshots dialog opens by itself, led by how many they are and the snapshot's counts (`2 spaces · 3 agents`), with Not now and Restore. A chat closed while Herdr was up leaves its shell, so that is never offered. That snapshot is kept aside so later ones cannot push it out. Not now answers for it; Escape or the close box leave it to the next start.
+- Restore brings each agent that runs nowhere back on its chat with its agent's own `resume` command, as an archived space's Restore does: typed into its own tab while that tab is there with a bare shell, else in a new tab of its space, else in its space made again with its other tabs as shells. A toast says how many agents come back.
+- Agents that were working, waiting on you, or running something in the background get the agents list's needs-you mark after the restore, so you know which to set going again; it goes once the agent works again.
+- The dialog lists the snapshots with their counts and how many of their agents are not running, each with Restore, and Take one now. The clock button in the `Spaces` heading opens it, as do `alt-shift-r` and `herdr-app do folders.snapshots`.
+
+</details>
+
+<details>
 <summary><b>Updates</b>: a toast when a new release is out, installed by one button</summary>
 
 <img src="docs/features/update.png" width="500" alt="The update dialog: Use an agent, Update">
@@ -158,6 +174,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 | `alt-up`, `ctrl-shift-pageup`, `ctrl-space shift-p` | Previous space |
 | `cmd-shift-w`, `ctrl-shift-w` | Archive the front space |
 | `alt-shift-s` | New space in the front space's folder, started in its start folder, as the folder's `+` |
+| `alt-shift-r` | Open the Snapshots dialog, as the clock button in the `Spaces` heading does |
 | `cmd-shift-b` | Switch the sidebar between the lists and the inbox |
 | `cmd-shift-a` | Switch between the tab and the agent view |
 | `cmd-shift-s` | Settle an agent in the inbox |
@@ -173,7 +190,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 <img src="docs/features/settings.png" width="400" alt="Mod settings at its Agents section: Finished agent toast, Finished agent wait, Restored agent tab and Chat recovery wait, each with its presets and a field for any number">
 <img src="docs/features/settings-spaces.png" width="400" alt="Mod settings at its Spaces section: Agent state on spaces, Git on spaces, Deleting a folder, archived space or agent and Git refresh">
 
-The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. Everything is saved to `~/.config/herdr-kai/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
+The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces, Snapshots and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. Everything is saved to `~/.config/herdr-kai/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
 
 | Section | Setting | Key in the file | Takes | Default | What it changes |
 | --- | --- | --- | --- | --- | --- |
@@ -185,6 +202,8 @@ The bottom of the sidebar has two buttons: Settings opens Herdr's own settings w
 | Spaces | Git on spaces | `space_git` | `all`, `counts`, `hide` | `all` | What a space shows after its name: its repo, branch and commits to push or pull, only the counts, or nothing. |
 | Spaces | Deleting a folder, archived space or agent | `folder_delete` | `ask`, `now` | `ask` | Whether deleting a folder, an archived space or one of your agents (Delete or Back to stock in Agent commands) asks first. A folder's spaces go where the other folders' rules put them. |
 | Spaces | Git refresh | `git_refresh` | seconds, 5 or more | 60 | How often the spaces' git info is read again when nothing in the folder changed. |
+| Snapshots | Snapshot interval | `snapshot_every` | minutes, 0 for off | 5 | How often what is open and each agent's chat are saved, when something changed ([Snapshots](#snapshots)). 0 turns snapshots off, and with them the offer at start. |
+| Snapshots | Snapshots kept | `snapshot_keep` | hours, 1 or more | 1 | How many hours of snapshots are kept, counted in snapshots at the interval, so a night with the computer off wears none away. |
 | Updates | Update check | `update_check` | hours, 0 for off | 6 | How often the mods look for a new release ([Update checks](#update-checks)). 0 turns it off. |
 
 ```json
@@ -205,9 +224,10 @@ Git on spaces (`acme-web` is on `login-page` with 2 commits to push, `blog` is 1
 | --- | --- | --- |
 | <img src="docs/features/space-status-bar.png" width="250" alt="acme-web showing its branch login-page and a green up arrow 2, blog a red down arrow 1"> | <img src="docs/features/space-git-counts.png" width="250" alt="acme-web showing only a green up arrow 2, blog a red down arrow 1"> | <img src="docs/features/space-git-hide.png" width="250" alt="Spaces showing no git info"> |
 
-Deleting a folder, archived space or agent set to `ask`, and the Updates section:
+Deleting a folder, archived space or agent set to `ask`, and the Snapshots and Updates sections:
 
 <img src="docs/features/folder-delete.png" width="400" alt="The question Delete the folder personal?, saying its spaces go where the other folders' rules put them and its archived spaces stay, in no folder, with Keep the folder and a red Delete folder">
+<img src="docs/features/settings-snapshots.png" width="400" alt="Mod settings at its Snapshots section: Snapshot interval with 5 min, 15 min, 30 min, Off and a field for any number of minutes, and Snapshots kept with 1 hour, 6 hours, 1 day and a field for any number of hours">
 <img src="docs/features/settings-updates.png" width="400" alt="Mod settings at its Updates section: Update check with 6 hours, Daily, Off and a field for any number of hours">
 
 ### Folder rules
@@ -294,7 +314,7 @@ Claude Code, Codex (`codex-cli 0.177.4`) and OpenCode are tested here and find t
 
 ### Keys
 
-The layout's keys sit in the `layout:herdr-kai` section of the app's `keys.json` (path under [Files](#files)); the table under Keys lists them. The mods' commands are `folders.next`, `folders.prev`, `folders.archive`, `folders.new`, `sidebar-head.sidebar`, `tab-bar.view` and `inbox.settle`. To add a key of your own:
+The layout's keys sit in the `layout:herdr-kai` section of the app's `keys.json` (path under [Files](#files)); the table under Keys lists them. The mods' commands are `folders.next`, `folders.prev`, `folders.archive`, `folders.new`, `folders.snapshots` (the Snapshots dialog), `folders.snapshot` (take one now), `sidebar-head.sidebar`, `tab-bar.view` and `inbox.settle`. To add a key of your own:
 
 ```json
 {
@@ -311,6 +331,10 @@ The layout's keys sit in the `layout:herdr-kai` section of the app's `keys.json`
 
 `agent-list` rings a finish alert with Herdr's own done sound, `mods/agent-list/done.mp3`, once the agent stayed done, so the repo's `settings.json` points Herdr's done sound at a silent file. Turning sounds off in Herdr's settings (`sounds.enabled` set to `false`) silences it too. With a done sound of your own set in Settings > Alerts, `just deploy` leaves `settings.json` alone and finish alerts ring at once; clear it there to get them held.
 
+### Snapshots
+
+How often a snapshot is taken (0 for never) and how many hours of them stay are Snapshot interval and Snapshots kept in [Mod settings](#settings). Both count in snapshots, so an idle evening or a night with the computer off wears none away. A snapshot holds spaces, tabs, folders, each agent's chat id and the values of its `env` names, as an archived space does, never what is on a screen. A snapshot with no agents in it, as a start right after a reboot takes, is kept like any other and never offered. Only an agent whose chat was found by its id gets the needs-you mark after a restore; one found by its folder alone comes back with its `continue` command, as from the archive.
+
 ### Update checks
 
 How often, or 0 for never, is Update check in [Mod settings](#settings). See Updates.
@@ -322,6 +346,7 @@ How often, or 0 for never, is Update check in [Mod settings](#settings). See Upd
 | `~/.config/herdr-kai/folders.json` | Folders, rules, colors, restore choices, archived spaces and path variables (`path_vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs, with no file left at the old path `~/.config/herdr-space-folders.json`, starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
 | `~/.config/herdr-app/` (or `$XDG_CONFIG_HOME/herdr-app`) | The deployed mods and layout, `keys.json`, `settings.json` |
 | `~/.local/state/herdr-kai/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-kai`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |
+| `~/.local/state/herdr-kai/snapshots/` (or `$XDG_STATE_HOME/herdr-kai`) | Snapshots, one JSON file each (`version`, `at`, `spaces`), and in `lost/` the last 5 whose agents a start found gone. See Snapshots. |
 | `~/.cache/herdr-kai/<version>` (or `$XDG_CACHE_HOME/herdr-kai`) | Releases Update downloaded |
 | `~/.claude/sessions/<pid>.json` (or `$CLAUDE_CONFIG_DIR/sessions`) | Claude Code's own file per running process: its session and the folder it started in, read when a space is archived, when its first agent runs and when an agent's turn or title moves |
 | `~/.config/herdr-kai/settings.json` | Your settings. See [Settings](#settings). One that does not parse is left as it is: every setting stays at its default, a toast and a red line in Mod settings say why, and nothing is saved until it is fixed. |

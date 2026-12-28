@@ -13,6 +13,13 @@ export const finishes = () => /** @type {{ id: string, at: number, wait: number,
 export const BUSY = "agents.busy";
 export const busyAgents = () => /** @type {string[]} */ (shared(BUSY) ?? []);
 
+// Agents a snapshot's Restore brought back that a reboot cut off mid-turn, by address: `why` says what they were at
+//  ("was working", "needed you", "ran something in the background") and `at` when the mark was set. The agent list
+//  shows each as needing you until it works again.
+/** @typedef {{ why: string, at: number }} ContinueMark */
+export const CONTINUE = "agents.continue";
+export const continueMarks = () => /** @type {Record<string, ContinueMark>} */ (shared(CONTINUE) ?? {});
+
 // The folders as the Spaces list draws them: their names in its order, and by space id the name of the one it is
 //  drawn in, empty for none. The agent list groups its agents by them.
 /** @typedef {{ order: string[], of: Record<string, string> }} SpaceFolders */
@@ -44,6 +51,10 @@ export const SETTINGS = [
     default: "ask", choices: [["ask", "Ask first"], ["now", "Delete at once"]] },
   { key: "git_refresh", section: "Spaces", label: "Git refresh", description: "How often the spaces' git status is read again when nothing in the folder changed.",
     default: 60, unit: "s", min: 5, choices: [[30, "30 s"], [60, "1 min"], [300, "5 min"]] },
+  { key: "snapshot_every", section: "Snapshots", label: "Snapshot interval", description: "How often what is open and each agent's chat are saved, when something changed, to bring them back after a reboot. 0 turns snapshots off.",
+    default: 5, unit: "min", min: 0, choices: [[5, "5 min"], [15, "15 min"], [30, "30 min"], [0, "Off"]] },
+  { key: "snapshot_keep", section: "Snapshots", label: "Snapshots kept", description: "How many hours of snapshots are kept, counted in snapshots, so a night with the computer off wears none away.",
+    default: 1, unit: "h", min: 1, choices: [[1, "1 hour"], [6, "6 hours"], [24, "1 day"]] },
   { key: "update_check", section: "Updates", label: "Update check", description: "How often herdr-kai looks for a new release. 0 turns it off.",
     default: 6, unit: "h", min: 0, choices: [[6, "6 hours"], [24, "Daily"], [0, "Off"]] },
 ];

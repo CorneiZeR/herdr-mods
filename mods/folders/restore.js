@@ -31,26 +31,28 @@ export const otherMode = (mode) => (mode === "new" ? "resume" : "new");
 /** @type {Record<string, string>} */
 export const RESTORE_LABEL = { resume: "Restore, resume the chat", new: "Restore with a new chat" };
 
-// Back in its folder, each tab in its folder and its agent resumed, or started
-// anew (`mode` "new"). A folder that's gone (a removed worktree) stops it, and the entry stays.
+/** @param {ArchivedTab} c */
+const agentOf = (c) => c.agent ?? "";
+
+// How each of `tabs` starts again on `machine`, as Restore starts them: `command` is the agent's own argv (its chat
+//  resumed, or a new one with `mode` "new"), `argv` that command run with the chat's values under Herdr's `shell`, and
+//  `startIn` the folder it starts in; `table` is the agents. A snapshot's Restore starts its tabs the same way.
 /**
  * @param {string | null} machine
- * @param {Archived} entry
+ * @param {ArchivedTab[]} tabs
  * @param {unknown} mode
  */
-export async function restore(machine, entry, mode) {
-  const agents = await agentTable();
+export async function tabStarts(machine, tabs, mode) {
+  const table = await agentTable();
   // The shell Herdr starts each argv through.
   const shell = (await exec("sh", ["-c", 'printf %s "${SHELL##*/}"'], { on: machine }).catch(() => null))?.stdout ?? "";
-  /** @param {ArchivedTab} c */
-  const agentOf = (c) => c.agent ?? "";
 
   /** @param {ArchivedTab} c */
   const key = (c) => JSON.stringify([agentOf(c), c.cwd]);
-  const taken = new Set(entry.tabs.filter((c) => c.session).map(key));
+  const taken = new Set(tabs.filter((c) => c.session).map(key));
   /** @type {Set<ArchivedTab>} */
   const latest = new Set();
-  for (const c of entry.tabs) {
+  for (const c of tabs) {
     if (c.session || taken.has(key(c))) continue;
 
     taken.add(key(c));
@@ -58,14 +60,32 @@ export async function restore(machine, entry, mode) {
   }
 
   /** @param {ArchivedTab} c */
-  const fresh = (c) => Boolean(agents[agentOf(c)]) && (mode === "new" || (!c.session && !latest.has(c)));
+  const fresh = (c) => Boolean(table[agentOf(c)]) && (mode === "new" || (!c.session && !latest.has(c)));
+  /** @param {ArchivedTab} c */
+  const command = (c) => {
+    const agent = table[agentOf(c)];
+    return agent ? (fresh(c) ? agent.fresh : chatArgv(agent, c.session) ?? agent.fresh) : null;
+  };
   /** @param {ArchivedTab} c */
   const argv = (c) => {
-    const agent = agents[agentOf(c)];
-    return agent && startArgv(shell, fresh(c) ? agent.fresh : chatArgv(agent, c.session) ?? agent.fresh, c.env, agent.env ?? []);
+    const agent = table[agentOf(c)], own = command(c);
+    return agent && own ? startArgv(shell, own, c.env, agent.env ?? []) : null;
   };
   /** @param {ArchivedTab} c */
   const startIn = (c) => (fresh(c) ? c.live ?? c.cwd : c.cwd);
+  return { table, shell, command, argv, startIn };
+}
+
+// Back in its folder, each tab in its folder and its agent resumed, or started
+// anew (`mode` "new"). A folder that's gone (a removed worktree) stops it, and the entry stays. With `archived` false
+// the entry is a space of a snapshot, which leaves no archive.
+/**
+ * @param {string | null} machine
+ * @param {Archived} entry
+ * @param {unknown} mode
+ */
+export async function restore(machine, entry, mode, { archived = true } = {}) {
+  const { argv, startIn } = await tabStarts(machine, entry.tabs, mode);
   for (const c of entry.tabs) {
     const folder = startIn(c);
     const r = folder ? await exec("test", ["-d", folder], { on: machine }).catch(() => null) : { code: 0 };
@@ -85,7 +105,7 @@ export async function restore(machine, entry, mode) {
   const [first, ...rest] = entry.tabs;
   const tabs = rest.map((c) => ({ ...(c.name ? { name: c.name } : {}), ...start(c) }));
   const own = { restores: entry.restore, colors: entry.color, pins: entry.pin };
-  setShared("space-folders.new", { machine, id: entry.folder, before: spaces().map((s) => s.id), until: Date.now() + 60000, restored: entry.id, tabs, own });
+  setShared("space-folders.new", { machine, id: entry.folder, before: spaces().map((s) => s.id), until: Date.now() + 60000, ...(archived ? { restored: entry.id } : {}), tabs, own });
   run("space.new", { machine: machine ?? "", ...(entry.name ? { name: entry.name } : {}), ...(first.name ? { tab: first.name } : {}), ...start(first) });
   return true;
 }

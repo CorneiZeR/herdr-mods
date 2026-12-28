@@ -94,7 +94,7 @@ function words(text) {
 const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
 
 /** @type {Record<string, string>} */
-const unitName = { s: "seconds", h: "hours" };
+const unitName = { s: "seconds", min: "minutes", h: "hours" };
 
 const AGENT_COMMANDS = "Agent commands";
 // How long typing in a number field pauses before the number is saved.
