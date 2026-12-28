@@ -274,6 +274,90 @@ async function envFolder(text, dir) {
   return { home, file, folder: "f1" };
 }
 
+// A world for the snapshot cases: each terminal of `world.terminals` runs a shell (`shell` its pid) and, with `app`, an
+//  agent (`pid`) on chat `session` in `cwd`, which a stand-in `find` of Claude Code and Codex names. `hc send` is kept in
+//  `world.sent`, and the snapshots are written and pruned by their real scripts under a scratch state home.
+/** @param {Record<string, unknown>} settings */
+async function snapshotWorld(settings) {
+  files.set(SETTINGS, JSON.stringify({ version: 2, ...settings }));
+  const { readSettings } = await import(FOLDERS + "handoff.js");
+  await readSettings();
+  await stock({
+    claude: { fresh: ["claude"], resume: ["claude", "--resume", "{session}"], find: { run: "true", session: "id" } },
+    codex: { fresh: ["codex"], resume: ["codex", "resume", "{session}"], find: { run: "true", session: "id" } },
+  });
+  const scratch = fileURLToPath(new URL("../node_modules/.cache/check-mods/", import.meta.url));
+  mkdirSync(scratch, { recursive: true });
+  const state = mkdtempSync(scratch);
+  /** @type {{ terminals: Record<string, { shell: number, app?: string, pid?: number, session?: string, cwd: string, labels?: Record<string, string> }>, sent: string[][], state: string }} */
+  const world = { terminals: {}, sent: [], state };
+  const done = { code: 0, stdout: "", stderr: "" };
+  hooks.hc = (args) => {
+    if (args[0] === "send") {
+      world.sent.push(args);
+      return done;
+    }
+
+    const at = world.terminals[args[1]];
+    if (args[0] !== "get" || !at) return { ...done, code: 1 };
+
+    const name = at.app === "claude-code" ? "claude" : at.app ?? "bash";
+    const foreground = { pid: at.app ? at.pid : at.shell, name, argv: [name], cwd: at.cwd };
+    return { ...done, stdout: JSON.stringify({ address: args[1], state: "live", pid: at.shell, foreground, cwd: at.cwd, title: "x", status: at.app ? { app: at.app } : null, labels: at.labels ?? {} }) };
+  };
+  hooks.exec = (command, args) => {
+    // The agent's own process: the one Herdr names in front.
+    if (command === "sh" && args[1].startsWith("pid=$1")) return { ...done, stdout: `${args[3]}\n` };
+    // A `find` run: `sh -c <script> sh $PID $SHELL_PID $FOLDER $TITLE`.
+    if (command === "env") {
+      const pid = Number(args[args.indexOf("sh") + 4]);
+      const at = Object.values(world.terminals).find((each) => each.app && each.pid === pid);
+      return { ...done, stdout: at ? JSON.stringify({ id: at.session }) : "" };
+    }
+    if (command === "sh" && args[1].includes("herdr-kai/snapshots")) {
+      const reply = spawnSync("sh", args, { encoding: "utf8", env: { PATH: process.env.PATH, HOME: state, XDG_STATE_HOME: state } });
+      return { code: reply.status ?? 1, stdout: reply.stdout, stderr: reply.stderr };
+    }
+    if (command === "sh" && args[1].includes("SHELL")) return { ...done, stdout: "bash" };
+    if (command === "test") return done;
+    return null;
+  };
+  const snapshots = await import(FOLDERS + "snapshots.js");
+  return { world, snapshots, kept: () => spawnSync("sh", ["-c", `cd ${state}/herdr-kai/snapshots && ls *.json lost/*.json 2>/dev/null`], { encoding: "utf8" }).stdout.split("\n").filter(Boolean) };
+}
+
+// Two spaces: `s1` with a working Claude Code agent (`t1`, chat-1) and a Codex agent idle with a shell behind it (`t2`,
+//  chat-2), `s2` with an idle Claude Code agent (`t3`, chat-3) and a plain shell (`t4`).
+/** @param {Awaited<ReturnType<typeof snapshotWorld>>["world"]} world */
+function snapshotSpaces(world) {
+  world.terminals = {
+    t1: { shell: 101, app: "claude-code", pid: 201, session: "chat-1", cwd: "/w" },
+    t2: { shell: 102, app: "codex", pid: 202, session: "chat-2", cwd: "/w" },
+    t3: { shell: 103, app: "claude-code", pid: 203, session: "chat-3", cwd: "/v" },
+    t4: { shell: 104, cwd: "/v" },
+  };
+  host.spaces = [
+    { id: "s1", name: "api", named: true, machine: null, folder: "/w", tabs: [{ id: "c1", name: "1", named: false }, { id: "c2", name: "review", named: true }] },
+    { id: "s2", name: "web", named: false, machine: null, folder: "/v", tabs: [{ id: "c3", name: "1", named: false }, { id: "c4", name: "2", named: false }] },
+  ];
+  host.panes = [{ tab: "c1", terminal: "t1", cwd: "/w" }, { tab: "c2", terminal: "t2", cwd: "/w" }, { tab: "c3", terminal: "t3", cwd: "/v" }, { tab: "c4", terminal: "t4", cwd: "/v" }];
+  host.agents = [
+    { address: "t1", space: "s1", tab: "c1", status: "working", app: "claude-code" },
+    { address: "t2", space: "s1", tab: "c2", status: "idle", app: "codex" },
+    { address: "t3", space: "s2", tab: "c3", status: "idle", app: "claude-code" },
+  ];
+  host.terminals = Object.entries(world.terminals).map(([address, at]) => ({ address, pid: at.shell, state: "live" }));
+  sharedState.set("agents.busy", ["t2"]);
+}
+
+// What a reboot leaves: the tabs' terminals back as bare shells under new pids, no agent running.
+/** @param {Awaited<ReturnType<typeof snapshotWorld>>["world"]} world */
+function reboot(world) {
+  for (const [address, at] of Object.entries(world.terminals)) world.terminals[address] = { shell: at.shell + 1000, cwd: at.cwd };
+  host.agents = [];
+  host.terminals = Object.entries(world.terminals).map(([address, at]) => ({ address, pid: at.shell, state: "live" }));
+}
+
 /** @type {Record<string, () => Promise<void>>} */
 const CASES = {
   async "open-folder"() {
@@ -2550,6 +2634,154 @@ const CASES = {
     await tick();
     cx.fireTimers();
     expect("A short press toggles instead", /** @type {any} */ (sharedState.get("privacy")).on, false);
+  },
+
+  async "snapshot-taken"() {
+    // Every 30 minutes, an hour kept: two snapshots.
+    const { world, snapshots, kept } = await snapshotWorld({ snapshot_every: 30, snapshot_keep: 1 });
+    snapshotSpaces(world);
+    const take = snapshots.startSnapshots(gpui.context(), () => {});
+    for (const status of ["working", "blocked", "idle"]) {
+      host.agents[0] = { ...host.agents[0], status };
+      shift += 1000;
+      await take();
+    }
+    const list = await snapshots.listSnapshots();
+    expect("Snapshots are pruned to the hour kept, the newest staying", [kept().length, list.map((/** @type {any} */ x) => x.spaces[0].tabs[0].status)], [2, ["idle", "blocked"]]);
+
+    shift += 1000;
+    await take();
+    expect("A snapshot of what did not change is not written", kept().length === 2 && (await snapshots.listSnapshots())[0].at === list[0].at, true);
+
+    const [api, web] = list[0].spaces;
+    /** @param {any} c */
+    const tab = (c) => [c.id, c.name, c.cwd, c.agent, c.session, c.terminal, c.shell, c.status, c.background];
+    expect("A snapshot keeps each space, and each tab with its agent's chat, shell, state and background work", [api.name, api.label, web.name, ...api.tabs.map(tab), ...web.tabs.map(tab)], [
+      "api", "api", null,
+      ["c1", null, "/w", "claude", "chat-1", "t1", 101, "idle", false], ["c2", "review", "/w", "codex", "chat-2", "t2", 102, "idle", true],
+      ["c3", null, "/v", "claude", "chat-3", "t3", 103, "idle", false], ["c4", null, "/v", null, null, "t4", null, null, false],
+    ]);
+    expect("A snapshot's counts", snapshots.counts(list[0]).text, "2 spaces · 3 agents");
+  },
+
+  async "snapshot-offer"() {
+    const { world, snapshots, kept } = await snapshotWorld({});
+    snapshotSpaces(world);
+    await snapshots.startSnapshots(gpui.context(), () => {})();
+    /** @type {[number, number][]} */
+    const offers = [];
+    const start = async () => {
+      const cx = gpui.context();
+      shift += 1000;
+      snapshots.startSnapshots(cx, (/** @type {number} */ lost, /** @type {number} */ missing) => offers.push([lost, missing]));
+      cx.fireTimers();
+      await cx.settle();
+    };
+    const taken = (await snapshots.listSnapshots())[0].at;
+
+    reboot(world);
+    await start();
+    const lost = (await snapshots.listSnapshots()).filter((/** @type {any} */ x) => x.lost).map((/** @type {any} */ x) => x.at);
+    const logs = logged.map((line) => JSON.parse(line)).filter((entry) => entry.kind === "snapshot-lost").map((entry) => [entry.snapshot, entry.missing]);
+    expect("After a reboot a start offers the newest snapshot with agents, keeps it aside and logs it", [offers, lost, logs], [[[taken, 3]], [taken], [[taken, 3]]]);
+    expect("The start took a snapshot of what the reboot left too, which holds no agent", [kept().length, snapshots.counts((await snapshots.listSnapshots())[0]).agents], [3, 0]);
+
+    snapshots.decline(taken);
+    offers.length = 0;
+    await start();
+    expect("Not now: that snapshot is not offered again", offers, []);
+
+    // A chat closed while Herdr ran: its shell is still there, and the other agents run.
+    snapshotSpaces(world);
+    shift += 1000;
+    await snapshots.startSnapshots(gpui.context(), () => {})();
+    host.agents = host.agents.slice(1);
+    world.terminals.t1 = { shell: 101, cwd: "/w" };
+    await start();
+    expect("A start offers nothing while the agents' shells are the ones of the snapshot", offers, []);
+  },
+
+  async "snapshot-restore"() {
+    const { world, snapshots } = await snapshotWorld({});
+    snapshotSpaces(world);
+    await snapshots.startSnapshots(gpui.context(), () => {})();
+    const [snapshot] = await snapshots.listSnapshots();
+
+    // After the reboot `s1` has its first tab back as a bare shell, its Codex tab is gone, and so is `s2`.
+    reboot(world);
+    host.spaces = [{ ...host.spaces[0], tabs: [host.spaces[0].tabs[0]] }];
+    host.panes = [{ tab: "c1", terminal: "t9", cwd: "/w" }];
+    world.terminals = { t9: { shell: 909, cwd: "/w" } };
+    host.terminals = [{ address: "t9", pid: 909, state: "live" }];
+    const cx = gpui.context();
+    await snapshots.restoreSnapshot(snapshot.at, cx);
+    await cx.settle();
+    const made = actions.filter(([name]) => name === "tab.new" || name === "space.new");
+    expect("Restore types the chat into its own tab's bare shell, opens a gone tab and remakes a gone space, each through its provider", [world.sent, made, /** @type {any} */ (sharedState.get("space-folders.new")).tabs], [
+      [["send", "t9", "cd -- '/w' && claude --resume chat-1"]],
+      [["tab.new", { space: "s1", name: "review", folder: "/w", argv: ["codex", "resume", "chat-2"], focus: false }], ["space.new", { machine: "", folder: "/v", argv: ["claude", "--resume", "chat-3"] }]],
+      [{ folder: "/v" }],
+    ]);
+    expect("Restore says how many agents come back, from what", notified.map((/** @type {any} */ toast) => [toast.title, toast.body]), [["Restoring 3 agents", "Snapshot: 2 spaces · 3 agents, 1 space made again."]]);
+
+    // The resumed agents show up: the working one and the one that ran a shell get the mark, the idle one does not.
+    world.terminals = { t9: { shell: 909, app: "claude-code", pid: 919, session: "chat-1", cwd: "/w" }, t10: { shell: 910, app: "codex", pid: 920, session: "chat-2", cwd: "/w" }, t11: { shell: 911, app: "claude-code", pid: 921, session: "chat-3", cwd: "/v" } };
+    host.agents = [{ address: "t9", space: "s1", status: "idle" }, { address: "t10", space: "s1", status: "idle" }, { address: "t11", space: "s3", status: "idle" }];
+    host.terminals = ["t9", "t10", "t11"].map((address) => ({ address, pid: world.terminals[address].shell, state: "live" }));
+    cx.fireTimers();
+    await cx.settle();
+    const marks = /** @type {Record<string, any>} */ (sharedState.get("agents.continue") ?? {});
+    expect("The agents cut off mid-turn are marked to continue", Object.entries(marks).map(([address, mark]) => [address, mark.why]), [["t9", "was working"], ["t10", "ran something in the background"]]);
+  },
+
+  async "snapshot-dialog"() {
+    const { world, snapshots } = await snapshotWorld({});
+    snapshotSpaces(world);
+    await snapshots.startSnapshots(gpui.context(), () => {})();
+    const [snapshot] = await snapshots.listSnapshots();
+    reboot(world);
+    const { SnapshotsDialog } = await import(FOLDERS + "dialogs.js");
+    const cx = gpui.context();
+    const dialog = new SnapshotsDialog({ overlay: "ov", lost: snapshot.at, missing: 3 }, cx);
+    await cx.settle();
+    const view = dialog.view(t);
+    const shown = gpui.text(view);
+    expect("The dialog leads with the lost agents and lists each snapshot with how many do not run", [shown.includes("3 agents are not running"), shown.includes("2 spaces · 3 agents"), shown.includes("3 not running"), Boolean(gpui.byId(view, `snapshot-restore-${snapshot.at}`))], [true, true, true, true]);
+
+    click(view, "snapshots-lost-restore");
+    expect("Restore hands the snapshot to the sidebar and closes the dialog", [sharedState.get("folders.job"), actions.at(-1), closed.at(-1)], [{ do: "snapshot-restore", at: snapshot.at }, ["folders.job", undefined], "ov"]);
+    click(dialog.view(t), "snapshots-lost-later");
+    expect("Not now declines that snapshot", sharedState.get("folders.snapshots"), { declined: snapshot.at });
+    click(dialog.view(t), "snapshots-now");
+    expect("Take one now asks the sidebar for one", actions.at(-1), ["folders.snapshot", undefined]);
+  },
+
+  async "continue-mark"() {
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "live" }];
+    host.layout = { id: "root", children: [] };
+    const list = Object.create(Agents.prototype);
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
+    /** @param {string} status */
+    const agentsOf = (status) => [
+      { address: "t1", space: "s1", space_name: "api", status, app: "claude-code", tab: "c1", seq: 1 },
+      { address: "t2", space: "s1", space_name: "api", status: "done", app: "claude-code", tab: "c2", seq: 2 },
+    ];
+    /** @param {any} root */
+    const firstSection = (root) => [...gpui.walk(root)].find((el) => /^sec-/.test(el.props?.id ?? ""))?.props.id;
+
+    host.agents = agentsOf("idle");
+    sharedState.set("agents.continue", { t1: { why: "was working", at: Date.now() } });
+    expect("An idle agent marked to continue sits in Needs you", [firstSection(list.draw(gpui.context())), host.order], ["sec-4", ["t1", "t2"]]);
+
+    host.agents = agentsOf("working");
+    list.draw(gpui.context());
+    expect("Working right after its restore keeps the mark", Object.keys(/** @type {object} */ (sharedState.get("agents.continue"))), ["t1"]);
+
+    shift += 20000;
+    list.draw(gpui.context());
+    expect("Working once settled drops the mark", sharedState.get("agents.continue"), {});
   },
 
   async "newline-value"() {

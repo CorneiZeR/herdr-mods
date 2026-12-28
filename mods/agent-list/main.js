@@ -1,5 +1,6 @@
 // Agents in priority, grouped or recent-activity views; a parent reads with its sub-agents (tree.js).
 // An agent marked as waiting on a reply from someone else sits in a Waiting group at the bottom until it works again.
+// An agent a snapshot's Restore brought back after a reboot cut it off mid-turn reads as needing you until it works again.
 
 import { View, div, image, svg, PathBuilder } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -9,7 +10,7 @@ import { providerOf } from "./providers/index.js";
 import { namer } from "./name.js";
 import { animatePrivacy, mask } from "./privacy.js";
 import { descendants, kidStatus, kidTree, ownStatus, subAgents, treeStatus } from "./tree.js";
-import { BUSY, busyAgents, recordFailures, setting, spaceFolders } from "./handoff.js";
+import { BUSY, CONTINUE, busyAgents, continueMarks, recordFailures, setting, spaceFolders } from "./handoff.js";
 import { alpha } from "./color.js";
 import { inside } from "./hover.js";
 
@@ -52,6 +53,8 @@ const foldedAtFirst = (id) => id === "sec-1" || id === "rec-older" || id === "wa
 const BACKGROUND = 1.5;
 /** @type {Record<number, string>} */
 const SECTION = { 4: "Needs you", 3: "Done", 2: "Working", [BACKGROUND]: "Background", 1: "Idle" };
+// A resumed agent may show working while it loads its chat; only work this long after its mark was set counts.
+const SETTLE_MS = 15000;
 /** @type {Record<number, string>} */
 const SECTION_STATUS = { 4: "blocked", 3: "done", 2: "working", [BACKGROUND]: "working" };
 // The heading's ring and its popup count agents by the same sections, in this order; the list publishes the
@@ -263,6 +266,10 @@ export default class Agents extends View {
     const changedAt = new Map(spaces().flatMap((s) => s.tabs ?? []).map((c) => [c.id, c.changed_at]));
     /** @type {string[]} */
     const answered = [];
+    // A marked agent that works again once it settled was set going: its mark goes.
+    const marks = continueMarks();
+    const continued = list.filter((a) => a.status === "working" && marks[a.address] && now - marks[a.address].at > SETTLE_MS).map((a) => a.address);
+    if (continued.length) this.dropContinue(continued);
     for (const a of list) {
       const s = a.status === "done" ? "idle" : a.status;
       const last = this.changed[a.address];
@@ -348,6 +355,19 @@ export default class Agents extends View {
     setShared(WAITING, next);
   }
 
+  // Marked to be continued and not working: drawn and sorted as blocked, so it sits in Needs you with that mark.
+  /** @param {Agent} a */
+  toContinue(a) {
+    return Boolean(continueMarks()[a.address]) && a.status !== "working";
+  }
+
+  /** @param {string[]} addresses */
+  dropContinue(addresses) {
+    const marks = { ...continueMarks() };
+    for (const address of addresses) delete marks[address];
+    setShared(CONTINUE, marks);
+  }
+
   // Drops pins and fold choices of agents that ended. Only for machines the list has heard from:
   // right after a start, or while a machine connects, its agents aren't listed yet.
   /** @param {Terminal[]} all */
@@ -358,6 +378,8 @@ export default class Agents extends View {
     const live = new Set(all.filter((k) => k.state === "live").map((k) => k.address));
     const kept = this.pins.filter((p) => !heard.has(machine(p)) || live.has(p));
     if (kept.length !== this.pins.length) this.setPins(kept);
+    const unmarked = Object.keys(continueMarks()).filter((p) => heard.has(machine(p)) && !live.has(p));
+    if (unmarked.length) this.dropContinue(unmarked);
     const over = Object.keys(this.waiting).filter((p) => heard.has(machine(p)) && !live.has(p));
     if (over.length) this.setWaiting(over, false);
     // Group headers (sp-…, fo-…, sec-…, rec-…, pinned, waiting) fold under the same store; only agents' entries end.
@@ -601,7 +623,7 @@ export default class Agents extends View {
     const kidsOf = new Map(list.map((a) => [a.address, under(a.address)]));
     // As shown: its own word with its sub-agents'.
     /** @param {Agent} a */
-    const own = (a) => ownStatus(a.status, a.address, all);
+    const own = (a) => (this.toContinue(a) ? "blocked" : ownStatus(a.status, a.address, all));
     /** @param {Agent} a */
     const shownStatus = (a) => treeStatus(own(a), kidsOf.get(a.address) ?? []);
     /** @param {Agent} a */
@@ -848,7 +870,7 @@ export default class Agents extends View {
           // The time and the pin share one slot at least the pin's width, so hovering moves nothing else.
           .child(this.hovered === a.address ? pin
             : h_flex().id(`when-${a.address}`).min_w(20).flex_none().justify_end().text_size(11).text_color(t.dim).when(Boolean(when), el => el.child(duration(now - when))))
-          .child(this.status(t, { status: st }, fromKid ? " (sub-agent)" : "").id(`status-${a.address}`)));
+          .child(this.status(t, { status: st }, fromKid ? " (sub-agent)" : this.toContinue(a) ? ` (to continue: ${continueMarks()[a.address].why})` : "").id(`status-${a.address}`)));
     };
 
     // Groups in list order: spaces (grouped), folders (byFolder), priority sections or recent-activity

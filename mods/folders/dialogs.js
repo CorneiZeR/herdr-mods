@@ -1,4 +1,4 @@
-// The sidebar's dialogs: editing a folder, a space or an archived space, and the update toast's dialog.
+// The sidebar's dialogs: editing a folder, a space or an archived space, the update toast's dialog and the snapshots.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, SliderState, Slider, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
@@ -13,6 +13,7 @@ import { forget } from "./archive.js";
 import { agentTable } from "./agents.js";
 import { AGENT_START } from "./autostart.js";
 import { STOCK } from "./providers/index.js";
+import { counts, decline, every, listSnapshots, notRunning, runningChats } from "./snapshots.js";
 
 /** @typedef {import("./types.js").Theme} Theme */
 /** @typedef {import("gpui-kit").Context} Context */
@@ -827,5 +828,99 @@ export class UpdateDialog {
       .child(h_flex().pt(4).gap(8).justify_end()
         .when(!this.agent, (el) => el.child(button("update-agent", "Use an agent", false, (_e, cx) => { this.agent = true; cx.notify(); })))
         .when(!this.installing, (el) => el.child(button("update-install", this.failure ? "Try again" : "Update", true, update))));
+  }
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// The snapshots dialog: each snapshot with its counts, how many of its agents run nowhere now and Restore, and Take one
+//  now. Opened by a start that found a snapshot's agents gone (`lost`, `missing` of them), it leads with that offer:
+//  Not now answers it, so no start offers that snapshot again; Escape or the close box leave it unanswered.
+export class SnapshotsDialog {
+  /**
+   * @param {{ overlay: string, lost: number | null, missing: number }} opened
+   * @param {Context} cx
+   */
+  constructor({ overlay, lost, missing }, cx) {
+    this.overlay = overlay;
+    this.lost = lost;
+    this.missing = missing;
+    /** @type {import("./types.js").Snapshot[] | null} */
+    this.list = null;
+    /** @type {import("./snapshots.js").Running[]} */
+    this.running = [];
+    this.read(cx);
+  }
+
+  /** @param {Context} cx */
+  read(cx) {
+    cx.spawn(async (cx) => {
+      const list = await listSnapshots();
+      this.running = await runningChats();
+      this.list = list;
+      cx.notify();
+    });
+  }
+
+  /** @param {number} at */
+  restore(at) {
+    sidebarJob({ do: "snapshot-restore", at });
+    closeOverlay(this.overlay);
+  }
+
+  /** @param {Theme} t */
+  view(t) {
+    const { button } = dialogParts(t), { overlay, list, running, lost } = this;
+    // "Today 14:05", "3 Dec 09:30": Herdr's script engine leaves out the options of `toLocaleTimeString`.
+    /** @param {number} at */
+    const when = (at) => {
+      const d = new Date(at), today = new Date().toDateString() === d.toDateString();
+      const day = today ? "Today" : `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+      return `${day} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    };
+    /** @param {number} n */
+    const agentWord = (n) => `${n} ${n === 1 ? "agent" : "agents"}`;
+    /** @param {import("./types.js").Snapshot} x */
+    const row = (x) => {
+      const off = notRunning(x, running).length;
+      return h_flex().id(`snapshot-${x.at}${x.lost ? "-lost" : ""}`).h(34).px(10).gap(10).flex_none().items_center().rounded(8).border_1().border_color(t.input).bg(t.raised)
+        .child(div().w(110).flex_none().text_size(12.5).child(when(x.at)))
+        .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(counts(x).text))
+        .when(Boolean(x.lost), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.ansi3).child("kept after a loss")))
+        .child(div().flex_none().text_size(11.5).text_color(off ? t.ansi1 : t.dim).child(off ? `${off} not running` : "all running"))
+        .when(off > 0, (el) => el.child(button(`snapshot-restore-${x.at}${x.lost ? "-lost" : ""}`, "Restore", true, () => this.restore(x.at)).h(26).px(10)));
+    };
+    // The lost snapshot's count of agents that run nowhere: the start's while the list is read, then its own.
+    const lostOne = lost === null ? null : (list ?? []).find((x) => x.at === lost) ?? null;
+    const lostOff = lostOne ? notRunning(lostOne, running).length : this.missing;
+    const offer = lost !== null && lostOff > 0 && (list === null || Boolean(lostOne));
+    const banner = () => v_flex().id("snapshots-lost").gap(8).p(12).rounded(8).border_1().border_color(t.ansi3).bg(t.raised)
+      .child(div().text_size(13).font_semibold().child(`${agentWord(lostOff)} ${lostOff === 1 ? "is" : "are"} not running`))
+      .child(div().text_size(12.5).text_color(t.muted)
+        .child(`Snapshot of ${when(lost ?? 0)}${lostOne ? `: ${counts(lostOne).text}` : ""}. Restore brings each of them back on the chat it was on.`))
+      .child(h_flex().gap(8).justify_end()
+        .child(button("snapshots-lost-later", "Not now", false, () => {
+          decline(lost ?? 0);
+          closeOverlay(overlay);
+        }))
+        .child(button("snapshots-lost-restore", `Restore ${agentWord(lostOff)}`, true, () => this.restore(lost ?? 0))));
+    const off = every() <= 0;
+    return v_flex().id("snapshots").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
+      .on_key_down((e) => { if (e.key === "escape") closeOverlay(overlay); })
+      .child(div().text_size(15).font_semibold().child("Snapshots"))
+      .when(offer, (el) => el.child(banner()))
+      .child(div().text_size(12.5).text_color(t.muted).child(off
+        ? "Snapshots are off: Snapshot interval in Mod settings turns them on. Restore resumes the agents of one that are not running."
+        : "What is open, and each agent's chat, kept on this computer. Restore resumes the agents of one that are not running: in their own tab while it is there, else in a new tab or their space made again."))
+      .child(v_flex().id("snapshot-list").gap(6).max_h(300).overflow_y_scroll()
+        .when(list === null, (el) => el.child(div().text_size(12.5).text_color(t.dim).child("Reading…")))
+        .when(list !== null && list?.length === 0, (el) => el.child(div().text_size(12.5).text_color(t.dim).child("None yet: the first is taken 20 seconds after Herdr starts.")))
+        .children((list ?? []).map(row)))
+      .child(h_flex().pt(4).gap(8).justify_end()
+        .child(button("snapshots-now", "Take one now", false, (_e, cx) => {
+          run("folders.snapshot");
+          cx.timer.after(3000, (cx) => this.read(cx));
+        }))
+        .child(button("snapshots-close", "Close", true, () => closeOverlay(overlay))));
   }
 }

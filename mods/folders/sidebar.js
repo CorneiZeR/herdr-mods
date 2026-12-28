@@ -28,6 +28,7 @@ import { SETTINGS, SETTINGS_FILE, SPACE_FOLDERS, busyAgents, readSettings, setti
 import { report } from "./agents.js";
 import { upgradeFiles } from "./migrations.js";
 import { UPDATE, announceInstalled, checkUpdate } from "./update.js";
+import { openSnapshots, restoreSnapshot, startSnapshots } from "./snapshots.js";
 
 /** @typedef {import("./types.js").Theme} Theme */
 /** @typedef {import("./types.js").Folder} Folder */
@@ -228,6 +229,8 @@ export class Sidebar {
       await checkUpdate({ start: true });
     });
     cx.timer.every(60 * 60 * 1000, (cx) => cx.spawn(async () => checkUpdate()));
+    // A snapshot of what is open every few minutes, and at start the offer of one whose agents a reboot took.
+    this.snapshotNow = startSnapshots(cx, openSnapshots);
     cx.timer.every(15000, (cx) => {
       this.loadFolders(cx);
       this.watchFolders(cx);
@@ -250,6 +253,9 @@ export class Sidebar {
         if (c === "job") this.job(cx);
         if (c === "update" && shared(UPDATE)) openOverlay({ mod: "folders", kind: "dialog", width: 540, props: { update: true } });
         if (c === "check-updates") cx.spawn(async () => checkUpdate({ now: true }));
+        // "folders.snapshots" opens the snapshots dialog; "folders.snapshot" takes one now.
+        if (c === "snapshots") openSnapshots();
+        if (c === "snapshot") cx.spawn(async () => this.snapshotNow());
         cx.notify();
       }
     });
@@ -259,7 +265,7 @@ export class Sidebar {
   //  which stopped archive, restore and a new space at their first `exec` (its `AGENTS.md`, "Cleanup").
   /** @param {Context} cx */
   job(cx) {
-    const job = /** @type {{ do: string, id: string, machine: string | null, folder?: string | null, mode?: string } | null} */ (shared(JOB));
+    const job = /** @type {{ do: string, id: string, machine: string | null, folder?: string | null, mode?: string, at?: number } | null} */ (shared(JOB));
     setShared(JOB, null);
     if (job?.do === "archive") {
       const space = spaces().find((x) => x.id === job.id);
@@ -274,6 +280,7 @@ export class Sidebar {
     if (job?.do === "new") newSpaceIn(job.machine, job.id);
     if (job?.do === "agent") this.agentStarts.ask(job.machine, job.id, { manual: true });
     if (job?.do === "stop-agent") this.agentStarts.stop(job.machine, job.id);
+    if (job?.do === "snapshot-restore" && job.at) cx.spawn(async (cx) => restoreSnapshot(Number(job.at), cx));
   }
 
   // A space archived or taken back folds the archive it goes to or came from.
@@ -1082,6 +1089,7 @@ export class Sidebar {
       .child(h_flex().id("spaces-heading").h(32).flex_none().pl(16).pr(10).items_center().justify_between().text_size(12).font_medium().text_color(t.dim)
         .when(!collapsed, el => el.child(div().text_color(t.muted).child("Spaces")))
         .child(h_flex().gap(2)
+          .when(!collapsed, el => el.child(button("snapshots-open", "Snapshots", "clock", () => openSnapshots())))
           .when(!collapsed, el => el.child(button("folder-new", "New folder", "folder-plus", () => newFolder(null))))
           .child(button("space-new", "New space", "plus", () => newSpaceIn(null, null)))))
       .child(v_flex().id("space-list").flex_1().min_h(0).overflow_y_scroll()

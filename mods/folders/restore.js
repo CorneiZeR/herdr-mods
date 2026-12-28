@@ -32,28 +32,28 @@ export const otherMode = (mode) => (mode === "new" ? "resume" : "new");
 /** @type {Record<string, string>} */
 export const RESTORE_LABEL = { resume: "Restore, resume the chat", new: "Restore with a new chat" };
 
-// Back in its folder, each tab in its folder and its agent resumed, or started
-// anew (`mode` "new"), after its folder's environment file. A folder that's gone (a removed worktree), or an environment
-//  file that can't be read, stops it, and the entry stays.
+/** @param {ArchivedTab} c */
+const agentOf = (c) => c.agent ?? "";
+
+// How each of `tabs` starts again on `machine`, as Restore starts them: `command` is the agent's own argv (its chat
+//  resumed, or a new one with `mode` "new"), `argv` that command run with the chat's values under Herdr's `shell`, after the folder's environment `file` if any, and
+//  `startIn` the folder it starts in; `table` is the agents. A snapshot's Restore starts its tabs the same way.
 /**
  * @param {string | null} machine
- * @param {Archived} entry
+ * @param {ArchivedTab[]} tabs
  * @param {unknown} mode
+ * @param {string | null} [file]
  */
-export async function restore(machine, entry, mode) {
-  const agents = await agentTable();
+export async function tabStarts(machine, tabs, mode, file = null) {
+  const table = await agentTable();
   const shell = await shellOf(machine);
-  /** @param {ArchivedTab} c */
-  const agentOf = (c) => c.agent ?? "";
-  const file = entry.tabs.some((c) => agents[agentOf(c)]) ? await envFile(machine, entry.folder) : null;
-  if (file === false) return false;
 
   /** @param {ArchivedTab} c */
   const key = (c) => JSON.stringify([agentOf(c), c.cwd]);
-  const taken = new Set(entry.tabs.filter((c) => c.session).map(key));
+  const taken = new Set(tabs.filter((c) => c.session).map(key));
   /** @type {Set<ArchivedTab>} */
   const latest = new Set();
-  for (const c of entry.tabs) {
+  for (const c of tabs) {
     if (c.session || taken.has(key(c))) continue;
 
     taken.add(key(c));
@@ -61,15 +61,37 @@ export async function restore(machine, entry, mode) {
   }
 
   /** @param {ArchivedTab} c */
-  const fresh = (c) => Boolean(agents[agentOf(c)]) && (mode === "new" || (!c.session && !latest.has(c)));
+  const fresh = (c) => Boolean(table[agentOf(c)]) && (mode === "new" || (!c.session && !latest.has(c)));
+  /** @param {ArchivedTab} c */
+  const command = (c) => {
+    const agent = table[agentOf(c)];
+    return agent ? (fresh(c) ? agent.fresh : chatArgv(agent, c.session) ?? agent.fresh) : null;
+  };
   /** @param {ArchivedTab} c */
   const argv = (c) => {
-    const agent = agents[agentOf(c)];
-    const chat = agent && !fresh(c) ? chatArgv(agent, c.session) : null;
-    return agent && startArgv(shell, chat ?? agent.fresh, c.env, agent.env ?? [], { file, fresh: !chat });
+    const agent = table[agentOf(c)], own = command(c);
+    return agent && own ? startArgv(shell, own, c.env, agent.env ?? [], { file, fresh: fresh(c) || !chatArgv(agent, c.session) }) : null;
   };
   /** @param {ArchivedTab} c */
   const startIn = (c) => (fresh(c) ? c.live ?? c.cwd : c.cwd);
+  return { table, shell, command, argv, startIn };
+}
+
+// Back in its folder, each tab in its folder and its agent resumed, or started
+// anew (`mode` "new"), after its folder's environment file. A folder that's gone (a removed worktree), or an environment
+//  file that can't be read, stops it, and the entry stays. With `archived` false the entry is a space of a snapshot,
+//  which leaves no archive.
+/**
+ * @param {string | null} machine
+ * @param {Archived} entry
+ * @param {unknown} mode
+ */
+export async function restore(machine, entry, mode, { archived = true } = {}) {
+  const table = await agentTable();
+  const file = entry.tabs.some((c) => table[agentOf(c)]) ? await envFile(machine, entry.folder) : null;
+  if (file === false) return false;
+
+  const { argv, startIn } = await tabStarts(machine, entry.tabs, mode, file);
   for (const c of entry.tabs) {
     const folder = startIn(c);
     const r = folder ? await exec("test", ["-d", folder], { on: machine }).catch(() => null) : { code: 0 };
@@ -89,7 +111,7 @@ export async function restore(machine, entry, mode) {
   const [first, ...rest] = entry.tabs;
   const tabs = rest.map((c) => ({ ...(c.name ? { name: c.name } : {}), ...start(c) }));
   const own = { restores: entry.restore, colors: entry.color, pins: entry.pin };
-  setShared("space-folders.new", { machine, id: entry.folder, before: spaces().map((s) => s.id), until: Date.now() + 60000, restored: entry.id, tabs, own });
+  setShared("space-folders.new", { machine, id: entry.folder, before: spaces().map((s) => s.id), until: Date.now() + 60000, ...(archived ? { restored: entry.id } : {}), tabs, own });
   run("space.new", { machine: machine ?? "", ...(entry.name ? { name: entry.name } : {}), ...(first.name ? { tab: first.name } : {}), ...start(first) });
   return true;
 }
