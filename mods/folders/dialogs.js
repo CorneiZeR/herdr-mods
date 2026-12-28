@@ -5,6 +5,7 @@ import { v_flex, h_flex, InputState, Input, SliderState, Slider, SliderTrack, Sl
 import { run, closeOverlay, exec, theme, pickFolder, home, knownAgents } from "herdr";
 import { agents, expand, fillVars, folders, homes, isFile, isFolder, key, localId, nesting, paintSpace, panes, pathVars, pin, saveFolders, shared, sidebarJob, spaces, unknownVar, withParent } from "./store.js";
 import { MODE_NAME } from "./restore.js";
+import { mask } from "./privacy.js";
 import { HEX, MARK, fillOf, hexHsl, hslHex } from "./colors.js";
 import { agentStartFolder, place } from "./rules.js";
 import { UPDATE, install, updatePrompt } from "./update.js";
@@ -709,9 +710,9 @@ export class EditDialog {
     const { button, field, choice } = dialogParts(t);
     const typeVar = typeVarHint(machine);
     const shape = nesting(folders(machine).list);
-    // The folders it can go in, at most three deep with the ones in it.
+    // The folders it can go in, at most three deep with the ones in it, each name masked in privacy mode.
     /** @type {[string | null, string][]} */
-    const places = id ? shape.homesFor(id).map((x) => [x.id, shape.path(x.id)]) : [];
+    const places = id ? shape.homesFor(id).map((x) => [x.id, shape.path(x.id, mask)]) : [];
     // The fields scroll between the title and the buttons once the dialog is taller than the window.
     const fields = v_flex().id("folder-edit-fields").flex_1().min_h(0).overflow_y_scroll().gap(16)
       .child(field("Name", this.name, null))

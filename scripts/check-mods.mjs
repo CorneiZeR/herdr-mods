@@ -2396,6 +2396,33 @@ const CASES = {
     expect("OpenCode's chat is found by the title after its title_prefix", (await agentSession(null, "t1"))?.session, "ses-1");
   },
 
+  async "privacy-combined"() {
+    // What only the local build draws: the agents ring's popup, the Waiting and Recent activity views, and Edit folder's
+    //  Inside folder choices, each with privacy on.
+    sharedState.set("privacy", { on: true, at: 0 });
+    const secret = /acme|blog|client|backend/;
+    const agents = [agent(1, "working", "s1", "acme-api"), agent(2, "blocked", "s2", "blog"), agent(3, "idle", "s2", "blog")];
+    await agentList(agents);
+    const popup = gpui.text((await agentList([], { statsMenu: true })).root);
+    expect("The ring's popup masks its By space rows and keeps the counts", [secret.test(popup), popup.includes("By space"), popup.includes("3 | agents")], [false, true, true]);
+    sharedState.set("agents.waiting", { t2: 1 });
+    sharedState.set("agents.sort", "grouped");
+    const waiting = gpui.text((await agentList(agents)).root);
+    sharedState.set("agents.sort", "recent");
+    const recent = gpui.text((await agentList(agents)).root);
+    expect("The Waiting group and Recent activity mask the names they draw", [secret.test(waiting), waiting.includes("Waiting"), secret.test(recent), recent.includes("Active now")], [false, true, false, true]);
+
+    const store = await import(FOLDERS + "store.js");
+    const { EditDialog } = await import(FOLDERS + "dialogs.js");
+    const list = [{ id: "a", name: "client", folded: false }, { id: "b", name: "backend", folded: false, parent: "a" }, { id: "d", name: "infra", folded: false }];
+    sharedState.set("space-folders", { [store.key(null)]: { version: 4, list, folder_by_space: {}, archive: [] } });
+    const dialog = new EditDialog({ edit: "d", machine: null, fresh: false, overlay: "e" }, gpui.context());
+    const choices = ["a", "b"].map((id) => gpui.text(gpui.byId(dialog.view(t), `folder-parent-${id}`))).join(" | ");
+    expect("Edit folder's Inside folder choices mask each folder's name, kept apart by the path", [secret.test(choices), / \/ /.test(choices)], [false, true]);
+    sharedState.set("privacy", { on: false, at: 0 });
+    expect("With privacy off the choices show the names", gpui.text(gpui.byId(dialog.view(t), "folder-parent-b")), "client / backend");
+  },
+
   async "privacy-mask"() {
     const { mask, maskInitial } = await import("../mods/tab-bar/privacy.js");
     const names = ["acme-api", "Draft the release post", "vps", "feat/login-limit"];
