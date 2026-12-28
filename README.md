@@ -153,11 +153,13 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 <details>
 <summary><b>Keys</b>: walk the spaces in list order, archive the front one, make one in its folder</summary>
 
+Each `ctrl-shift` key has a `cmd-shift` twin, so the same hand position works on macOS and on Linux.
+
 | Keys | Does |
 | --- | --- |
-| `alt-down`, `ctrl-shift-pagedown`, `ctrl-space shift-n` | Next space in list order, skipping folded folders |
-| `alt-up`, `ctrl-shift-pageup`, `ctrl-space shift-p` | Previous space |
-| `cmd-shift-w`, `ctrl-shift-w` | Archive the front space |
+| `alt-down`, `ctrl-shift-pagedown` / `cmd-shift-pagedown`, `ctrl-space shift-n` | Next space in list order, skipping folded folders |
+| `alt-up`, `ctrl-shift-pageup` / `cmd-shift-pageup`, `ctrl-space shift-p` | Previous space |
+| `ctrl-shift-w` / `cmd-shift-w` | Archive the front space |
 | `alt-shift-s` | New space in the front space's folder, started in its start folder, as the folder's `+` |
 | `cmd-shift-b` | Switch the sidebar between the lists and the inbox |
 | `cmd-shift-a` | Switch between the tab and the agent view |

@@ -1,5 +1,5 @@
 // Fails when `layouts/herdr-kai.json` names a mod that is neither in `mods/` nor shipped with Herdr, when a key of
-//  `keys.json` sends a command no mod of ours handles, when an icon path into one of our mods names no file, or when `scripts/move-from-my-t3.sh`, which `just deploy` runs, does not carry a 2.x install on `my-t3` over to
+//  `keys.json` sends a command no mod of ours handles or a `ctrl-shift` key lacks its `cmd-shift` twin, when an icon path into one of our mods names no file, or when `scripts/move-from-my-t3.sh`, which `just deploy` runs, does not carry a 2.x install on `my-t3` over to
 //  `herdr-kai` whole (keys with their commands renamed, layout state, inbox state, the switch), writes over a layout or inbox state already set on `herdr-kai`, changes anything on a
 //  second run, leaves a run that failed halfway for the next run to finish, or switches a person who went back to `my-t3`. Each case runs it on a made-up herdr-app home, with a
 //  `herdr-app` stand-in on `PATH` that records its arguments and fails as when no app runs, or succeeds as when one does.
@@ -29,6 +29,10 @@ const unhandled = Object.values(JSON.parse(readFileSync(`${ROOT}keys.json`, "utf
   return !ours.includes(mod) || !new RegExp(String.raw`(?:nextCommand\(\)|\bc) === "${name}"`).test(sources(mod));
 });
 expect("every key sends a command one of our mods handles", unhandled, []);
+
+const keys = JSON.parse(readFileSync(`${ROOT}keys.json`, "utf8"))["layout:herdr-kai"];
+const untwinned = Object.keys(keys).filter((key) => key.startsWith("ctrl-shift-") && keys[key.replace(/^ctrl-/, "cmd-")] !== keys[key]);
+expect("every ctrl-shift key has a cmd-shift twin sending the same command, for macOS", untwinned, []);
 
 const icons = ours.flatMap((mod) => [...sources(mod).matchAll(/mods\/([a-z-]+)\/([\w.-]+\.svg)/g)].map((hit) => hit[0]).filter((path) => ours.includes(path.split("/")[1])));
 expect("every icon path into one of our mods names a file", [...new Set(icons)].filter((path) => !existsSync(`${ROOT}${path}`)), []);
@@ -132,4 +136,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log("layouts/herdr-kai.json: its mods exist, its keys are handled, its icons exist, and a my-t3 install moves over whole, once, finishing a run that failed halfway, and stays where its person goes back to");
+console.log("layouts/herdr-kai.json: its mods exist, its keys are handled and twinned for macOS, its icons exist, and a my-t3 install moves over whole, once, finishing a run that failed halfway, and stays where its person goes back to");
