@@ -483,7 +483,7 @@ export default class Agents extends View {
           cx.notify();
         })
         .when(this.hovered === a.address, (el) => el.on_window_mouse_move((e, cx) => {
-          if (inside(e)) return;
+          if (inside(e) || this.hovered !== a.address) return;
           this.hovered = null;
           cx.notify();
         }))

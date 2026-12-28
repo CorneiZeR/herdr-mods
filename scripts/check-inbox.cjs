@@ -399,6 +399,14 @@ test("a hovered card lets go when the pointer moves anywhere outside it, as when
   assert.deepEqual([held, f.mod.hovered], ["A", null]);
 });
 
+test("a card's listener from an older frame leaves the hover another card took since", () => {
+  const f = fixture(); f.add("A", "idle", 300);
+  f.render(); f.event("card-A", "on_hover", true); f.render();
+  f.mod.hovered = "B";
+  f.event("card-A", "on_window_mouse_move", { local_position: { x: 20, y: 300 }, bounds: { x: 0, y: 0, width: 200, height: 50 } });
+  assert.equal(f.mod.hovered, "B");
+});
+
 test("a lit button lets go when the pointer moves anywhere outside it", () => {
   const f = fixture(), a = f.add("A", "idle", 300), b = f.add("B"); f.terms[1].labels.settled = "500:0"; f.mod.open = true;
   a.tab = "t2"; b.tab = "t1";

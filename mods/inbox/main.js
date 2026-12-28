@@ -466,11 +466,7 @@ export default class Inbox extends View {
         const s = sectionOf(a);
         aim(s === "pinned" ? pinNear(a, (e.local_position?.y ?? 0) < (e.bounds?.height ?? 0) / 2) : s === "working" ? null : { section: s }, cx);
       })
-      .when(this.hovered === a.address, (el) => el.on_window_mouse_move((e, cx) => {
-        if (inside(e)) return;
-        this.hovered = null;
-        cx.notify();
-      }));
+      .when(this.hovered === a.address, (el) => el.on_window_mouse_move((e, cx) => { if (!inside(e)) hover(a)(false, cx); }));
     // A drag's or sweep's release doesn't also click the row or button it ends on.
     const justDropped = () => this.drag?.moved || this.sweep?.moved || Date.now() - (this.dropped ?? 0) < 250;
     /** @type {(a: Agent) => () => void} */

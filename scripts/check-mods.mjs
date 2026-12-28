@@ -1453,6 +1453,11 @@ const CASES = {
     const rowSides = sides((e) => gpui.byId(list.draw(cx), "ag-t1").handlers.on_window_mouse_move(e, cx), () => list.hovered, () => { list.hovered = "t1"; });
     expect("A hovered agent row lets go when the pointer moves outside it on any side", rowSides, outside.map(() => ["t1", null]));
     list.hovered = "t1";
+    const staleRow = gpui.byId(list.draw(cx), "ag-t1").handlers.on_window_mouse_move;
+    list.hovered = "t2";
+    staleRow(outside[0], cx);
+    expect("A row's listener from an older frame leaves the hover another row took since", list.hovered, "t2");
+    list.hovered = "t1";
     const pinSides = sides((e) => gpui.byId(list.draw(cx), "pin-t1").handlers.on_window_mouse_move(e, cx), () => list.hot, () => { list.hot = "pin-t1"; });
     expect("A lit pin lets go when the pointer moves outside it, even back onto its own row", pinSides, outside.map(() => ["pin-t1", null]));
     host.terminals = [{ address: "t1", state: "live" }, { address: "k1", parent: "t1", state: "live", status: "working" }];
