@@ -80,7 +80,9 @@ export default class NewTab extends View {
     closeOverlay(props().overlay);
     // Opening a tab means seeing it: the agent view would keep it out of sight.
     if (find(/** @type {LayoutNode} */ (layout()), "view")?.active === "agent") run("layout.select", { stack: "view", child: "main" });
-    if (s === NEW) run("space.new");
+    // Through the folders mod, so the space starts in the front space's folder, or else in New space start folder of
+    //  Mod settings, never in the focused terminal's folder as Herdr's own `space.new` would.
+    if (s === NEW) run("folders.new");
     else run("tab.new", { space: s.id });
   }
 

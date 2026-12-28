@@ -132,7 +132,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - Hover a finished card for "Settle" to put it away; new work brings it back by itself. `cmd-shift-s` does the same for the agent in view. Press "Settle" and move over more cards to settle several.
 - Drag a card to "Pinned", "Active" or "Settled". Pins are shared with the agents list.
 - "Clear" on the "Settled" shelf asks first, then closes the settled agents' panes, all but those in the tab in view.
-- The top row filters the spaces shown and has "Search", "New space" and "New tab".
+- The top row filters the spaces shown and has "Search", "New space" and "New tab". New space starts in the front space's folder, as `alt-shift-s` does.
 
 </details>
 
@@ -174,9 +174,9 @@ Each `ctrl-shift` key has a `cmd-shift` twin, so the same hand position works on
 ### Settings
 
 <img src="docs/features/settings.png" width="400" alt="Mod settings at its Agents section: Finished agent toast, Finished agent wait, Restored agent tab and Chat recovery wait, each with its presets and a field for any number">
-<img src="docs/features/settings-spaces.png" width="400" alt="Mod settings at its Spaces section: Agent state on spaces, Git on spaces, Deleting a folder, archived space or agent and Git refresh">
+<img src="docs/features/settings-spaces.png" width="400" alt="Mod settings at its Spaces section, scrolled to its end: Git on spaces, Deleting a folder, archived space or agent, Git refresh, and New space start folder with its Home preset and a field for any folder">
 
-The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. Everything is saved to `~/.config/herdr-kai/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
+The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. A folder setting takes its preset or any folder you type, written as for a start folder (`~`, `{PROJECTS_DIR}`); a blank one is refused. Everything is saved to `~/.config/herdr-kai/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
 
 | Section | Setting | Key in the file | Takes | Default | What it changes |
 | --- | --- | --- | --- | --- | --- |
@@ -188,6 +188,7 @@ The bottom of the sidebar has two buttons: Settings opens Herdr's own settings w
 | Spaces | Git on spaces | `space_git` | `all`, `counts`, `hide` | `all` | What a space shows after its name: its repo, branch and commits to push or pull, only the counts, or nothing. |
 | Spaces | Deleting a folder, archived space or agent | `folder_delete` | `ask`, `now` | `ask` | Whether deleting a folder, an archived space or one of your agents (Delete or Back to stock in Agent commands) asks first. A folder's spaces go where the other folders' rules put them. |
 | Spaces | Git refresh | `git_refresh` | seconds, 5 or more | 60 | How often the spaces' git info is read again when nothing in the folder changed. |
+| Spaces | New space start folder | `space_start` | a folder, with `~` and [path variables](#path-variables) | `~` | Where a space in no folder starts: New space at the top of the Spaces list, New space here on a machine's header, and, while the space in front is in no folder, `alt-shift-s` and New space in the inbox and the new tab menu. Also where a folder's space starts when the folder has no start folder and no space to start beside. Never the focused terminal's folder. On another machine it is filled in there. A folder that is not there makes no space and says so. |
 | Updates | Update check | `update_check` | hours, 0 for off | 6 | How often the mods look for a new release ([Update checks](#update-checks)). 0 turns it off. |
 | Updates | Update install | `update_install` | `click`, `start` | `click` | Whether a new release waits for your click in the update dialog, or installs by itself when the mods start (Updates). A new major version always waits for the click. Needs Update check on. |
 
