@@ -275,6 +275,11 @@ const CASES = {
       ["pane.close", { pane: "p2" }],
     ]);
     expect("The folder reads from home", gpui.text(head.render()).includes("~/project"), true);
+    const bounds = { x: 0, y: 0, width: 400, height: 28 };
+    gpui.byId(head.render(), "pane-head-p2").handlers.on_window_mouse_move({ local_position: { x: 20, y: 10 }, bounds }, gpui.context());
+    const held = head.hovered;
+    gpui.byId(head.render(), "pane-head-p2").handlers.on_window_mouse_move({ local_position: { x: 20, y: 40 }, bounds }, gpui.context());
+    expect("A hovered pane header lets go when the pointer moves outside it, as when it left the window from it", [held, head.hovered], [true, false]);
 
     pane.status = "done";
     head.hovered = false;
