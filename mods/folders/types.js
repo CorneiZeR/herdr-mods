@@ -6,7 +6,8 @@
 // A machine's folders file, as `readFolders` in `store.js` returns it; space ids are as that machine knows them.
 /**
  * @typedef {{ id: string, name: string, folded: boolean, color?: string | null, path?: string | null,
- *   match?: string | null, restore?: string | null, env?: string | null, parent?: string }} Folder
+ *   match?: string | null, restore?: string | null, env?: string | null, parent?: string,
+ *   agent?: string | null, agent_start?: string | null }} Folder
  * @typedef {{ name: string | null, cwd: string | null, live: string | null, agent: string | null,
  *   session: string | null, env?: Record<string, string | null> }} ArchivedTab
  * @typedef {{ id: string, name: string | null, label: string, folder: string | null, archived_at: number,

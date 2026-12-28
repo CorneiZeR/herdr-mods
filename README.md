@@ -34,6 +34,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 
 <!-- --8<-- [start:use-cases] -->
 - **Many projects in one window**: a folder per client or area collects every space working under its directories, and a new space opens in the folder's own start directory. See Folders.
+- **The same agent every morning**: a folder names its agent, which starts from the folder's menu, the first time you open the folder, or when Herdr starts, one at a time and never twice. See [Folder agents](#folder-agents).
 - **Branches side by side**: open a worktree from a space's menu; it sits under its checkout with its branch and folds with it. See Spaces.
 - **Putting work away for later**: archive a space at the end of the day and restore it with its tabs, each agent's chat resumed or started fresh as you set per space, per folder or for all. See Archive.
 - **Many agents at once**: the agent that asked a question sits on top, then the finished ones, then the working ones; one that ended its turn with a shell, a monitor or a workflow still running waits under Background, not Done. See Agents.
@@ -49,15 +50,15 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 <details>
 <summary><b>Folders</b>: name, color, rules that collect spaces, a start folder</summary>
 
-<img src="docs/features/folder-menu.png" width="350" alt="The right-click menu of a folder: color swatches, New space here, New folder here, Edit folder, Delete folder">
-<img src="docs/features/folder-edit.png" width="350" alt="The Edit folder dialog with a name, a start folder, the rules it collects spaces by the folder it sits inside and an environment file">
+<img src="docs/features/folder-menu.png" width="350" alt="The right-click menu of a folder with an agent: color swatches, New space here, Start agent, Edit folder, Delete folder">
+<img src="docs/features/folder-edit.png" width="350" alt="The Edit folder dialog with a name, a start folder, the rules it collects spaces by and the folder it sits inside">
 <img src="docs/features/folder-nested.png" width="300" alt="The frontend folder nested inside the acme folder, one step further in, with its space acme-web under it">
 
 - New folder from the `folder-plus` button at the top of the list.
 - A folder head shows a colored tile, the name, a `+` for a new space in it, the count of its spaces and a fold arrow. Click the head to fold it.
 - Folded, the head still shows the most urgent agent state of its spaces (a spinner or a dot).
 - Drag a head to reorder folders. Dropped on a head inside another folder, it moves into that folder.
-- Right-click a head: color swatches, New space here, New folder here, Edit folder…, Delete folder… in red. Delete asks first (Deleting a folder, archived space or agent in [Mod settings](#settings) can turn that off).
+- Right-click a head: color swatches, New space here, New folder here, Start agent (or Stop agent while it runs) when the folder has an agent, Edit folder…, Delete folder… in red. Delete asks first (Deleting a folder, archived space or agent in [Mod settings](#settings) can turn that off).
 - Folders nest three levels deep: New folder here makes one inside, and Edit folder moves one. A folder inside another sits one step further in, folds with it, and its head counts the spaces of every folder inside it.
 - Edit folder:
   - Name.
@@ -67,7 +68,9 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
   - Environment file: the full path of a file of `KEY=value` lines, such as an `ANTHROPIC_API_KEY`, that the agents Restore starts in this folder and the first shell of a space its `+` or New space here opens read first. It may start from a path variable, as the start folder can. See [Environment files](#environment-files). A path that is not a readable file shows an error.
   - Color: the presets and grey, a `#rrggbb` field, and hue, saturation and lightness sliders, each track drawn in the colors it gives.
   - Restoring an agent's chat from the archive: as in Mod settings, resume it, or start a new one.
+  - Agent: None, or one of the agents of [Agent commands](#agent-commands) installed on the folder's machine, and your own. Once picked, Start the agent by itself: Never, When I open the folder, or When Herdr starts. See [Folder agents](#folder-agents).
   - Tab and Shift+Tab move between fields; Up, Down and Tab pick a completion.
+  - In a window too short for it, the fields scroll between the title and Save.
 - Delete a folder and its spaces go where the other folders' rules put them; the folders inside it move up into the one it sat in.
 - The folders live in `~/.config/herdr-kai/folders.json`, on each machine its own; a file at the old path `~/.config/herdr-space-folders.json` is moved there the first time the mods read it. If the old path is a link (to a dotfiles repo, say), its content is copied instead and the link is left alone, so point your link at the new path.
 
@@ -279,7 +282,18 @@ ANTHROPIC_API_KEY=sk-ant-***
 CLAUDE_CONFIG_DIR=$HOME/.claude-c
 ```
 
-`sh` reads it with `set -a`, so each line is exported, and `$HOME` and quotes work as in a shell. Restore reads it before each agent it starts in the folder, and a new space its `+`, New space here or `alt-shift-s` opens reads it in its first shell. A resumed chat keeps the values of its agent's `env` names it ran with, since its chat lives only there, so a `CLAUDE_CONFIG_DIR` in the file moves only new chats. Those values are known only on Linux, for a space archived since 2.0.0; for any other chat the file's values apply to the resume too. In a restored tab the values last while the agent runs: the tab's shell does not keep them once it quits. A name your shell's startup files set, such as an `ANTHROPIC_API_KEY` exported in `~/.bashrc`, wins in a new space, since the shell reads them after the file. Tabs Herdr opens later, spaces made from Herdr's own keys or palette, New worktree and Open worktree, and chats typed back after a recovery, do not read it. Only the path is saved, never the values, since the folders file is plain JSON. A file that is missing or cannot be read stops the restore or the new space with an error toast; a space with no agent restores without it.
+`sh` reads it with `set -a`, so each line is exported, and `$HOME` and quotes work as in a shell. Restore reads it before each agent it starts in the folder, as does the folder's own agent (see [Folder agents](#folder-agents)), and a new space its `+`, New space here or `alt-shift-s` opens reads it in its first shell. A resumed chat keeps the values of its agent's `env` names it ran with, since its chat lives only there, so a `CLAUDE_CONFIG_DIR` in the file moves only new chats. Those values are known only on Linux, for a space archived since 2.0.0; for any other chat the file's values apply to the resume too. In a restored tab the values last while the agent runs: the tab's shell does not keep them once it quits. A name your shell's startup files set, such as an `ANTHROPIC_API_KEY` exported in `~/.bashrc`, wins in a new space, since the shell reads them after the file. Tabs Herdr opens later, spaces made from Herdr's own keys or palette, New worktree and Open worktree, and chats typed back after a recovery, do not read it. Only the path is saved, never the values, since the folders file is plain JSON. A file that is missing or cannot be read stops the restore or the new space with an error toast; a space with no agent restores without it.
+
+### Folder agents
+
+A folder can name an agent in Edit folder: one of [Agent commands](#agent-commands), installed on the folder's machine, or one of your own. Its `fresh` command starts it, through your shell as any agent Herdr starts and after the folder's [environment file](#environment-files), in a new tab of one of the folder's spaces (the one in front if it is one), else in a new space of the folder.
+
+- Start agent in the folder's right-click menu starts it; while it runs, the item is Stop agent, which ends its terminal.
+- Start the agent by itself: Never (the default) leaves it to the menu; When I open the folder starts it the first time one of the folder's spaces comes in front after Herdr starts; When Herdr starts starts it once this computer's folders are read. A folder you never open costs nothing.
+- Agents start one at a time, 3 seconds after the last one's terminal showed. The agent's terminal is labelled `folders.agent=<folder id>`, so a running agent is never started twice, even after the mods reload, and one you stopped is not started by itself again until Herdr starts next.
+- The choice is stored as `agent` (the agent's id) and `agent_start` (`open` or `launch`) on the folder's entry in the folders file.
+
+For an agent on a local model, add one in Agent commands whose New chat command points at the model's server, such as `env OPENAI_BASE_URL=http://localhost:1234/v1 codex`, and pick it here. Loading the model is the server's own job: LM Studio, for one, loads a model on its first request and unloads it after an idle time when its server is set to.
 
 ### Agent commands
 
@@ -344,7 +358,7 @@ How often, or 0 for never, is Update check in [Mod settings](#settings), and whe
 
 | Path | Holds |
 | --- | --- |
-| `~/.config/herdr-kai/folders.json` | Folders, the folder each sits in, rules, colors, restore choices, archived spaces and path variables (`path_vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs, with no file left at the old path `~/.config/herdr-space-folders.json`, starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
+| `~/.config/herdr-kai/folders.json` | Folders, the folder each sits in, rules, colors, restore choices, folder agents, archived spaces and path variables (`path_vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs, with no file left at the old path `~/.config/herdr-space-folders.json`, starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
 | A folder's environment file, wherever Edit folder names it | `KEY=value` lines its restored agents and new spaces read first. See [Environment files](#environment-files). |
 | `~/.config/herdr-app/` (or `$XDG_CONFIG_HOME/herdr-app`) | The deployed mods and layout, `keys.json`, `settings.json` |
 | `~/.local/state/herdr-kai/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-kai`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |

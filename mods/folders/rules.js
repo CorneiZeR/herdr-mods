@@ -142,7 +142,7 @@ export const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]
  * @param {string | null} id
  * @returns {Promise<{ folder: string | null, fix: string }>}
  */
-async function startFolder(machine, id) {
+export async function startFolder(machine, id) {
   const f = folders(machine), path = id && f.list.find((x) => x.id === id)?.path;
   if (path) return { folder: (await expand(machine, path).catch(() => null)) ?? null, fix: "Fix it in Edit folder." };
 
@@ -173,20 +173,23 @@ export async function envFile(machine, id) {
 }
 
 // Herdr names no id back, so the sidebar gives the first space that appears on that machine its place (see `adopt` in `sidebar.js`).
+//  `start` adds to `space.new`: a folder's agent passes its `argv` (see `startAgent` in `autostart.js`). Gives whether it ran.
 /**
  * @param {string | null} machine
  * @param {string | null} id
+ * @param {Record<string, unknown>} [start]
  */
-export async function newSpaceIn(machine, id) {
+export async function newSpaceIn(machine, id, start = {}) {
   const { folder, fix } = await startFolder(machine, id);
   if (!folder || !(await isFolder(machine, folder))) {
     notify({ title: "Can't make a space there", body: folder ? `${folder} is not a folder. ${fix}` : `Its start folder could not be read${machine ? ` on ${machine}` : ""}.`, level: "error" });
-    return;
+    return false;
   }
   const file = await envFile(machine, id);
-  if (file === false) return;
+  if (file === false) return false;
 
   const argv = file ? { argv: shellArgv(await shellOf(machine), file) } : {};
   setShared("space-folders.new", { machine, id, before: spaces().map((s) => s.id), until: Date.now() + 60000 });
-  run("space.new", { machine: machine ?? "", folder, ...argv });
+  run("space.new", { machine: machine ?? "", folder, ...argv, ...start });
+  return true;
 }
