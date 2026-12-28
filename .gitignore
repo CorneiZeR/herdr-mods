@@ -17,3 +17,4 @@ jsconfig.json
 /mods/*/name.js
 /mods/*/tree.js
 /mods/*/colors.js
+/mods/*/hover.js
