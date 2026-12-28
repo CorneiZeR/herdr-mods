@@ -1,5 +1,5 @@
 name: Bug
-description: Something in folders, agent-list, toast-filter or the my-t3 layout does not work as it should.
+description: Something in the herdr-kai mods or layout does not work as it should.
 labels: [bug]
 body:
   - type: dropdown
@@ -8,10 +8,13 @@ body:
       label: Where
       multiple: true
       options:
-        - folders (Spaces list, folders, archive, updates)
+        - folders (Spaces list, folders, archive, Mod settings, updates)
         - agent-list (Agents list)
+        - inbox (the inbox in the sidebar)
+        - tab-bar, pane-head or new-tab (tabs, pane headers, the new tab menu)
+        - sidebar-head (the buttons at the top of the sidebar)
         - toast-filter (toasts, finish alerts)
-        - my-t3 layout or keys
+        - herdr-kai layout or keys
         - just deploy or install
     validations:
       required: true

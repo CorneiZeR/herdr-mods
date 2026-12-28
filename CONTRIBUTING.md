@@ -19,11 +19,13 @@ On every pull request:
 - **Docs build** (`ci.yml`): `just docs-build`, so a page that would break the site fails here and not after the merge.
 - **Conventional commits** (`commits.yml`): the title and every commit. The run's summary says what each would release.
 
+CodeRabbit also reviews every pull request, stacked ones included, as `.coderabbit.yaml` sets; its summary goes into its own comment, so the description stays as written. It is a GitHub app, not a workflow here, and none of the checks above wait for it.
+
 On `main`, `ci.yml` runs the mod checks again, `docs.yml` publishes the site and `release.yml` keeps the release pull request up to date. Dependabot bumps the pinned actions once a month, in one pull request.
 
 ## Commits and releases
 
-[release-please](https://github.com/googleapis/release-please) cuts the releases from the commits on `main`, so each commit, and a pull request's title, is a [conventional commit](https://www.conventionalcommits.org) with a scope: `type(scope): summary`, the scope a mod (`folders`, `agent-list`, `toast-filter`) or what else it changes (`readme`, `site`, `ci`).
+[release-please](https://github.com/googleapis/release-please) cuts the releases from the commits on `main`, so each commit, and a pull request's title, is a [conventional commit](https://www.conventionalcommits.org) with a scope: `type(scope): summary`, the scope a mod (`folders`, `agent-list`, `inbox`, `tab-bar`) or what else it changes (`readme`, `site`, `ci`).
 
 | Type | Release | Changelog |
 |---|---|---|
