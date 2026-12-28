@@ -416,7 +416,7 @@ const CASES = {
     host.layout = {};
     menu.input.type("new", cx);
     menu.input.emit("submit", cx);
-    expect("Typing filters the rows, and Enter takes the first left", actions.splice(0), [["space.new", undefined]]);
+    expect("Typing filters the rows, and Enter takes the first left: New space, made by the folders mod in the start folder, not by Herdr in the focused terminal's", actions.splice(0), [["folders.new", undefined]]);
 
     menu.input.type("", cx);
     menu.render().handlers.on_key_down({ key: "2", modifiers: { platform: true } }, cx);
@@ -1266,6 +1266,44 @@ const CASES = {
     const dialog = new EditDialog({ machine: null, fresh: true, overlay: "e" }, gpui.context());
     expect("A folder's restore choice names Mod settings as what leaving it unset means", gpui.text(dialog.view(t)).includes("Restoring an agent's chat from the archive | As in Mod settings | Resume the chat | Start a new chat"), true);
     expect("With no path variables named, the help does not offer them", gpui.text(dialog.view(t)).includes("Type {"), false);
+  },
+
+  async "new-space-start"() {
+    sharedState.set("space-folders", { "": { version: 4, list: [{ id: "f1", name: "work", folded: false }], folder_by_space: {}, archive: [], path_vars: { PROJECTS_DIR: "~/Projects" } } });
+    host.spaces = [];
+    host.panes = [{ pane: "p1", terminal: "t1", tab: "a", cwd: "/srv/other-project", focused: true }];
+    const folders = new Set([HOME, `${HOME}/Projects/web`]);
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "test") return { code: folders.has(args[1]) ? 0 : 1, stdout: "", stderr: "" };
+      return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
+    };
+    const { readSettings } = await import(FOLDERS + "handoff.js");
+    const { newSpaceIn } = await import(FOLDERS + "rules.js");
+    /** @param {Record<string, unknown>} settings @param {string | null} id */
+    const made = async (settings, id = null) => {
+      files.set(SETTINGS, JSON.stringify({ version: 2, ...settings }));
+      await readSettings();
+      await newSpaceIn(null, id);
+      return actions.splice(0);
+    };
+    expect("New space in no folder starts in home, not in the focused terminal's project", await made({}), [["space.new", { machine: "", folder: HOME }]]);
+    expect("The New space start folder of Mod settings fills its path variables", await made({ space_start: "{PROJECTS_DIR}/web" }), [["space.new", { machine: "", folder: `${HOME}/Projects/web` }]]);
+    expect("A folder with no start folder and no space starts there too", await made({ space_start: "{PROJECTS_DIR}/web" }, "f1"), [["space.new", { machine: "", folder: `${HOME}/Projects/web` }]]);
+    const before = notified.length;
+    expect("A start folder that is not there makes no space", await made({ space_start: "~/gone" }), []);
+    expect("and its toast says to fix it in Mod settings", notified.slice(before).map((toast) => toast.body), [`${HOME}/gone is not a folder. Fix New space start folder in Mod settings.`]);
+
+    const { dialog, cx } = await settingsDialog();
+    const field = dialog.numbers.space_start;
+    field.type("~/code", cx);
+    field.emit("blur", cx);
+    await cx.settle();
+    const typed = json(SETTINGS).space_start;
+    field.type("  ", cx);
+    field.emit("blur", cx);
+    await cx.settle();
+    expect("Mod settings saves a typed start folder and refuses a blank one with a note", [typed, json(SETTINGS).space_start, dialog.settingProblems.space_start], ["~/code", "~/code", "A folder, such as ~ or ~/code."]);
   },
 
   async "path-variables"() {

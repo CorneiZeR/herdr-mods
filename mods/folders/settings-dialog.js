@@ -1,5 +1,5 @@
 // The mods' Settings dialog: a list of sections at the left. Each section of `SETTINGS` shows its
-//  settings, a number one typed freely and a choice one picked, written to `SETTINGS_FILE`. Agent commands: every
+//  settings, a number or a folder one typed freely and a choice one picked, written to `SETTINGS_FILE`. Agent commands: every
 //  agent the mod knows with the commands that start, resume and continue its chats, and the user's changes and
 //  aliases, written to the user's `agents.json` over the stock one; a `find` lookup is a shell script, so it is
 //  edited in the file itself, whose folder Open the folder shows.
@@ -155,15 +155,15 @@ export class SettingsDialog {
     // One agent save at a time, each applied to the file as it is just before its write.
     /** @type {Promise<unknown>} */
     this.savingAgents = Promise.resolve();
-    // What each number field was last set to; only a text that differs is the person's own and saved.
+    // What each number or text field was last set to; only a text that differs is the person's own and saved.
     /** @type {Record<string, string>} */
     this.shownNumbers = {};
     this.search = InputState.new({ value: "", placeholder: "Search agents" });
     this.search.on("change", (_e, cx) => cx.notify());
     /** @type {Record<string, TextState>} */
-    this.numbers = Object.fromEntries(SETTINGS.filter((spec) => spec.unit).map((spec) => {
+    this.numbers = Object.fromEntries(SETTINGS.filter((spec) => spec.unit || spec.text).map((spec) => {
       this.shownNumbers[spec.key] = String(setting(spec.key));
-      const input = InputState.new({ value: this.shownNumbers[spec.key], placeholder: String(spec.default) });
+      const input = InputState.new({ value: this.shownNumbers[spec.key], placeholder: spec.text ?? String(spec.default) });
       input.on("submit", (_e, cx) => this.typeSetting(spec, cx));
       input.on("blur", (_e, cx) => this.typeSetting(spec, cx));
       input.on("change", (_e, cx) => {
@@ -225,7 +225,7 @@ export class SettingsDialog {
    */
   saveSetting(spec, value, cx, typing = false) {
     if (!settingTakes(spec, value)) {
-      this.settingProblems[spec.key] = `A whole or decimal number of ${unitName[spec.unit ?? ""]}, ${spec.min} or more.`;
+      this.settingProblems[spec.key] = spec.text ? "A folder, such as ~ or ~/code." : `A whole or decimal number of ${unitName[spec.unit ?? ""]}, ${spec.min} or more.`;
       cx.notify();
       return;
     }
@@ -256,7 +256,7 @@ export class SettingsDialog {
     const text = this.numbers[spec.key].value().trim();
     if (text === this.shownNumbers[spec.key] || (typing && text === "")) return;
 
-    this.saveSetting(spec, text === "" ? NaN : Number(text), cx, typing);
+    this.saveSetting(spec, spec.text ? text : text === "" ? NaN : Number(text), cx, typing);
   }
 
   // The agent `id` as the user's file and the stock one make it, an alias not yet filled in from its base.
@@ -500,10 +500,10 @@ export class SettingsDialog {
     /** @param {Setting} spec */
     const row = (spec) => {
       const value = setting(spec.key);
-      const input = spec.unit ? h_flex().gap(6).items_center()
-        .child(div().w(90).h(30).px(8).flex().items_center().rounded(8).border_1().border_color(t.input).bg(t.background)
+      const input = spec.unit || spec.text ? h_flex().gap(6).items_center()
+        .child(div().w(spec.text ? 200 : 90).h(30).px(8).flex().items_center().rounded(8).border_1().border_color(t.input).bg(t.background)
           .child(Input.new(this.numbers[spec.key]).w_full().text_size(12.5).text_color(t.foreground)))
-        .child(div().w(56).text_size(12).text_color(t.dim).child(unitName[spec.unit])) : null;
+        .when(Boolean(spec.unit), (el) => el.child(div().w(56).text_size(12).text_color(t.dim).child(unitName[spec.unit ?? ""]))) : null;
       return v_flex().gap(4)
         .child(h_flex().gap(10).items_end()
           .child(div().flex_1().min_w(0).child(choice(`setting-${spec.key}`, spec.label, spec.choices, value, (picked, cx) => this.saveSetting(spec, picked, cx))))

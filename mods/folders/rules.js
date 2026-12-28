@@ -2,6 +2,7 @@
 
 import { notify, run } from "herdr";
 import { agentSession } from "./sessions.js";
+import { setting } from "./handoff.js";
 import { expand, fillVars, folders, isFolder, localId, panes, pathVars, setShared, spaces } from "./store.js";
 
 /** @typedef {import("./types.js").Folder} Folder */
@@ -132,19 +133,23 @@ export async function agentStartFolder(machine, terminals) {
 export const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
 
 // Herdr's `space.new` starts a space without `folder` in the focused terminal's folder, whatever project that is,
-//  so a folder's space starts in its start folder, else where a space of that folder works, else in home.
+//  so a folder's space starts in its start folder, else where a space of that folder works, else, as a space in no
+//  folder, in the New space start folder of Mod settings (`space_start`, home unless set), filled and expanded on its
+//  machine. `fix` says where the person changes the folder it starts in.
 /**
  * @param {string | null} machine
  * @param {string | null} id
+ * @returns {Promise<{ folder: string | null, fix: string }>}
  */
 async function startFolder(machine, id) {
   const f = folders(machine), path = id && f.list.find((x) => x.id === id)?.path;
-  if (path) return expand(machine, path).catch(() => null);
+  if (path) return { folder: (await expand(machine, path).catch(() => null)) ?? null, fix: "Fix it in Edit folder." };
 
   const ps = panes(), member = id && spaces().find((s) => (s.machine ?? null) === machine && folderOf(s, f, ps) === id);
-  if (member) return place(member, ps);
+  if (member) return { folder: place(member, ps) ?? null, fix: "Fix it in Edit folder." };
 
-  return id || machine ? expand(machine, "~") : null;
+  const start = String(setting("space_start"));
+  return { folder: (await expand(machine, start).catch(() => null)) ?? null, fix: `Fix New space start folder in Mod settings${machine ? `, or make ${start} on ${machine}` : ""}.` };
 }
 
 // Herdr names no id back, so the sidebar gives the first space that appears on that machine its place (see `adopt` in `sidebar.js`).
@@ -153,11 +158,11 @@ async function startFolder(machine, id) {
  * @param {string | null} id
  */
 export async function newSpaceIn(machine, id) {
-  const folder = await startFolder(machine, id);
-  if (folder && !(await isFolder(machine, folder))) {
-    notify({ title: "Can't make a space there", body: `${folder} is not a folder. Fix it in Edit folder.`, level: "error" });
+  const { folder, fix } = await startFolder(machine, id);
+  if (!folder || !(await isFolder(machine, folder))) {
+    notify({ title: "Can't make a space there", body: folder ? `${folder} is not a folder. ${fix}` : `Its start folder could not be read${machine ? ` on ${machine}` : ""}.`, level: "error" });
     return;
   }
   setShared("space-folders.new", { machine, id, before: spaces().map((s) => s.id), until: Date.now() + 60000 });
-  run("space.new", { machine: machine ?? "", ...(folder ? { folder } : {}) });
+  run("space.new", { machine: machine ?? "", folder });
 }
