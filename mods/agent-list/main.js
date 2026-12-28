@@ -450,7 +450,7 @@ export default class Agents extends View {
         .on_hover(glow(`pin-${a.address}`)).when(this.hot === `pin-${a.address}`, unlit(`pin-${a.address}`))
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          // Reordering can move the row without a pointer-leave event.
+          // A press keeps Herdr from reporting the pointer leaving (hover.js).
           this.hovered = this.hot = null;
           this.setPins(isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
           cx.notify();
