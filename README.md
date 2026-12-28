@@ -172,7 +172,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 <!-- --8<-- [start:configuration] -->
 ### Settings
 
-<img src="docs/features/settings.png" width="400" alt="Mod settings at its Agents section: Finished agent toast, Finished agent wait, Restored agent tab and Chat recovery wait, each with its presets and a field for any number">
+<img src="docs/features/settings.png" width="400" alt="Mod settings at its Agents section: Finished agent toast, Finished agent wait, Restored agent tab, Chat recovery wait and Agent count in the heading, each with its presets and the waits with a field for any number">
 <img src="docs/features/settings-spaces.png" width="400" alt="Mod settings at its Spaces section: Agent state on spaces, Git on spaces, Deleting a folder, archived space or agent and Git refresh">
 
 The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. Everything is saved to `~/.config/herdr-kai/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
