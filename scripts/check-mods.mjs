@@ -1841,6 +1841,35 @@ const CASES = {
     list.changed = { t1: { s: "blocked", at: Date.now() - 5 * 3600000 } };
     expect("An entry stored before `since` was kept keeps its time on the row", gpui.text(gpui.byId(list.draw(cx), "when-t1")), "5h");
   },
+
+  async "agent-waiting-folder"() {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    const agent = (/** @type {string} */ address, /** @type {string} */ space) => ({ address, space, space_name: `${space}-name`, status: "idle", app: "claude-code", tab: `c-${address}`, seq: 1 });
+    host.agents = [agent("t1", "s1"), agent("t2", "s1"), agent("t3", "s2")];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    host.layout = {};
+    sharedState.set("space.folders", { order: ["work", "home"], of: { s1: "work", s2: "home" } });
+    sharedState.set("agents.sort", "folder");
+    sharedState.set("agents.pins", []);
+    sharedState.set("agents.waiting", { t2: Date.now() - 2 * 3600000 });
+    const list = Object.create(Agents.prototype);
+    // Waiting opened by hand, home folded: both keys must outlive `prune`.
+    Object.assign(list, { listed: new Map(), folded: { waiting: false, "fo-home": true, gone: true }, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    const root = list.draw(gpui.context());
+    // Each row under the group header drawn above it.
+    /** @type {Record<string, string[]>} */
+    const under = {};
+    let head = "";
+    for (const element of gpui.walk(root)) {
+      const id = element.props?.id ?? "";
+      if (/^(fo-|waiting$|pinned$)/.test(id)) under[(head = id)] = [];
+      else if (/^ag-/.test(id) && head) under[head].push(id.slice(3));
+    }
+    expect("Grouped by folder, a waiting agent leaves its folder's group for Waiting at the bottom, comes last in the agent order, and the fold keys of both stay",
+      [under, host.order, list.folded], [{ "fo-work": ["t1"], "fo-home": [], waiting: ["t2"] }, ["t1", "t3", "t2"], { waiting: false, "fo-home": true }]);
+    expect("Grouped by folder, a waiting row names its space and counts from the mark", [gpui.text(gpui.byId(root, "ag-t2")).includes("s1-name"), gpui.text(gpui.byId(root, "when-t2"))], [true, "2h"]);
+  },
 };
 
 const only = process.argv[2];
