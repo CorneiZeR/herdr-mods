@@ -30,6 +30,10 @@ const SORTS = [
   { id: "folder", label: "Grouped by folder", icon: "folder" },
   { id: "recent", label: "Recent activity", icon: "mods/agent-list/history.svg" },
 ];
+// How long a pinned terminal may run no agent before its pin goes (see prune).
+const PIN_GRACE = 2000;
+/** @param {Terminal} k */
+const isAgent = (k) => k.status != null || Boolean(k.program?.agent);
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
 // Grouped views keep the agents' own order inside a group unless this is on; then a group reads by priority too.
 const innerPriority = () => shared("agents.sort.inner") === "priority";
@@ -197,6 +201,11 @@ export default class Agents extends View {
     /** @type {Set<string>} */
     this.active = new Set();
     this.backgroundRead = false;
+    // Pinned terminals running no agent, and since when (ms): see prune.
+    /** @type {Record<string, number>} */
+    this.agentless = {};
+    /** @type {{ cancel(): void } | null} */
+    this.pinCheck = null;
   }
 
   // What runs behind each agent whose provider reads it from the screen.
@@ -370,13 +379,26 @@ export default class Agents extends View {
 
   // Drops pins and fold choices of agents that ended. Only for machines the list has heard from:
   // right after a start, or while a machine connects, its agents aren't listed yet.
-  /** @param {Terminal[]} all */
-  prune(all) {
+  // A pin is the agent's, not its terminal's: once its terminal has run no agent for PIN_GRACE (the agent quit to its
+  //  shell), the pin goes, so the next agent started in that terminal starts unpinned. Herdr tells no chat id, so this
+  //  goes by an agent running there, whichever agent it is; the grace rides out a moment when one isn't listed yet.
+  //  Returns whether a pin is waiting out its grace, for the list to look again when it ends.
+  /**
+   * @param {Terminal[]} all
+   * @param {Set<string>} running the addresses with an agent in them now
+   * @param {number} now
+   */
+  prune(all, running, now) {
     /** @param {string} addr */
     const machine = (addr) => (addr.includes("/") ? addr.split("/")[0] : "");
     const heard = new Set(all.map((k) => machine(k.address)));
     const live = new Set(all.filter((k) => k.state === "live").map((k) => k.address));
-    const kept = this.pins.filter((p) => !heard.has(machine(p)) || live.has(p));
+    this.agentless ??= {};
+    // Taken before a new agent's start can clear it: an agent started there after the grace still finds the pin gone.
+    const quit = new Set(this.pins.filter((p) => now - (this.agentless?.[p] ?? now) >= PIN_GRACE));
+    for (const p of Object.keys(this.agentless)) if (running.has(p) || quit.has(p) || !this.pins.includes(p)) delete this.agentless[p];
+    for (const p of this.pins) if (live.has(p) && !running.has(p) && !quit.has(p)) this.agentless[p] ??= now;
+    const kept = this.pins.filter((p) => !heard.has(machine(p)) || (live.has(p) && !quit.has(p)));
     if (kept.length !== this.pins.length) this.setPins(kept);
     const unmarked = Object.keys(continueMarks()).filter((p) => heard.has(machine(p)) && !live.has(p));
     if (unmarked.length) this.dropContinue(unmarked);
@@ -386,6 +408,7 @@ export default class Agents extends View {
     const ended = Object.keys(this.folded).filter((k) => !/^(sp-|fo-|sec-|rec-|pinned$|waiting$)/.test(k) && heard.has(machine(k)) && !live.has(k));
     for (const k of ended) delete this.folded[k];
     if (ended.length) localStorage.setItem("folded", JSON.stringify(this.folded));
+    return Object.keys(this.agentless).length > 0;
   }
 
   /** @param {Agent} a */
@@ -665,7 +688,8 @@ export default class Agents extends View {
     const recentOf = (a) => (activeNow(a) ? 0 : now - activeAt(a) < 3600000 ? 1 : activeAt(a) >= midnight ? 2 : 3);
     // By section first, so a stamp ahead of this clock (another machine's) cannot split one.
     if (byRecent) list = [...list].sort((x, y) => recentOf(x) - recentOf(y) || activeAt(y) - activeAt(x) || y.seq - x.seq);
-    this.prune(all);
+    const pinWait = this.prune(all, new Set([...this.listed.keys(), ...all.filter(isAgent).map((k) => k.address)]), now);
+    if (pinWait && !this.pinCheck) this.pinCheck = cx.timer.after(PIN_GRACE, (cx) => { this.pinCheck = null; cx.notify(); });
     // Waiting wins over a pin: a mark set to put the agent out of the way.
     const waits = this.waiting;
     /** @param {Agent} a */
