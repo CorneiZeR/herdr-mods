@@ -2320,6 +2320,19 @@ const CASES = {
     click(dialog.view(t), "variable-save", cx);
     expect("A variable already in the file with the very value typed, as a retried save leaves it, is saved with no toast", [(await written()).vars.SAME, notified.length], ["/same", toasts]);
 
+    dialog.editVariable("SAME", cx);
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, SAME: "/edited" } }));
+    dialog.variableFolder.set_value("/edited");
+    click(dialog.view(t), "variable-save", cx);
+    expect("An edit the file already holds, as a retried save leaves it, is saved with no toast", [(await written()).vars.SAME, notified.length], ["/edited", toasts]);
+
+    dialog.editVariable("SAME", cx);
+    const { SAME: _same, ...withoutSame } = json(FOLDERS_FILE).path_vars;
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...withoutSame, RENAMED: "/edited" } }));
+    dialog.variableName.set_value("RENAMED");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A rename the file already holds, as a retried save leaves it, is saved with no toast", [(await written()).vars.RENAMED, Object.hasOwn((await written()).vars, "SAME"), notified.length], ["/edited", false, toasts]);
+
     files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, NUMBER: 1 } }));
     sharedState.set("space-folders", { "": json(FOLDERS_FILE) });
     dialog.editVariable(null, cx);
@@ -2358,6 +2371,20 @@ const CASES = {
     click(dialog.view(t), "variable-delete-confirm", cx);
     expect("A delete confirmed after the variable's uses changed in the file is not done, and a toast says so", [(await written()).vars.FIRST, notified.at(-1)?.title, notified.at(-1)?.body],
       ["/theirs", "Variable not deleted", "{FIRST} changed in ~/.config/herdr-kai/folders.json since you were asked, so it was kept; delete it again."]);
+
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], path: "/elsewhere" }] }));
+    dialog.editVariable("FIRST", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, FIRST: "/moved" } }));
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A delete confirmed after the variable's folder changed in the file is not done, and a toast says so", [(await written()).vars.FIRST, notified.at(-1)?.body],
+      ["/moved", "{FIRST} changed in ~/.config/herdr-kai/folders.json since you were asked, so it was kept; delete it again."]);
+
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, LONE: "/srv/c,d" } }));
+    dialog.editVariable("LONE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A variable whose folder holds a comma is deleted when no rule uses it", Object.hasOwn((await written()).vars, "LONE"), false);
 
     handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`DEEP${i}`, i ? `{DEEP${i - 1}}/d` : "/d"])) } }));
     expect("A variable nested past the limit is refused as too deep, not as a loop", refused("JOB", "{DEEP8}/x"), "{JOB} goes through more than 8 variables, so it has no folder.");

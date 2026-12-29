@@ -945,7 +945,9 @@ export class SettingsDialog {
     /** @param {import("./types.js").Folders} data */
     const change = (data) => {
       kept = null;
-      if (old && data.path_vars?.[old] !== editing.opened) kept = `{${old}} changed in ${file} since you opened it, so it was kept as it is there.`;
+      // A retried write whose first answer was lost finds its own change there, not a hand edit.
+      const stored = data.path_vars?.[name] === value && (name === old || !Object.hasOwn(data.path_vars ?? {}, old ?? ""));
+      if (old && !stored && data.path_vars?.[old] !== editing.opened) kept = `{${old}} changed in ${file} since you opened it, so it was kept as it is there.`;
       else if (name !== old && Object.hasOwn(pathVars(data), name) && data.path_vars?.[name] !== value) kept = `{${name}} is already in ${file}, so it was kept as it is there.`;
       if (kept) return data;
 
