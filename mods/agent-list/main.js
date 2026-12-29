@@ -9,6 +9,7 @@ import { namer } from "./name.js";
 import { descendants, kidStatus, kidTree, ownStatus, subAgents, treeStatus } from "./tree.js";
 import { BUSY, busyAgents, recordFailures, spaceFolders } from "./handoff.js";
 import { alpha } from "./color.js";
+import { inside } from "./hover.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {Record<string, import("gpui-kit").Color>} Theme */
@@ -384,6 +385,9 @@ export default class Agents extends View {
       else if (this.hot === id) this.hot = null;
       cx.notify();
     };
+    // A lit button lets go as a hovered row does (hover.js).
+    /** @type {(id: string) => <E extends import("gpui-kit").Element>(el: E) => E} */
+    const unlit = (id) => (el) => el.on_window_mouse_move((e, cx) => { if (!inside(e)) glow(id)(false, cx); });
     /** @param {string} id */
     const lit = (id) => (this.hot === id ? t.foreground : t.dim);
     // As the shipped agents list: a parent's fold arrow, and folded, the count. Dim: the row's status
@@ -406,7 +410,7 @@ export default class Agents extends View {
         .text_size(11)
         .role("button").accessibility_label(open ? "Collapse sub-agents" : "Expand sub-agents")
         .text_color(lit(id))
-        .on_hover(glow(id))
+        .on_hover(glow(id)).when(this.hot === id, unlit(id))
         .on_click((_e, cx) => {
           cx.stop_propagation();
           this.toggleFold(a.address, cx);
@@ -443,10 +447,10 @@ export default class Agents extends View {
         .size(20).flex_none().flex().items_center().justify_center()
         .rounded(4)
         .accessibility_label(isPinned ? "Unpin" : "Pin")
-        .on_hover(glow(`pin-${a.address}`))
+        .on_hover(glow(`pin-${a.address}`)).when(this.hot === `pin-${a.address}`, unlit(`pin-${a.address}`))
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          // Reordering can move the row without a pointer-leave event.
+          // A press keeps Herdr from reporting the pointer leaving (hover.js).
           this.hovered = this.hot = null;
           this.setPins(isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
           cx.notify();
@@ -478,6 +482,11 @@ export default class Agents extends View {
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
         })
+        .when(this.hovered === a.address, (el) => el.on_window_mouse_move((e, cx) => {
+          if (inside(e) || this.hovered !== a.address) return;
+          this.hovered = null;
+          cx.notify();
+        }))
         // agent.focus, not pane.focus: in tabs it focuses the pane, and it picks what the agent view shows.
         .on_click(() => run("agent.focus", { terminal: a.address }))
         .child(h_flex().id(`agent-fold-${a.address}`).size(18).flex_none().items_center().justify_center()

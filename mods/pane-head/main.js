@@ -9,6 +9,7 @@ import { h_flex } from "gpui-base";
 import { panes, terminals, agents, props, run, theme, home, layout } from "herdr";
 import { namer } from "./name.js";
 import { ownStatus, subAgents, treeStatus } from "./tree.js";
+import { inside } from "./hover.js";
 
 /** @typedef {{ id?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
 // Herdr's `theme()` names every color as a plain string; each one is a `#rrggbb` or `#rrggbbaa` value.
@@ -95,6 +96,11 @@ export default class PaneHead extends View {
       .items_center()
       .text_size(13)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
+      .when(this.hovered, (el) => el.on_window_mouse_move((e, cx) => {
+        if (inside(e)) return;
+        this.hovered = false;
+        cx.notify();
+      }))
       .on_click(() => run("pane.focus", { pane }))
       .when(pic != null, (el) => el.child(/** @type {import("gpui-kit").Element} */ (pic)))
       .child(div().flex_none().truncate().max_w(260).text_size(13).font_medium().text_color(p.focused ? t.foreground : t.muted).child(name))

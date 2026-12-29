@@ -8,6 +8,7 @@ import { v_flex, h_flex, Popover, InputState, Input } from "gpui-base";
 import { agents, terminals, panes, spaces, focused, run, hc, notify, theme, shared, setShared, setAgentOrder, nextCommand, settings, layout } from "herdr";
 import { namer } from "./name.js";
 import { MARK } from "./colors.js";
+import { inside } from "./hover.js";
 import { kidStatus, descendants, ownStatus, subAgents, treeStatus } from "./tree.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
@@ -311,6 +312,9 @@ export default class Inbox extends View {
       else if (this.hot === id) this.hot = null;
       cx.notify();
     };
+    // A lit button lets go as a hovered row does (hover.js).
+    /** @type {(id: string, leave?: (on: boolean, cx: Context) => void) => <E extends import("gpui-kit").Element>(el: E) => E} */
+    const unlit = (id, leave = glow(id)) => (el) => el.on_window_mouse_move((e, cx) => { if (!inside(e)) leave(false, cx); });
     /** @type {(id: string, color: import("gpui-kit").Color) => import("gpui-kit").Color} */
     const lit = (id, color) => (this.hot === id ? t.foreground : color);
     // A space's avatar, in the colours every space mark takes (colors.js).
@@ -461,7 +465,8 @@ export default class Inbox extends View {
         if (this.sweep?.moved) return sweepTo(a, cx);
         const s = sectionOf(a);
         aim(s === "pinned" ? pinNear(a, (e.local_position?.y ?? 0) < (e.bounds?.height ?? 0) / 2) : s === "working" ? null : { section: s }, cx);
-      });
+      })
+      .when(this.hovered === a.address, (el) => el.on_window_mouse_move((e, cx) => { if (!inside(e)) hover(a)(false, cx); }));
     // A drag's or sweep's release doesn't also click the row or button it ends on.
     const justDropped = () => this.drag?.moved || this.sweep?.moved || Date.now() - (this.dropped ?? 0) < 250;
     /** @type {(a: Agent) => () => void} */
@@ -544,7 +549,7 @@ export default class Inbox extends View {
         : swept(a) ? badge("settle")
         : offer
         ? h_flex().id(id).h(20).px(6).gap(4).flex_none().items_center().rounded(6)
-          .text_size(12).text_color(lit(id, t.muted)).on_hover(glow(id))
+          .text_size(12).text_color(lit(id, t.muted)).on_hover(glow(id)).when(this.hot === id, unlit(id))
           .role("button").accessibility_label("Settle")
           .on_mouse_down("left", sweepFrom("settle", a))
           .on_click((_e, cx) => {
@@ -552,7 +557,7 @@ export default class Inbox extends View {
             if (justDropped()) return;
             // A click is no sweep. Its release stops here, so the sidebar's mouse-up won't end the one the press began.
             this.sweep = null;
-            // The card moves away without a pointer-leave event.
+            // A press keeps Herdr from reporting the pointer leaving (hover.js).
             this.hovered = null;
             settle([a], cx);
             cx.notify();
@@ -593,7 +598,7 @@ export default class Inbox extends View {
       const on = a.focused, over = !dragging && !this.sweep?.moved && this.hovered === a.address, bright = on || over || ghost || swept(a);
       const pic = icon(a.program, 14, t.dim);
       const undo = h_flex().id(`unsettle-${a.address}`).size(20).flex_none().items_center().justify_center().rounded(4)
-        .on_hover(glow(`unsettle-${a.address}`))
+        .on_hover(glow(`unsettle-${a.address}`)).when(this.hot === `unsettle-${a.address}`, unlit(`unsettle-${a.address}`))
         .role("button").accessibility_label("Unsettle")
         .on_mouse_down("left", sweepFrom("unsettle", a))
         .on_click((_e, cx) => {
@@ -675,11 +680,14 @@ export default class Inbox extends View {
       // tab.new shows the new tab; go back to where the person was.
       if (spaceNow && tabNow) { run("space.select", { id: spaceNow.id }); run("tab.select", { id: tabNow }); }
     };
+    /** @type {(on: boolean, cx: Context) => void} */
+    const clearHover = (on, cx) => {
+      if (this.clearing) unask(on ? 0 : 400, cx);
+      glow("settled-clear")(on, cx);
+    };
     const clearButton = doomed.length > 0 && h_flex().id("settled-clear").h(20).px(6).flex_none().items_center().rounded(4)
-      .text_color(this.clearing ? t.blocked : lit("settled-clear", t.dim)).on_hover((on, cx) => {
-        if (this.clearing) unask(on ? 0 : 400, cx);
-        glow("settled-clear")(on, cx);
-      })
+      .text_color(this.clearing ? t.blocked : lit("settled-clear", t.dim)).on_hover(clearHover)
+      .when(this.hot === "settled-clear", unlit("settled-clear", clearHover))
       .role("button").accessibility_label(this.clearing ? `Close ${doomed.length} settled agents` : "Clear settled agents")
       .on_click((e, cx) => {
         cx.stop_propagation();
@@ -713,7 +721,7 @@ export default class Inbox extends View {
     // T3's top row: search on the left, then the space filter, new space and new tab.
     /** @type {(id: string, label: string, icon: string, fn: () => void) => Element} */
     const tool = (id, label, icon, fn) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6)
-      .hover((s) => s.bg(t.hover)).on_hover(glow(id))
+      .hover((s) => s.bg(t.hover)).on_hover(glow(id)).when(this.hot === id, unlit(id))
       .role("button").accessibility_label(label).on_click(fn)
       .child(svg(`mods/workspace-chrome/${icon}.svg`).size(14).text_color(lit(id, t.dim)));
     // The filter shows what it filters to: one avatar, two overlapping, or the plain filter icon.
@@ -743,7 +751,7 @@ export default class Inbox extends View {
         cx.notify();
       })
       .trigger(h_flex().id("inbox-scope").size(26).flex_none().items_center().justify_center().rounded(6)
-        .hover((s) => s.bg(t.hover)).on_hover(glow("inbox-scope"))
+        .hover((s) => s.bg(t.hover)).on_hover(glow("inbox-scope")).when(this.hot === "inbox-scope", unlit("inbox-scope"))
         .role("button").accessibility_label(scoped.length ? `Filter by space: ${scoped.map((s) => s.name).join(", ")}` : "Filter by space")
         .child(scoped.length > 1
           ? h_flex().children(scoped.slice(0, 2).map((s, i) => avatar(s.id, s.name, 14).when(i > 0, (el) => el.ml(-6))))
@@ -761,7 +769,7 @@ export default class Inbox extends View {
     // Right edge as the brand bar's above (pr 10), so the two rows of icons line up.
     const top = h_flex().id("inbox-top").h(32).pl(8).pr(10).gap(2).flex_none().items_center()
       .child(h_flex().id("inbox-search").flex_1().h(26).px(10).gap(8).items_center().rounded(6)
-        .text_color(lit("inbox-search", t.dim)).hover((s) => s.bg(t.hover)).on_hover(glow("inbox-search"))
+        .text_color(lit("inbox-search", t.dim)).hover((s) => s.bg(t.hover)).on_hover(glow("inbox-search")).when(this.hot === "inbox-search", unlit("inbox-search"))
         .role("button").accessibility_label("Search").on_click(() => run("mod.open", { name: "picker" }))
         .child(svg("mods/workspace-chrome/search.svg").size(14).flex_none().text_color(lit("inbox-search", t.dim)))
         .child(div().child("Search")))

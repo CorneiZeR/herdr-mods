@@ -338,7 +338,7 @@ The folders file, `settings.json` and your `agents.json` carry a `version`. When
 <!-- --8<-- [start:install] -->
 ## Requirements
 
-- The Herdr desktop app with its `herdr-app` CLI. Tested with `herdr-app 0.1.21`; held finish alerts need `herdr-app 0.1.16`, whose layouts name their toast mod; on older versions alerts stay immediate.
+- The Herdr desktop app with its `herdr-app` CLI. Supported: `herdr-app 0.1.18` and newer; `just deploy` and Update stop on an older one before copying anything. Tested with `herdr-app 0.1.21`.
 - [`just`](https://github.com/casey/just) and [`jq`](https://jqlang.org).
 - Only for `just lint`: Node with `npm`. It installs the `typescript` that `package.json` pins and type checks every mod against the `herdr` and `gpui-kit` declarations of the installed Herdr. `just install` sets up the type checker and, through [`pre-commit`](https://pre-commit.com), a git hook that runs it before every commit.
 
@@ -355,7 +355,7 @@ just deploy
 herdr-app do layout.switch --name herdr-kai
 ```
 
-`just deploy` loads each mod once with `herdr-app check`, copies the mods and the layout into the app's folder (its path is under [Configuration](#configuration)) and merges `keys.json` into the app's `keys.json` and, on the Herdr version held finish alerts need and unless you set your own done sound, `settings.json` into the app's `settings.json`. A running app picks up a deployed mod at once, with no restart. Run `just deploy` again after a `git pull` to update.
+`just deploy` loads each mod once with `herdr-app check`, copies the mods and the layout into the app's folder (its path is under [Configuration](#configuration)) and merges `keys.json` into the app's `keys.json` and, unless you set your own done sound, `settings.json` into the app's `settings.json`. A running app picks up a deployed mod at once, with no restart. Run `just deploy` again after a `git pull` to update.
 
 Coming from 2.x, whose layout was `my-t3` on top of the herdr-t3 mods, `just deploy` (and so Update) moves you over once: the keys you added to `layout:my-t3` are copied into `layout:herdr-kai` with `t3-chrome.`, `t3-tabs.` and `t3-inbox.` commands renamed, the sizes, theme and hidden parts you set on the old layout come along, the inbox keeps its order, its space filter and which shelves you opened, and the app switches to `herdr-kai`. That happens on the first deploy only, so after `herdr-app do layout.switch --name my-t3` you stay on `my-t3`: the old layout, its keys and the `t3-*` mods stay where they were. Not carried over: a change you made by hand to `~/.config/herdr-app/layouts/my-t3.json`, and keys outside `layout:my-t3` that send a `t3-*` command. Tabs, pane headers and inbox cards now name an agent the way the agents list does, so a name can read differently than on `my-t3`.
 
