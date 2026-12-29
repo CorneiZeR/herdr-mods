@@ -3084,6 +3084,52 @@ const CASES = {
     expect("Under Priority the check mark is dim too", mark?.props.text_color, "theme.dim");
   },
 
+  async "waiting-follows-agent"() {
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    /** @param {string} address @param {string} [app] */
+    const agent = (address, app = "claude-code") => ({ address, space: "s1", space_name: "s1", status: "idle", app, tab: `c-${address}`, seq: 1 });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    sharedState.set("agents.sort", "priority");
+    sharedState.set("agents.pins", []);
+    const list = Object.create(Agents.prototype);
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
+    const cx = gpui.context();
+    const marked = () => Object.keys(sharedState.get("agents.waiting") ?? {}).sort();
+    /** Draws the list after `ms` more, its terminal t1 running `app` (null: back to its shell). @param {number} ms @param {string | null} app */
+    const after = (ms, app) => {
+      shift += ms;
+      host.agents = [...(app ? [agent("t1", app)] : []), agent("t2")];
+      host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "live" }];
+      list.draw(cx);
+    };
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    after(0, "claude-code");
+    after(1000, null);
+    expect("An agent marked Waiting that just quit to its shell keeps its mark for a moment", marked(), ["t1", "t2"]);
+    after(1000, "codex");
+    after(5000, "codex");
+    expect("An agent back in its terminal within the moment keeps the mark, whichever agent it is", marked(), ["t1", "t2"]);
+
+    after(0, null);
+    const timer = cx.timers.find((t) => !t.cancelled);
+    shift += 2000;
+    const notified = cx.notified;
+    cx.fireTimers();
+    expect("The list draws again when the moment ends, with no other change to draw it", [timer?.ms, cx.notified - notified], [2000, 1]);
+    list.draw(cx);
+    expect("A terminal left without an agent for the moment loses its mark, the other agent's mark stays", marked(), ["t2"]);
+    after(1000, "opencode");
+    expect("The next agent started in that terminal is not waiting", marked(), ["t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    after(0, null);
+    after(3000, "claude-code");
+    expect("An agent started after the moment, with nothing drawn in between, finds the mark gone", marked(), ["t2"]);
+    sharedState.set("agents.waiting", {});
+    shift = 0;
+  },
+
   async "agent-waiting"() {
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const { default: Agents } = await import("../mods/agent-list/main.js");
