@@ -26,6 +26,10 @@ const SORTS = [
   { id: "grouped", label: "Grouped by space", icon: "layers" },
   { id: "folder", label: "Grouped by folder", icon: "folder" },
 ];
+// How long a pinned terminal may run no agent before its pin goes (see prune).
+const PIN_GRACE = 2000;
+/** @param {Terminal} k */
+const isAgent = (k) => k.status != null || Boolean(k.program?.agent);
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
 // Off the whole numbers, so each stored `sec-<rank>` fold stays on its section.
 const BACKGROUND = 1.5;
@@ -98,6 +102,11 @@ export default class Agents extends View {
     // Each agent's last state and when it changed (ms), kept across restarts.
     /** @type {Record<string, { s: string | null, at: number }>} */
     this.changed = readLocal("changed", {});
+    // Pinned terminals running no agent, and since when (ms): see prune.
+    /** @type {Record<string, number>} */
+    this.agentless = {};
+    /** @type {{ cancel(): void } | null} */
+    this.pinCheck = null;
   }
 
   // What runs behind each agent whose provider reads it from the screen.
@@ -180,18 +189,32 @@ export default class Agents extends View {
 
   // Drops pins and fold choices of agents that ended. Only for machines the list has heard from:
   // right after a start, or while a machine connects, its agents aren't listed yet.
-  /** @param {Terminal[]} all */
-  prune(all) {
+  // A pin is the agent's, not its terminal's: once its terminal has run no agent for PIN_GRACE (the agent quit to its
+  //  shell), the pin goes, so the next agent started in that terminal starts unpinned. Herdr tells no chat id, so this
+  //  goes by an agent running there, whichever agent it is; the grace rides out a moment when one isn't listed yet.
+  //  Returns whether a pin is waiting out its grace, for the list to look again when it ends.
+  /**
+   * @param {Terminal[]} all
+   * @param {Set<string>} running the addresses with an agent in them now
+   * @param {number} now
+   */
+  prune(all, running, now) {
     /** @param {string} addr */
     const machine = (addr) => (addr.includes("/") ? addr.split("/")[0] : "");
     const heard = new Set(all.map((k) => machine(k.address)));
     const live = new Set(all.filter((k) => k.state === "live").map((k) => k.address));
-    const kept = this.pins.filter((p) => !heard.has(machine(p)) || live.has(p));
+    this.agentless ??= {};
+    // Taken before a new agent's start can clear it: an agent started there after the grace still finds the pin gone.
+    const quit = new Set(this.pins.filter((p) => now - (this.agentless?.[p] ?? now) >= PIN_GRACE));
+    for (const p of Object.keys(this.agentless)) if (running.has(p) || quit.has(p) || !this.pins.includes(p)) delete this.agentless[p];
+    for (const p of this.pins) if (live.has(p) && !running.has(p) && !quit.has(p)) this.agentless[p] ??= now;
+    const kept = this.pins.filter((p) => !heard.has(machine(p)) || (live.has(p) && !quit.has(p)));
     if (kept.length !== this.pins.length) this.setPins(kept);
     // Group headers (sp-…, fo-…, sec-…, pinned) fold under the same store; only agents' entries end.
     const ended = Object.keys(this.folded).filter((k) => !/^(sp-|fo-|sec-|pinned$)/.test(k) && heard.has(machine(k)) && !live.has(k));
     for (const k of ended) delete this.folded[k];
     if (ended.length) localStorage.setItem("folded", JSON.stringify(this.folded));
+    return Object.keys(this.agentless).length > 0;
   }
 
   /** @param {Agent} a */
@@ -352,7 +375,8 @@ export default class Agents extends View {
     /** @param {Agent} a */
     const rankOf = (a) => urgency.get(a.address) ?? 0;
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
-    this.prune(all);
+    const waiting = this.prune(all, new Set([...this.listed.keys(), ...all.filter(isAgent).map((k) => k.address)]), now);
+    if (waiting && !this.pinCheck) this.pinCheck = cx.timer.after(PIN_GRACE, (cx) => { this.pinCheck = null; cx.notify(); });
     const pinned = this.pins.map((p) => list.find((a) => a.address === p)).filter((a) => a !== undefined);
     let rest = list.filter((a) => !this.pins.includes(a.address));
     // By folder the groups reorder the agents, so the order next and prev walk is taken after them.

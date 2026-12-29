@@ -1428,6 +1428,50 @@ const CASES = {
     expect("A row grouped by folder names its space", gpui.text(root).includes("s1"), true);
   },
 
+  async "pin-follows-agent"() {
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    /** @param {string} address @param {string} [app] */
+    const agent = (address, app = "claude-code") => ({ address, space: "s1", space_name: "s1", status: "idle", app, tab: `c-${address}`, seq: 1 });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    sharedState.set("agents.sort", "priority");
+    const list = Object.create(Agents.prototype);
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    const cx = gpui.context();
+    const pinned = () => sharedState.get("agents.pins");
+    /** Draws the list after `ms` more, its terminal t1 running `app` (null: back to its shell). @param {number} ms @param {string | null} app */
+    const after = (ms, app) => {
+      shift += ms;
+      host.agents = [...(app ? [agent("t1", app)] : []), agent("t2")];
+      host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "live" }];
+      list.draw(cx);
+    };
+
+    sharedState.set("agents.pins", ["t1", "t2"]);
+    after(0, "claude-code");
+    after(1000, null);
+    expect("A pinned agent that just quit to its shell keeps its pin for a moment", pinned(), ["t1", "t2"]);
+    after(1000, "codex");
+    after(5000, "codex");
+    expect("An agent back in its terminal within the moment keeps the pin, whichever agent it is", pinned(), ["t1", "t2"]);
+
+    after(0, null);
+    const timer = cx.timers.find((t) => !t.cancelled);
+    shift += 2000;
+    const notified = cx.notified;
+    cx.fireTimers();
+    expect("The list draws again when the moment ends, with no other change to draw it", [timer?.ms, cx.notified - notified], [2000, 1]);
+    list.draw(cx);
+    expect("A terminal left without an agent for the moment loses its pin, the other agent's pin stays", pinned(), ["t2"]);
+    after(1000, "opencode");
+    expect("The next agent started in that terminal starts unpinned", pinned(), ["t2"]);
+
+    sharedState.set("agents.pins", ["t1", "t2"]);
+    after(0, null);
+    after(3000, "claude-code");
+    expect("An agent started after the moment, with nothing drawn in between, finds the pin gone", pinned(), ["t2"]);
+    shift = 0;
+  },
+
   async "hover-lets-go"() {
     const bounds = { x: 0, y: 0, width: 200, height: 30 };
     const near = { local_position: { x: 20, y: 10 }, bounds };
