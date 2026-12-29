@@ -1604,7 +1604,7 @@ const CASES = {
 
     click(menu, "agent-menu-hide", cx);
     const ask = dialog.view(t);
-    expect("Delete on a stock agent asks, and says Back to stock brings it back", [ask.props.id, gpui.text(ask)], ["agent-hide-ask", 'Delete the agent "claude"? | Restore no longer starts or resumes it. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent']);
+    expect("Delete on a stock agent asks, and says Back to stock brings it back", [ask.props.id, gpui.text(ask)], ["agent-hide-ask", 'Delete the agent "claude"? | Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent']);
 
     click(ask, "agent-hide-keep", cx);
     expect("Keep goes back to the list and writes nothing", [dialog.view(t).props.id, json(CUSTOM)], ["settings", { version: 2 }]);
@@ -1641,22 +1641,22 @@ const CASES = {
 
     dialog.edit("claude", cx);
     click(dialog.view(t), "agent-hide", cx);
-    expect("Delete on a changed stock agent says the changes go for good and names the aliases that stop with it", gpui.text(dialog.view(t)), 'Delete the agent "claude"? | Your own commands, names and lookup for it go from ~/.config/herdr-kai/agents.json, and Restore no longer starts or resumes it. Its alias "cw" stops too, since it runs this agent\'s commands. It stays in the list as Deleted, and Back to stock brings back only the built-in one. | Keep the agent | Delete agent');
+    expect("Delete on a changed stock agent says the changes go for good and names the aliases that stop with it", gpui.text(dialog.view(t)), 'Delete the agent "claude"? | Your own commands, names and lookup for it go from ~/.config/herdr-kai/agents.json, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its alias "cw" stops too, since it runs this agent\'s commands. It stays in the list as Deleted, and Back to stock brings back only the built-in one. | Keep the agent | Delete agent');
 
     const two = await settingsDialog({ version: 2, cw: { type: "claude" }, cx: { type: "claude" } });
     two.dialog.section = "Agent commands";
     two.dialog.askHide("claude", two.cx);
-    expect("Two aliases are both named", gpui.text(two.dialog.view(t)), 'Delete the agent "claude"? | Restore no longer starts or resumes it. Its aliases "cw", "cx" stop too, since they run this agent\'s commands. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent');
+    expect("Two aliases are both named", gpui.text(two.dialog.view(t)), 'Delete the agent "claude"? | Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its aliases "cw", "cx" stop too, since they run this agent\'s commands. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent');
 
     const own = await settingsDialog({ version: 2, cw: { type: "claude", fresh: ["cw", "--mine"], env: null }, cx: { type: "claude" } });
     own.dialog.section = "Agent commands";
     own.dialog.askHide("claude", own.cx);
-    expect("An alias with a new chat command of its own keeps working, so it is not named", gpui.text(own.dialog.view(t)), 'Delete the agent "claude"? | Restore no longer starts or resumes it. Its alias "cx" stops too, since it runs this agent\'s commands. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent');
+    expect("An alias with a new chat command of its own keeps working, so it is not named", gpui.text(own.dialog.view(t)), 'Delete the agent "claude"? | Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its alias "cx" stops too, since it runs this agent\'s commands. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent');
 
     const added = await settingsDialog({ version: 2, mine: { fresh: ["mine"] }, mw: { type: "mine" } });
     added.dialog.section = "Agent commands";
     added.dialog.deleting = "mine";
-    expect("Deleting an added agent names its aliases that stop with it", gpui.text(added.dialog.view(t)), 'Delete the agent "mine"? | Its entry goes from ~/.config/herdr-kai/agents.json, and Restore no longer starts or resumes it. Its alias "mw" stops too, since it runs this agent\'s commands. | Keep the agent | Delete agent');
+    expect("Deleting an added agent names its aliases that stop with it", gpui.text(added.dialog.view(t)), 'Delete the agent "mine"? | Its entry goes from ~/.config/herdr-kai/agents.json, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its alias "mw" stops too, since it runs this agent\'s commands. | Keep the agent | Delete agent');
 
     /** @type {[string, Record<string, unknown>, Record<string, unknown>, string][]} */
     const lateCases = [

@@ -805,7 +805,7 @@ export class SettingsDialog {
     const row = this.agents().find((agent) => agent.id === id);
     const name = row?.name ?? id;
     const stock = row?.state === "changed" || row?.state === "hidden";
-    const body = !stock ? `Its entry goes from ${shown(CUSTOM)}, and Restore no longer starts or resumes it. ${this.stoppingAliases(id)}`.trim()
+    const body = !stock ? `Its entry goes from ${shown(CUSTOM)}, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. ${this.stoppingAliases(id)}`.trim()
       : row?.state === "hidden" ? "It goes back among the built-in agents, and Restore runs its built-in commands again."
       : `Your own commands, names and lookup for it go from ${shown(CUSTOM)}, and Restore runs the built-in ones again.`;
     return dialogParts(t).question("agent-delete-ask", "agent-delete", {
@@ -831,7 +831,7 @@ export class SettingsDialog {
     const row = this.agents().find((agent) => agent.id === id);
     const changed = row?.state === "changed";
     const body = [
-      changed ? `Your own commands, names and lookup for it go from ${shown(CUSTOM)}, and Restore no longer starts or resumes it.` : "Restore no longer starts or resumes it.",
+      changed ? `Your own commands, names and lookup for it go from ${shown(CUSTOM)}, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive.` : "Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive.",
       this.stoppingAliases(id),
       changed ? "It stays in the list as Deleted, and Back to stock brings back only the built-in one." : "It stays in the list as Deleted, and Back to stock brings it back.",
     ].filter(Boolean).join(" ");
