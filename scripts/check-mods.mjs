@@ -202,6 +202,33 @@ async function sidebar(settings) {
   return bar;
 }
 
+// The Spaces list drawn under the sort `sort`: four folders, the spaces in them and in none, a checkout `core` with its
+//  worktree `aaa-wt` under it, and when each saw activity. `drawn` lists the folder heads and spaces in drawn order.
+/** @param {string} sort */
+async function sortedSidebar(sort) {
+  const store = await import(FOLDERS + "store.js");
+  /** @param {string} id @param {string} name @param {number | null} [at] a tab's last change */
+  const space = (id, name, at = null) => ({ id, name, status: "idle", tabs: [{ id: `${id}-t`, changed_at: at }], active: false, folder: `/w/${id}`, machine: null });
+  host.spaces = [space("s2", "api-10"), space("s1", "web", 500), space("s3", "API-2"), space("s4", "dup"), space("s5", "Dup"), space("s7", "émile", 800),
+    space("s6", "zed", 700), space("s8", "core"), space("s9", "aaa-wt"), space("s10", "mid"), space("s11", "one", 100)];
+  host.agents = [{ address: "t3", space: "s3", since: 900 }, { address: "t9", space: "s9", since: 1000 }];
+  host.panes = [];
+  const data = { version: 4, list: [{ id: "f2", name: "beta 10" }, { id: "f4", name: "alpha" }, { id: "f1", name: "Zeta" }, { id: "f3", name: "Beta 2" }],
+    folder_by_space: { s1: "f1", s2: "f1", s3: "f1", s4: "f2", s5: "f2", s10: "f3", s8: "f3", s11: "f4" }, archive: [] };
+  sharedState.set("space-folders", { [store.key(null)]: data });
+  files.set(herdr.FOLDERS_FILE, JSON.stringify(data));
+  sharedState.set("space.sort", sort);
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+  const bar = await sidebar({});
+  const repo = '[null,"/r"]';
+  Object.assign(bar, {
+    machines: [], folded: new Set(), openArchives: new Set(), seen: [], born: {}, shown: new Set(host.spaces.map((s) => s.id)),
+    repos: { git: { '[null,"/w/s8"]': { name: "r", branch: "main", ahead: 0, behind: 0, repo, linked: false }, '[null,"/w/s9"]': { name: "r", branch: "b", ahead: 0, behind: 0, repo, linked: true } } },
+  });
+  const drawn = () => [...gpui.walk(bar.view(t))].map((el) => el.props?.id ?? "").filter((id) => /^(folder-f|space-s)\d+$/.test(id)).map((id) => id.replace(/^(folder|space)-/, ""));
+  return { bar, drawn };
+}
+
 /** @type {Record<string, () => Promise<void>>} */
 const CASES = {
   async "open-folder"() {
@@ -1426,6 +1453,44 @@ const CASES = {
     expect("Grouped by folder draws a section per folder in the Spaces list's order, then No folder, a folded section stays folded, and next and prev walk the agents as drawn",
       [heads, host.order, list.folded], [["pinned", "fo-work", "fo-lab", "fo-home", "fo-dock", "fo-"], ["t7", "t5", "t6", "t4", "t3", "t2", "t1"], { "fo-home": true }]);
     expect("A row grouped by folder names its space", gpui.text(root).includes("s1"), true);
+  },
+
+  async "space-sort-custom"() {
+    const { drawn } = await sortedSidebar("custom");
+    expect("Custom keeps the folders file's order of folders and Herdr's order of spaces, a worktree under its checkout",
+      drawn(), ["f2", "s4", "s5", "f4", "s11", "f1", "s2", "s1", "s3", "f3", "s8", "s9", "s10", "s7", "s6"]);
+  },
+
+  async "space-sort-name"() {
+    const { drawn } = await sortedSidebar("name");
+    expect("Name A→Z sorts the folders and the spaces in each and in none, case and accents aside, numbers as numbers, a tie in the order by hand, a worktree staying under its checkout",
+      drawn(), ["f4", "s11", "f3", "s8", "s9", "s10", "f2", "s4", "s5", "f1", "s3", "s2", "s1", "s7", "s6"]);
+  },
+
+  async "space-sort-name-desc"() {
+    const { drawn } = await sortedSidebar("name-desc");
+    expect("Name Z→A turns the folders and spaces round, but a tie keeps the order by hand",
+      drawn(), ["f1", "s1", "s2", "s3", "f2", "s4", "s5", "f3", "s10", "s8", "s9", "f4", "s11", "s6", "s7"]);
+  },
+
+  async "space-sort-recent"() {
+    const { drawn } = await sortedSidebar("recent");
+    expect("Recent activity puts the space whose agent or tab changed last first, a checkout as its most recent worktree, a folder as its most recent space, and those with none last in the order by hand",
+      drawn(), ["f3", "s8", "s9", "s10", "f1", "s3", "s1", "s2", "f4", "s11", "f2", "s4", "s5", "s7", "s6"]);
+  },
+
+  async "space-sort-menu"() {
+    const { bar } = await sortedSidebar("custom");
+    click(bar.view(t), "space-sort");
+    expect("The Spaces heading's sort button opens its popup", opened.at(-1), { mod: "folders", kind: "popup", width: 200, height: 136, props: { sortMenu: true } });
+    const { sortMenuView } = await import(FOLDERS + "menus.js");
+    const menu = sortMenuView(t, { overlay: "s" });
+    const rows = [...gpui.walk(menu)].map((el) => el.props?.id ?? "").filter((id) => id.startsWith("sort-"));
+    expect("The popup lists Custom, by name either way and Recent activity, with Custom in use", [rows, gpui.byId(menu, "sort-custom").props.bg], [["sort-custom", "sort-name", "sort-name-desc", "sort-recent"], t.selected]);
+    click(menu, "sort-name-desc");
+    expect("Picking a sort stores it in shared state, which Herdr keeps over a restart, and closes the popup", [sharedState.get("space.sort"), closed], ["name-desc", ["s"]]);
+    const button = [...gpui.walk(gpui.byId(bar.view(t), "space-sort"))].find((el) => el.kind === "svg");
+    expect("The sort button shows the sort in use", button?.props.icon, "mods/folders/sort-za.svg");
   },
 
   async "hover-lets-go"() {
