@@ -18,6 +18,7 @@
 > - [#34](https://github.com/Danipulok/herdr-kai/pull/34) feat(agent-list): sort and group agents by recent activity
 > - [#46](https://github.com/Danipulok/herdr-kai/pull/46) feat(privacy): an eye beside the tab bar that hides names and the terminal, statuses kept
 > - [#40](https://github.com/Danipulok/herdr-kai/pull/40) feat(folders): snapshots of spaces, tabs and each agent's chat, restored after a reboot
+> - [#65](https://github.com/Danipulok/herdr-kai/pull/65) feat(folders): sort the Spaces list by name or recent activity from a sort button in its heading
 >
 > To install it, clone the `preview` branch and deploy it as [Install](#install) says:
 >
@@ -90,7 +91,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - New folder from the `folder-plus` button at the top of the list.
 - A folder head shows a colored tile, the name, a `+` for a new space in it, the count of its spaces and a fold arrow. Click the head to fold it.
 - Folded, the head still shows the most urgent agent state of its spaces (a spinner or a dot).
-- Drag a head to reorder folders. Dropped on a head inside another folder, it moves into that folder.
+- Drag a head to reorder folders. Dropped on a head inside another folder, it moves into that folder. While the Spaces list is sorted other than by hand (Custom, see Spaces), a head dropped on one in another folder only moves into that folder (the head lights up), and its place comes from the sort.
 - Right-click a head: color swatches, New space here, New folder here, Start agent (or Stop agent while it runs) when the folder has an agent, Edit folder…, Delete folder… in red. Delete asks first (Deleting a folder, archived space or agent in [Mod settings](#settings) can turn that off).
 - Folders nest three levels deep: New folder here makes one inside, and Edit folder moves one. A folder inside another sits one step further in, folds with it, and its head counts the spaces of every folder inside it.
 - Edit folder:
@@ -110,15 +111,18 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 </details>
 
 <details>
-<summary><b>Spaces</b>: git info, worktrees, drag and drop, a right-click menu</summary>
+<summary><b>Spaces</b>: git info, worktrees, drag and drop, sorting, a right-click menu</summary>
 
 <img src="docs/features/spaces.png" width="350" alt="Spaces in folders with git branches, a worktree under its checkout and an open archive">
 <img src="docs/features/space-menu.png" width="350" alt="The right-click menu of a space: color swatches, Edit space, Git pull, New worktree, Open worktree, Archive, Close">
+<img src="docs/features/spaces-sort.png" width="390" alt="The Spaces sort popup: Custom, Name A to Z, Name Z to A with a check mark, Recent activity">
+<img src="docs/features/spaces-sorted.png" width="256" alt="Spaces sorted Z to A: personal with dotfiles then blog, then acme with acme-web then acme-api">
 
 - Each space shows a colored avatar with its initial and, only when unusual, its git info: `repo · branch`, `↑2` in green, `↓1` in red. `main` and `master` are left out. Git on spaces in [Mod settings](#settings) can keep only the counts, or hide it.
 - Click a red `↓N` to pull.
 - A linked worktree sits under its checkout with tree lines; the checkout's avatar becomes a fold arrow for its worktrees.
 - Drag a space onto another to move it there and into that folder. While dragging, a "Drop here to take it out of its folder" zone shows.
+- The sort button at the top of the list orders the folders and the spaces in each folder and in none: Custom (the order you drag them into, the default), Name A→Z, Name Z→A, or Recent activity (the space whose agent or tab last changed state first; a folder goes by its most recent space). Names compare without case or accents and with numbers as numbers, so `api-2` comes before `api-10`; equal ones keep the Custom order. Folders inside a folder sort among themselves, under it; a folder's activity takes in the folders inside it. A worktree stays under its checkout, and archived spaces keep their own order. Under a sort other than Custom, dragging a space onto another still moves it into that space's folder (the row lights up), and dragging a folder head onto one in another folder moves it into that folder, but the place comes from the sort; switching back to Custom brings the order you dragged back. The keys that walk the spaces follow the order shown, and the choice stays over a restart.
 - A space keeps the folder its first agent started in: a later `cd`, compact or resume in it moves neither its git info nor the folder it sits in.
 - A space dropped into a folder by hand stays there, whatever the rules say.
 - Right-click a space: color swatches with an automatic one (picked from the space's id, so it never changes on its own), Edit space… (name, its folder, empty for where its first agent started, its color with the same editor as Edit folder, and how its agent chat restores), Git pull, New worktree, Open worktree, Remove worktree (linked ones), Archive, Close.

@@ -13,6 +13,7 @@ import { descendants, kidStatus, kidTree, ownStatus, subAgents, treeStatus } fro
 import { BUSY, CONTINUE, busyAgents, continueMarks, recordFailures, setting, spaceFolders } from "./handoff.js";
 import { alpha } from "./color.js";
 import { inside } from "./hover.js";
+import { sortMenu, sortMenuHeight } from "./sort-menu.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {Record<string, import("gpui-kit").Color>} Theme */
@@ -25,9 +26,9 @@ import { inside } from "./hover.js";
 /** @type {Record<string, number>} */
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 const SORTS = [
-  { id: "priority", label: "Priority", icon: "clock" },
-  { id: "grouped", label: "Grouped by space", icon: "layers" },
-  { id: "folder", label: "Grouped by folder", icon: "folder" },
+  { id: "priority", label: "Priority", icon: "mods/workspace-chrome/clock.svg" },
+  { id: "grouped", label: "Grouped by space", icon: "mods/workspace-chrome/layers.svg" },
+  { id: "folder", label: "Grouped by folder", icon: "mods/workspace-chrome/folder.svg" },
   { id: "recent", label: "Recent activity", icon: "mods/agent-list/history.svg" },
 ];
 // How long a terminal with a pin or a Waiting mark may run no agent before they go (see prune).
@@ -37,9 +38,8 @@ const isAgent = (k) => k.status != null || Boolean(k.program?.agent);
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
 // Grouped views keep the agents' own order inside a group unless this is on; then a group reads by priority too.
 const innerPriority = () => shared("agents.sort.inner") === "priority";
-// A sort's icon: Herdr's own by name, or a path to one of this mod's.
-/** @param {{ icon: string }} s */
-const iconOf = (s) => (s.icon.includes("/") ? s.icon : `mods/workspace-chrome/${s.icon}.svg`);
+// The sort popup: a row per sort, then a divider (9px) and the Priority inside groups switch (30px).
+const SORT_MENU_HEIGHT = sortMenuHeight(SORTS.length) + 39;
 // Recent activity's sections, by when an agent was last active.
 const RECENT = [
   { id: "rec-now", label: "Active now", status: "working" },
@@ -419,32 +419,14 @@ export default class Agents extends View {
 
   /** @param {Theme} t */
   sortMenu(t) {
-    const on = sortOf().id, flat = on === "priority" || on === "recent";
-    return v_flex()
-      .w_full()
-      .p(4)
-      .bg(t.popover)
-      .text_size(13)
-      .children(SORTS.map((s) => h_flex()
-        .id(`sort-${s.id}`)
-        .h(30)
-        .px(8)
-        .gap(8)
-        .rounded(8)
-        .items_center()
-        .text_color(t.foreground)
-        .when(s.id === on, el => el.bg(t.selected))
-        .when(s.id !== on, el => el.hover(s => s.bg(t.hover)))
-        .on_click(() => {
-          setShared("agents.sort", s.id);
-          closeOverlay(props().overlay);
-        })
-        .child(svg(iconOf(s)).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().child(s.label))
-        .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))))
+    const flat = sortOf().id === "priority" || sortOf().id === "recent";
+    return sortMenu(t, SORTS, sortOf().id, (id) => {
+      setShared("agents.sort", id);
+      closeOverlay(props().overlay);
+    }, [
       // A switch, not a sort: it stays open, and the priority and recent views have nothing to order inside their sections.
-      .child(div().mx(8).my(4).h(1).bg(t.border))
-      .child(h_flex()
+      div().mx(8).my(4).h(1).bg(t.border),
+      h_flex()
         .id("sort-inner")
         .h(30)
         .px(8)
@@ -456,7 +438,8 @@ export default class Agents extends View {
         .when(!flat, el => el.hover(s => s.bg(t.hover)).on_click(() => setShared("agents.sort.inner", innerPriority() ? null : "priority")))
         .child(svg("mods/workspace-chrome/clock.svg").size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().child("Priority inside groups"))
-        .when(innerPriority(), (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(flat ? t.dim : t.foreground))));
+        .when(innerPriority(), (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(flat ? t.dim : t.foreground))),
+    ]);
   }
 
   // One group per folder, the one the Spaces list draws each agent's space in. A folder's agents sit in several
@@ -807,7 +790,7 @@ export default class Agents extends View {
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          // Reordering can move the row without a pointer-leave event.
+          // A press keeps Herdr from reporting the pointer leaving (hover.js).
           this.hovered = this.hot = null;
           this.setPins(isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
           cx.notify();
@@ -983,8 +966,8 @@ export default class Agents extends View {
                   .text_size(11)
                   .text_color(t.dim)
                   .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                  .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: 175, props: { sortMenu: true } }))
-                  .child(svg(iconOf(sort)).size(14)),
+                  .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: SORT_MENU_HEIGHT, props: { sortMenu: true } }))
+                  .child(svg(sort.icon).size(14)),
               )),
       )
       .when(list.length === 0, (el) =>
