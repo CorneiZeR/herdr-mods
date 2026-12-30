@@ -10,6 +10,7 @@ import { descendants, kidStatus, kidTree, ownStatus, subAgents, treeStatus } fro
 import { BUSY, busyAgents, recordFailures, spaceFolders } from "./handoff.js";
 import { alpha } from "./color.js";
 import { inside } from "./hover.js";
+import { sortMenu, sortMenuHeight } from "./sort-menu.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
 /** @typedef {Record<string, import("gpui-kit").Color>} Theme */
@@ -22,9 +23,9 @@ import { inside } from "./hover.js";
 /** @type {Record<string, number>} */
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 const SORTS = [
-  { id: "priority", label: "Priority", icon: "clock" },
-  { id: "grouped", label: "Grouped by space", icon: "layers" },
-  { id: "folder", label: "Grouped by folder", icon: "folder" },
+  { id: "priority", label: "Priority", icon: "mods/workspace-chrome/clock.svg" },
+  { id: "grouped", label: "Grouped by space", icon: "mods/workspace-chrome/layers.svg" },
+  { id: "folder", label: "Grouped by folder", icon: "mods/workspace-chrome/folder.svg" },
 ];
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
 // Off the whole numbers, so each stored `sec-<rank>` fold stays on its section.
@@ -201,29 +202,10 @@ export default class Agents extends View {
 
   /** @param {Theme} t */
   sortMenu(t) {
-    const on = sortOf().id;
-    return v_flex()
-      .w_full()
-      .p(4)
-      .bg(t.popover)
-      .text_size(13)
-      .children(SORTS.map((s) => h_flex()
-        .id(`sort-${s.id}`)
-        .h(30)
-        .px(8)
-        .gap(8)
-        .rounded(8)
-        .items_center()
-        .text_color(t.foreground)
-        .when(s.id === on, el => el.bg(t.selected))
-        .when(s.id !== on, el => el.hover(s => s.bg(t.hover)))
-        .on_click(() => {
-          setShared("agents.sort", s.id);
-          closeOverlay(props().overlay);
-        })
-        .child(svg(`mods/workspace-chrome/${s.icon}.svg`).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().child(s.label))
-        .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))));
+    return sortMenu(t, SORTS, sortOf().id, (id) => {
+      setShared("agents.sort", id);
+      closeOverlay(props().overlay);
+    });
   }
 
   // One group per folder, the one the Spaces list draws each agent's space in. A folder's agents sit in several
@@ -579,8 +561,8 @@ export default class Agents extends View {
                 .text_size(11)
                 .text_color(t.dim)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: 106, props: { sortMenu: true } }))
-                .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
+                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: sortMenuHeight(SORTS.length), props: { sortMenu: true } }))
+                .child(svg(sort.icon).size(14)),
             ),
       )
       .when(list.length === 0, (el) =>
