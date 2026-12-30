@@ -12,7 +12,8 @@ export const SPACE_SORTS = [
   { id: "custom", label: "Custom", icon: "mods/folders/sort-custom.svg" },
   { id: "name", label: "Name A→Z", icon: "mods/folders/sort-az.svg" },
   { id: "name-desc", label: "Name Z→A", icon: "mods/folders/sort-za.svg" },
-  { id: "recent", label: "Recent activity", icon: "mods/workspace-chrome/clock.svg" },
+  // The agents list's icon for its own Recent activity: Herdr's clock is the Snapshots button beside it.
+  { id: "recent", label: "Recent activity", icon: "mods/agent-list/history.svg" },
 ];
 export const spaceSort = () => SPACE_SORTS.find((s) => s.id === shared(SPACE_SORT)) ?? SPACE_SORTS[0];
 

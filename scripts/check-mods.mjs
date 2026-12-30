@@ -1946,6 +1946,10 @@ const CASES = {
     expect("Picking a sort stores it in shared state, which Herdr keeps over a restart, and closes the popup", [sharedState.get("space.sort"), closed], ["name-desc", ["s"]]);
     const button = [...gpui.walk(gpui.byId(bar.view(t), "space-sort"))].find((el) => el.kind === "svg");
     expect("The sort button shows the sort in use", button?.props.icon, "mods/folders/sort-za.svg");
+    sharedState.set("space.sort", "recent");
+    const recent = [...gpui.walk(gpui.byId(bar.view(t), "space-sort"))].find((el) => el.kind === "svg");
+    const snapshots = [...gpui.walk(gpui.byId(bar.view(t), "snapshots-open"))].find((el) => el.kind === "svg");
+    expect("Recent activity shows the agents list's history icon, not the clock of the Snapshots button beside it", [recent?.props.icon, snapshots?.props.icon], ["mods/agent-list/history.svg", "mods/workspace-chrome/clock.svg"]);
   },
 
   async "space-sort-drag"() {
