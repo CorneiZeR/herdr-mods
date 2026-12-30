@@ -1594,6 +1594,18 @@ const CASES = {
     gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({}, cx);
     expect("A drag released outside the list ends on the next move without the button", [list.dragPin, list.overPin], [null, null]);
 
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_hover(true, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_mouse_move({ pressed_button: "left" }, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_window_mouse_move({ pressed_button: "left", local_position: { x: 20, y: -80 }, bounds: { x: 0, y: 0, width: 200, height: 30 } }, cx);
+    const gone = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
+    list.endPinDrag();
+    expect("A pinned row the pointer left with no hover event takes its line away", [gone, list.overPin], [0, null]);
+
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-list").handlers.on_mouse_down_out({}, cx);
+    expect("A press outside the list ends a drag whose release fell outside", [list.dragPin, sharedState.get("agents.pins")], [null, ["t2", "t1", "t3"]]);
+
     // A press goes from the element under the pointer out to the list, until a handler stops it.
     /**
      * @param {any} root

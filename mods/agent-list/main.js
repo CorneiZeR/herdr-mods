@@ -543,6 +543,7 @@ export default class Agents extends View {
         .when(this.hovered === a.address, (el) => el.on_window_mouse_move((e, cx) => {
           if (inside(e) || this.hovered !== a.address) return;
           this.hovered = null;
+          if (this.overPin === a.address) this.overPin = null;
           cx.notify();
         }))
         .when(dragging === a.address && this.overPin !== a.address, (el) => el.opacity(0.5))
@@ -677,6 +678,12 @@ export default class Agents extends View {
         .on_window_mouse_move((e, cx) => {
           if (!this.dragPin || e.pressed_button === "left") return;
 
+          this.endPinDrag();
+          cx.notify();
+        })
+        // A press anywhere else ends a drag whose release fell outside, before any move could.
+        .on_mouse_down_out((_e, cx) => {
+          if (!this.dragPin) return;
           this.endPinDrag();
           cx.notify();
         })
