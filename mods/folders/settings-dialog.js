@@ -10,7 +10,7 @@ import { closeOverlay, exec, home, knownAgents, notify, pickFolder, readTextFile
 import { CUSTOM, PROVIDERS_DIR, aliasOf, aliasWith, mergeAgent, rereadAgents } from "./agents.js";
 import { STOCK } from "./providers/index.js";
 import { FIND_KEYS, object, valid } from "./agent-shape.js";
-import { dialogParts } from "./dialogs.js";
+import { dialogParts, dirHints, varHints } from "./dialogs.js";
 import { menuItem as menuRow } from "./menus.js";
 import { SETTINGS, SETTINGS_FILE, readSettings, setting, settingTakes, settingsProblem } from "./handoff.js";
 import { parsed, unusable, writeJson } from "./migrations.js";
@@ -220,6 +220,12 @@ export class SettingsDialog {
     this.variableProblem = null;
     this.variableName = InputState.new({ value: "", placeholder: "e.g. PROJECTS_DIR" });
     this.variableFolder = InputState.new({ value: "", placeholder: "e.g. ~/Projects" });
+    // The Folder field's hints, as a folder dialog's; a slower answer to an older value is dropped.
+    /** @type {string[]} */
+    this.variableHints = [];
+    this.variableHintAt = 0;
+    this.variableHintSeq = 0;
+    this.variableFolder.on("change", (_e, cx) => this.suggestVariable(cx));
     /** @type {Record<string, { name: string, installed: boolean }>} */
     this.names = {};
     /** @type {Record<string, string>} */
@@ -908,11 +914,46 @@ export class SettingsDialog {
     this.variableProblem = null;
     this.variableName.set_value(name ?? "");
     this.variableFolder.set_value(typeof opened === "string" ? opened : "");
+    this.variableHints = [];
     cx.notify();
   }
 
   closeVariable() {
     this.variableEditing = null;
+    this.variableHints = [];
+  }
+
+  // On "{" the other variables, never the one edited, which would loop; on a path the folders under it on the form's machine.
+  /** @param {Context} cx */
+  suggestVariable(cx) {
+    const editing = this.variableEditing;
+    if (!editing) return;
+
+    const seq = ++this.variableHintSeq, part = this.variableFolder.value().trim();
+    /**
+     * @param {string[]} hints
+     * @param {Context} cx
+     */
+    const show = (hints, cx) => { this.variableHints = hints; this.variableHintAt = 0; cx.notify(); };
+    const own = [editing.name ?? "", this.variableName.value().trim().replace(/^\{(.*)\}$/, "$1")];
+    const vars = varHints(editing.machine, part, own);
+    if (vars) return show(vars, cx);
+    if (!/[\\/~{]/.test(part)) return show([], cx);
+    cx.spawn(async (cx) => {
+      const found = await dirHints(editing.machine, part);
+      if (seq === this.variableHintSeq && this.variableEditing === editing) show(found, cx);
+    });
+  }
+
+  /**
+   * @param {string} hint
+   * @param {Context} cx
+   */
+  takeVariableHint(hint, cx) {
+    this.variableFolder.set_value(hint);
+    this.variableFolder.set_selected_range({ start: hint.length, end: hint.length });
+    this.variableFolder.focus();
+    this.suggestVariable(cx);
   }
 
   // Saves the edited variable; a rename writes the new name wherever a folder or another variable used the old one.
@@ -1049,8 +1090,8 @@ export class SettingsDialog {
    * @param {{ name: string | null, machine: string | null }} editing
    */
   variableEditView(t, editing) {
-    const { button, field } = dialogParts(t);
-    const { machine } = editing;
+    const { button, field, hints } = dialogParts(t);
+    const { machine } = editing, listed = this.variableHints;
     const asks = setting("folder_delete") === "ask" ? "…" : "";
     const choose = machine ? null : button("variable-choose", "Choose…", false, (_e, cx) => cx.spawn(async (cx) => {
       const picked = await pickFolder({ prompt: "The variable's folder" });
@@ -1060,12 +1101,19 @@ export class SettingsDialog {
     }));
     return v_flex().id("variable-edit").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => {
-        if (e.key === "escape") { this.closeVariable(); cx.notify(); }
-        if (e.key === "enter") this.saveVariable(cx);
+        if (e.key === "escape" && listed.length) this.variableHints = [];
+        else if (e.key === "escape") { this.closeVariable(); return cx.notify(); }
+        else if ((e.key === "down" || e.key === "up") && listed.length) this.variableHintAt = (this.variableHintAt + (e.key === "down" ? 1 : listed.length - 1)) % listed.length;
+        else if (e.key === "tab" && !e.modifiers.shift && listed.length) this.takeVariableHint(listed[this.variableHintAt], cx);
+        else if (e.key === "enter") return this.saveVariable(cx);
+        else return;
+        cx.stop_propagation();
+        cx.notify();
       })
       .child(div().text_size(15).font_semibold().child(editing.name ? `{${editing.name}}` : "Add variable"))
       .child(field("Name", this.variableName, "Letters, digits and _, not starting with a digit. A new name is written wherever the old one was used."))
-      .child(field("Folder", this.variableFolder, `From ~ or /, or from another variable, e.g. {HOME_DIR}/code${machine ? `, on ${machine}` : ""}.`, choose))
+      .child(field("Folder", this.variableFolder, `From ~ or /, or from another variable, e.g. {HOME_DIR}/code${machine ? `, on ${machine}` : ""}. Type { for one.`, choose))
+      .when(listed.length > 0, (el) => el.child(hints("variable-hints", listed, this.variableHintAt, (h, cx) => this.takeVariableHint(h, cx))))
       .children(this.variableProblem ? [div().text_size(12).text_color(t.ansi1).child(this.variableProblem)] : [])
       .child(h_flex().pt(4).gap(8)
         .when(Boolean(editing.name), (el) => el.child(button("variable-delete", `Delete${asks}`, false, (_e, cx) => editing.name && this.askDropVariable(editing.name, cx)).text_color(t.ansi1)))

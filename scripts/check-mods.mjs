@@ -2615,6 +2615,37 @@ const CASES = {
     await late;
     expect("A failed read that ends after a newer read succeeded leaves no broken note", foldersProblem(null), null);
 
+    const vars = Object.keys(JSON.parse(good).path_vars ?? {});
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "sh" && args[1].startsWith("ls -d")) return { code: 0, stdout: args[3] === `${HOME}/Projects/w` ? `${HOME}/Projects/web/\n` : "", stderr: "" };
+      return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
+    };
+    dialog.editVariable(vars[0], cx);
+    dialog.variableFolder.type("{", cx);
+    const others = dialog.variableHints;
+    dialog.variableName.set_value(`{${vars[1]}}`);
+    dialog.variableFolder.type("{", cx);
+    const renamed = dialog.variableHints;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    const folders = dialog.variableHints;
+    press(dialog.view(t), "tab", cx);
+    await cx.settle();
+    const taken = dialog.variableFolder.value();
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    click(dialog.view(t), "variable-hints-0", cx);
+    const clicked = dialog.variableFolder.value();
+    dialog.variableFolder.type("{", cx);
+    press(dialog.view(t), "escape", cx);
+    const escaped = [dialog.variableHints, Boolean(dialog.variableEditing)];
+    dialog.closeVariable();
+    hooks.exec = null;
+    expect("The variable form's Folder lists the other variables on {, never the one edited nor the name typed, folders under a typed path, takes one with Tab or a click, and Escape closes the list first",
+      [others, renamed, folders, taken, clicked, escaped],
+      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), [...vars.slice(2), "HOME_DIR"].map((n) => `{${n}}`), ["~/Projects/web"], "~/Projects/web", "~/Projects/web", [[], true]]);
+
     herdr.host.machines = [{ name: null, layout: "ready" }, { name: "fresh", layout: "ready" }, { name: "asleep", layout: "unavailable" }, { name: "booting", layout: "loading" }];
     click(dialog.view(t), "variable-machine-fresh", cx);
     click(dialog.view(t), "variable-add", cx);
