@@ -1856,7 +1856,7 @@ const CASES = {
     await tick();
     herdr.host.pick = async () => `${HOME}/Music`;
     click(dialog.view(t), "folder-choose", cx);
-    for (let n = 0; n < 5; n++) await new Promise((resolve) => setTimeout(resolve, 0));
+    await tick();
     delete herdr.host.pick;
     held[6].answer(lsOf(`${HOME}/Projects/web`));
     await cx.settle();
@@ -1889,7 +1889,6 @@ const CASES = {
     await cx.settle();
     const escapedLate = dialog.hints;
     hooks.exec = quick;
-    dialog.path.emit("focus", cx);
     expect("A folder's dialog drops its hints while a path's folders are looked up, keeps the hints that still fit meanwhile and an older lookup's answer out, takes no hint by Tab from another field, closes them for good on Tab, on Escape, on another field's focus and after Choose…, an open list included, and asks the dialog's own machine",
       [waiting, older, fitting, otherField, leftByTab, leftByFocus, picked, choseOpen, escapedLate, held.map((h) => h.on)],
       [[], [], ["~/Projects/web"], "~/Projects/we", [], [], ["~/Music", []], [true, []], [], [null, null, null, null, null, null, null, "box", null, null]]);
