@@ -5,70 +5,24 @@
 
 ### ⚠ BREAKING CHANGES
 
-* **ui:** let a stuck hovered row or lit button go once the pointer moves outside it ([#62](https://github.com/Danipulok/herdr-kai/issues/62))
 * **ui:** the mods need `herdr-app 0.1.18` or newer; on an older one `just deploy` and Update stop before copying anything.
-* **folders:** move the folders file to `~/.config/herdr-kai/folders.json` and store every key in `snake_case` ([#58](https://github.com/Danipulok/herdr-kai/issues/58))
-* **folders:** the folders file and `agents.json` are rewritten with the new keys, which an older version of herdr-kai does not read: it shows no spaces in their folders, no archive, and no title rule for the agent. Update herdr-kai on every machine at once. Any other program that reads these files must use the new keys.
 * **folders:** the folders file moves from `~/.config/herdr-space-folders.json` to `~/.config/herdr-kai/folders.json` the first time the mods read it, so the herdr-space-folders mod no longer sees these folders. If the old path is a link, its content is copied and the link is left alone, so point the link at the new path. Update herdr-kai on every machine at once: an older version reads the old path, finds nothing there and shows no folders. Any other program that reads the folders file must read it at the new path.
-* **layout:** ship the `herdr-kai` layout on mods of our own, with no herdr-t3 mods to install ([#54](https://github.com/Danipulok/herdr-kai/issues/54))
+* **folders:** the folders file and `agents.json` are rewritten with the new keys, which an older version of herdr-kai does not read: it shows no spaces in their folders, no archive, and no title rule for the agent. Update herdr-kai on every machine at once. Any other program that reads these files must use the new keys.
 * **layout:** the layout is now `herdr-kai` and its keys sit in the `layout:herdr-kai` section, with `sidebar-head.sidebar`, `tab-bar.view` and `inbox.settle` in place of the `t3-chrome`, `t3-tabs` and `t3-inbox` commands. The first `just deploy` copies the keys you added to `layout:my-t3`, the sizes, theme and hidden parts set on it and the inbox state, then switches the app once; going back to `my-t3` stays. A hand edit of `layouts/my-t3.json` and keys outside `layout:my-t3` are not carried over. Tabs, pane headers and inbox cards now name an agent the way the agents list does.
 
 ### Features
 
 * **agent-list:** group agents by folder ([#9](https://github.com/Danipulok/herdr-kai/issues/9)) ([21076ce](https://github.com/Danipulok/herdr-kai/commit/21076ce0763353934a165265113e0ed1cb07112b))
-* **folders:** complete a path variable's Folder like a folder field, leaving out the variable itself ([5540536](https://github.com/Danipulok/herdr-kai/commit/55405361a8bd42e07a944f3a87885a9f43661994))
-* **folders:** edit an agent's other names, account variables and lookup in Mod settings ([dcdcc04](https://github.com/Danipulok/herdr-kai/commit/dcdcc049c25a05725e758537c026bb94dedd9815))
-* **folders:** edit an agent's other names, account variables and lookup in Mod settings ([#61](https://github.com/Danipulok/herdr-kai/issues/61)) ([e809471](https://github.com/Danipulok/herdr-kai/commit/e809471a38efbdacc85fa06283ae5a5200de1ca9))
+* **folders:** path variables such as {PROJECTS_DIR} in start folders, rules and a space's folder ([#27](https://github.com/Danipulok/herdr-kai/issues/27)) ([4d6beff](https://github.com/Danipulok/herdr-kai/commit/4d6beff4f0e501a9a763bb4fc00c7a240cae482e)), closes [#26](https://github.com/Danipulok/herdr-kai/issues/26)
 * **folders:** edit path variables and an agent's other names, account variables and lookup in Mod settings ([#60](https://github.com/Danipulok/herdr-kai/issues/60)) ([db400e0](https://github.com/Danipulok/herdr-kai/commit/db400e0cf098d3cd41f181dc64aaa0e0b596a2b1))
-* **folders:** edit path variables in Mod settings ([1a82d7c](https://github.com/Danipulok/herdr-kai/commit/1a82d7cbc13070edcddcf894b056507721d91d09))
-* **folders:** keep the folders file in `~/.config/herdr-kai/folders.json` ([9837b09](https://github.com/Danipulok/herdr-kai/commit/9837b09ef4274bb88696e8e98deb99bc9696c0a6))
 * **folders:** move the folders file to `~/.config/herdr-kai/folders.json` and store every key in `snake_case` ([#58](https://github.com/Danipulok/herdr-kai/issues/58)) ([67ee208](https://github.com/Danipulok/herdr-kai/commit/67ee208276abaf16f22cdc42ab6780d4a0e77b7a))
-* **folders:** path variables such as {PROJECTS_DIR} in start folders, rules and a space's folder ([96c694b](https://github.com/Danipulok/herdr-kai/commit/96c694bdc540258672682717baf9be8e3c191831)), closes [#26](https://github.com/Danipulok/herdr-kai/issues/26)
-* **folders:** path variables such as {PROJECTS_DIR} in start folders, rules and a space's folder ([#27](https://github.com/Danipulok/herdr-kai/issues/27)) ([4d6beff](https://github.com/Danipulok/herdr-kai/commit/4d6beff4f0e501a9a763bb4fc00c7a240cae482e))
-* **folders:** store every key of the folders and agents files in `snake_case` ([1dd0576](https://github.com/Danipulok/herdr-kai/commit/1dd05767306ee153fe5110ba7676a82ff0e98b1e))
-* **inbox:** own the inbox, copied from herdr-t3 `t3-inbox`, typed and checked by `check-inbox.cjs` ([ddb82e0](https://github.com/Danipulok/herdr-kai/commit/ddb82e0a09db13ebaaf19e54a01a8bc239c6a155))
 * **layout:** ship the `herdr-kai` layout on mods of our own, with no herdr-t3 mods to install ([#54](https://github.com/Danipulok/herdr-kai/issues/54)) ([5659d74](https://github.com/Danipulok/herdr-kai/commit/5659d7480b572fcd91382883194fe2018eaeb7ad))
-* **layout:** ship the `herdr-kai` layout on our own mods, and move a `my-t3` install over in `just deploy` ([6fa7dc6](https://github.com/Danipulok/herdr-kai/commit/6fa7dc68aba48f4f3a2d3470aade93b77fb80ec6))
-* **new-tab:** own the new tab menu, copied from herdr-t3 `t3-new-menu`, typed and checked by `check-mods.mjs` ([34f1ccb](https://github.com/Danipulok/herdr-kai/commit/34f1ccb036d9a37dcd3ae1a36f079acbdf91fdd0))
-* **pane-head:** own the pane header, copied from herdr-t3 `t3-pane`, typed and checked by `check-mods.mjs` ([ca84b8c](https://github.com/Danipulok/herdr-kai/commit/ca84b8c1da728199b32235c2953a94e8e09e7be8))
-* **sidebar-head:** own the bar above the sidebar, copied from herdr-t3 `t3-chrome` without its unused footer ([0d1104b](https://github.com/Danipulok/herdr-kai/commit/0d1104bc0d21c577112bcd232812f56d63bf77bf))
-* **tab-bar:** own the bar above the work area, copied from herdr-t3 `t3-tabs` and typed ([ab6eb3a](https://github.com/Danipulok/herdr-kai/commit/ab6eb3a04a701efe04ddd07f8c36a2ad96375fb4))
 
 
 ### Bug Fixes
 
-* **folders:** check each rule of a list on its own as matching does, and name a variable too long to be a path ([8b225a3](https://github.com/Danipulok/herdr-kai/commit/8b225a3d12aaea7baaae91d5ee3b242d0fa1f876))
-* **folders:** check only rules typed in Edit folder, so stored rules naming a `{name}` folder still save ([b60ec5d](https://github.com/Danipulok/herdr-kai/commit/b60ec5df7840fbbec945329a5b4da841a2561e17))
-* **folders:** close a folder dialog's hints for good on Tab, Escape and another field's focus, and keep those that still fit during a lookup ([32c34eb](https://github.com/Danipulok/herdr-kai/commit/32c34ebddb5a49955c90313ccc75485182bd7035))
-* **folders:** close a variable Folder's hints once Name takes the focus or Choose… picks, and offer every other variable ([5080d88](https://github.com/Danipulok/herdr-kai/commit/5080d88282def38427340f31761df5fe20e179e6))
-* **folders:** close the variable form's folder hints when Folder is emptied ([4909f1a](https://github.com/Danipulok/herdr-kai/commit/4909f1a61a7fc1d8e1c583a25bb568e617027a5c))
-* **folders:** count a rule's spaces toward its length as matching does, and name a path too long once filled in ([455c590](https://github.com/Danipulok/herdr-kai/commit/455c590ed6b525a4acf97adf9fc5e9fc95d4d3bc))
-* **folders:** drop a folder dialog's hints while a path's folders are looked up and once Choose… picks one ([30e9239](https://github.com/Danipulok/herdr-kai/commit/30e9239edde2055aa8c3fb1162f5f8544f811359))
-* **folders:** drop the trailing `/` of a path variable, so `{PROJECTS_DIR}/web` with `~/Projects/` still matches its rules ([0ff08e8](https://github.com/Danipulok/herdr-kai/commit/0ff08e8d87e4c7b66e7c2cfb6bc4c256690aff6c))
-* **folders:** empty a variable Folder's hints while its folders are still being looked up ([ab46a82](https://github.com/Danipulok/herdr-kai/commit/ab46a829a33387fdf340519a738e443b144cd327))
-* **folders:** give each variable in a rule list its own 4096-byte fill limit, so a long list of rules still saves ([7ee049f](https://github.com/Danipulok/herdr-kai/commit/7ee049f9b5edb3f90f5b1d2bcf123b6d8f441387))
-* **folders:** keep a folder dialog's hints in step with what is typed while folders are looked up ([#66](https://github.com/Danipulok/herdr-kai/issues/66)) ([ef8c445](https://github.com/Danipulok/herdr-kai/commit/ef8c445c489680a6fc6ee7453011d65159e4997e))
-* **folders:** keep the `~` examples in Edit folder and name path variables in the help only on a machine that has some ([82afd02](https://github.com/Danipulok/herdr-kai/commit/82afd026f55b67eb665ab2ae2379e911729adb36))
-* **folders:** keep the variable form hints that still fit the folder typed while its list is looked up ([1e05a79](https://github.com/Danipulok/herdr-kai/commit/1e05a790ea02dc5cdebf97c65f2c5384b37824dd))
-* **folders:** keep the variable form's hints closed after Escape when a folder list answers late ([bc9d2f0](https://github.com/Danipulok/herdr-kai/commit/bc9d2f0367ca295d3afda7d242457c14734a6b6b))
-* **folders:** list path variables only once `{` is typed, so Tab in an empty folder field moves on instead of filling `{HOME_DIR}` ([2b12875](https://github.com/Danipulok/herdr-kai/commit/2b12875a4be51afd456145e9eb7878fd53cb6b30))
-* **folders:** name a chain past 8 variables without its leading space, pin the 4096 limit by tests, and list every path variable refusal in the docs ([1c032b4](https://github.com/Danipulok/herdr-kai/commit/1c032b4757796f5128c8f3395060b51332ce3c4c))
-* **folders:** name a new folder after the directory its start folder variable fills in, not after `{NAME}` ([c97e908](https://github.com/Danipulok/herdr-kai/commit/c97e9085b8edcab6707a6c4f4f14ceb51fd4e6ef))
-* **folders:** name the machine whose folders file lacks a path variable, as the other folders file errors do ([3946291](https://github.com/Danipulok/herdr-kai/commit/3946291387aab22d64531c75ea37f070834a5840))
-* **folders:** offer only `vars` keys that can be filled in, letters, digits and `_`, and say so in the README ([bd4f800](https://github.com/Danipulok/herdr-kai/commit/bd4f80093129fd5ea28dbbf5074e21741138bc7f))
-* **folders:** refuse a folders file whose `vars` is not an object, as for its other keys ([5407a25](https://github.com/Danipulok/herdr-kai/commit/5407a25582d3b87a0ce9bb0d1fd1a9e5bed9966f))
-* **folders:** refuse a variable save that leaves another variable past the 8-step limit, and find a loop walking each variable once ([ea5b1d6](https://github.com/Danipulok/herdr-kai/commit/ea5b1d63acf8059b1fa6d79825d1308208630f2b))
-* **folders:** save a folder whose own name holds `{name}`, blaming a variable only when the folder is not there ([2055c7a](https://github.com/Danipulok/herdr-kai/commit/2055c7a9287d64df342cb3f27de60cdc59e35688))
-* **folders:** say in the Delete question of an agent that an archived space restored meanwhile loses its chats ([e117aa0](https://github.com/Danipulok/herdr-kai/commit/e117aa0edac2ed9303cfeaaf61457000e6e113bc))
-* **folders:** show a space's Folder from `~` in Edit space as it is stored, and say a variable is read once on Save ([8e3dcbc](https://github.com/Danipulok/herdr-kai/commit/8e3dcbc6b52b0c03f18951d5828303542a8659ed))
-* **folders:** stop filling path variables once a path passes 4096 bytes, so a variable repeating itself slows no save ([5fbfdf9](https://github.com/Danipulok/herdr-kai/commit/5fbfdf97b1835f210fb2156452ded0b56d649cfd))
-* **folders:** store path variables under `path_vars`, not `vars`, so they do not read as environment variables ([efad8a6](https://github.com/Danipulok/herdr-kai/commit/efad8a61e56dacde56936948a6b8c500090b7850))
-* **folders:** store path variables under `path_vars`, not `vars`, so they do not read as environment variables ([#53](https://github.com/Danipulok/herdr-kai/issues/53)) ([88c7595](https://github.com/Danipulok/herdr-kai/commit/88c759517c884434b27073d0775c153095fd6b8e))
-* **folders:** take a retried variable edit or rename the file already holds as saved, and check the delete's folder and comma guards ([be5c2a6](https://github.com/Danipulok/herdr-kai/commit/be5c2a6656ebc64f6bc6dd54283451e1cece3819))
-* **pane-head:** hide a pane header's buttons once the pointer moves outside it, as after a quick exit from the window ([83ee5b3](https://github.com/Danipulok/herdr-kai/commit/83ee5b3a196ceea6c29625b4be8ba760b959c0ee))
-* **ui:** keep a row's hover when a listener from an older frame fires after another row took it ([43a84f9](https://github.com/Danipulok/herdr-kai/commit/43a84f9418abe1ef2d4be44da6effe8fc754f51d))
-* **ui:** let a hovered row or lit button in the agent list, inbox or Spaces list go once the pointer moves outside it, as after a press or a quick exit from the window ([c05d6c6](https://github.com/Danipulok/herdr-kai/commit/c05d6c6855915837f925ce41544094c607958a5a))
 * **ui:** let a stuck hovered row or lit button go once the pointer moves outside it ([#62](https://github.com/Danipulok/herdr-kai/issues/62)) ([690a709](https://github.com/Danipulok/herdr-kai/commit/690a709e1c5a762d84d654ab6fea012ea1ec07fd))
+* **folders:** keep a folder dialog's hints in step with what is typed while folders are looked up ([#66](https://github.com/Danipulok/herdr-kai/issues/66)) ([ef8c445](https://github.com/Danipulok/herdr-kai/commit/ef8c445c489680a6fc6ee7453011d65159e4997e))
 
 ## [2.0.0](https://github.com/Danipulok/herdr-kai/compare/v1.5.0...v2.0.0) (2026-12-22)
 
