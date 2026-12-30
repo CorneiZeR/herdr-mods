@@ -1773,6 +1773,8 @@ const CASES = {
       Object.keys(pathVars({ path_vars: /** @type {any} */ ({ "PROJECTS-DIR": "~/Projects", OK: "/srv", N: 1 }) })), ["OK", "HOME_DIR"]);
     expect("A variable another machine lacks is named with that machine and where to add it", unknownVar("{PROJECTS_DIR}/x", "box"),
       '{PROJECTS_DIR} is not a path variable on box: add it in Mod settings, Path variables.');
+    const many = Array.from({ length: 80 }, (_, i) => `{P}/project-${i}`).join(", ");
+    expect("Eighty rules on a long variable fill in, however long the whole list grows", unknownVar(many, null, { P: `~/${"d".repeat(60)}` }), null);
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ path_vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
 
     hooks.exec = (command, args) => {

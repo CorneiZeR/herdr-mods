@@ -211,11 +211,12 @@ export const pathVars = (data) => ({
  * @param {Record<string, unknown>} vars
  */
 export function fillVars(path, vars) {
+  // Each variable named fills to at most the longest path Linux takes, or a hand-written "{A}{A}{A}" would grow
+  //  threefold per step: https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/include/uapi/linux/limits.h#L13
+  const limit = path.length + 4096 * Math.max(1, [...path.matchAll(VAR)].length);
   let out = path;
   for (let i = 0; i < 8; i++) {
-    // A fill stops at the longest path Linux takes, or a hand-written "{A}{A}{A}" would grow threefold per step:
-    //  https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/include/uapi/linux/limits.h#L13
-    let room = 4096 - out.length;
+    let room = limit - out.length;
     const next = out.replace(VAR, (whole, name) => {
       const value = vars[name];
       if (typeof value !== "string" || value.length - whole.length > room) return whole;
