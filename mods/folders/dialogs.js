@@ -266,7 +266,7 @@ export class EditDialog {
 
       cx.notify();
     });
-    this.hex.on("focus", (_e, cx) => { this.focused = "hex"; cx.notify(); });
+    this.hex.on("focus", (_e, cx) => { this.dropHints(); this.focused = "hex"; cx.notify(); });
     this.hex.on("submit", (_e, cx) => this.saveEditing(cx));
   }
 
@@ -383,7 +383,7 @@ export class EditDialog {
     this.problem = null;
 
     for (const field of this.fields) {
-      this[field].on("focus", (_e, cx) => { this.focused = field; cx.notify(); });
+      this[field].on("focus", (_e, cx) => { if (this.hintFor !== field) this.dropHints(); this.focused = field; cx.notify(); });
       this[field].on("change", (_e, cx) => { this.problem = null; if (this.focused === field && field !== "name") this.suggest(field, cx); });
       this[field].on("submit", (_e, cx) => save(cx));
     }
@@ -598,6 +598,7 @@ export class EditDialog {
       const ps = panes(), mine = spaces().filter((s) => (s.machine ?? null) === machine);
       return show([...new Set(mine.map((s) => lastPart(place(s, ps) ?? "")))].filter((n) => n && n !== part && n.startsWith(part)).slice(0, 8), cx);
     }
+    show(this.hints.filter((h) => h !== part && h.startsWith(part)), cx);
     cx.spawn(async (cx) => {
       const found = await dirHints(machine, part);
       if (seq === this.hintSeq) show(found, cx);
@@ -630,14 +631,14 @@ export class EditDialog {
    */
   editKey(e, cx) {
     const shown = this.hintFor === this.focused ? this.hints : [];
-    if (e.key === "escape" && shown.length) this.hints = [];
+    if (e.key === "escape" && shown.length) this.dropHints();
     else if (e.key === "escape") return closeOverlay(this.editing.overlay);
     else if ((e.key === "down" || e.key === "up") && shown.length) this.hintAt = (this.hintAt + (e.key === "down" ? 1 : shown.length - 1)) % shown.length;
     else if (e.key === "tab" && !e.modifiers.shift && shown.length) this.takeHint(shown[this.hintAt], cx);
     else if (e.key === "tab") {
       /** @type {Field[]} */
       const fields = [...this.fields, "hex"], next = fields[(fields.indexOf(this.focused) + (e.modifiers.shift ? fields.length - 1 : 1)) % fields.length];
-      this.hints = [];
+      this.dropHints();
       this.focused = next;
       this[next].focus();
     }
@@ -654,6 +655,12 @@ export class EditDialog {
     return dialogParts(t).hints(`folder-hints-${field}`, this.hints, this.hintAt, (h, cx) => this.takeHint(h, cx));
   }
 
+  // Closes the hints, and a folder list still on its way stays closed.
+  dropHints() {
+    this.hintSeq++;
+    this.hints = [];
+  }
+
   // The system's folder picker, for this computer: written from a path variable, else home as "~".
   /** @param {Context} cx */
   choose(cx) {
@@ -662,6 +669,7 @@ export class EditDialog {
       if (!picked) return;
       this.path.set_value(shortPath(picked));
       if (this.mirror) this.match.set_value(this.path.value());
+      this.dropHints();
       this.follow();
       cx.notify();
     });
