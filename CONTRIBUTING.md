@@ -7,7 +7,7 @@ just install         # once: the type checker and the git hook that runs `just l
 just deploy          # loads each mod with `herdr-app check`, then copies them into Herdr
 ```
 
-Herdr picks the copied mods up at once. A view that throws shows an error banner, and the mods log it to `~/.local/state/herdr-kai/notifications.jsonl` (`kind: "render-error"`, with the stack).
+Herdr picks the copied mods up at once. A view that throws shows an error banner, and the folders, agent list and toast filter mods log it to `~/.local/state/herdr-kai/notifications.jsonl` (`kind: "render-error"`, with the stack).
 
 What `just lint` checks, and the rules every change follows, are in [AGENTS.md](AGENTS.md) and [DESIGN.md](DESIGN.md).
 
@@ -17,7 +17,7 @@ On every pull request:
 
 - **Mod checks** (`ci.yml`): `just lint`, against the Herdr version pinned in `ci.yml`.
 - **Docs build** (`ci.yml`): `just docs-build`, so a page that would break the site fails here and not after the merge.
-- **Conventional commits** (`commits.yml`): the title and every commit. The run's summary says what each would release.
+- **Conventional commits** (`commits.yml`): the title and every commit but merge commits. The run's summary says what each would release.
 
 CodeRabbit also reviews every pull request, stacked ones included, as `.coderabbit.yaml` sets; its summary goes into its own comment, so the description stays as written. It is a GitHub app, not a workflow here, and none of the checks above wait for it.
 
