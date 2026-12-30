@@ -1814,24 +1814,23 @@ const CASES = {
     hooks.exec = (command, args, options) => command === "sh" && args[1].startsWith("ls -d")
       ? new Promise((resolve) => { held.push({ args, on: options?.on ?? null, answer: resolve }); })
       : quick(command, args, options);
-    const until = async (n) => { while (held.length < n) await new Promise((resolve) => setTimeout(resolve, 0)); };
     const lsOf = (dir) => ({ code: 0, stdout: dir ? `${dir}/\n` : "", stderr: "" });
     dialog.path.type("{", cx);
     dialog.path.type("~/Projects/w", cx);
-    await until(1);
+    await tick();
     const waiting = dialog.hints;
     dialog.path.type("~/Projects/x", cx);
-    await until(2);
+    await tick();
     held[1].answer(lsOf(""));
     held[0].answer(lsOf(`${HOME}/Projects/web`));
     await cx.settle();
     const older = dialog.hints;
     dialog.path.type("~/Projects/w", cx);
-    await until(3);
+    await tick();
     held[2].answer(lsOf(`${HOME}/Projects/web`));
     await cx.settle();
     dialog.path.type("~/Projects/we", cx);
-    await until(4);
+    await tick();
     const fitting = dialog.hints;
     held[3].answer(lsOf(`${HOME}/Projects/web`));
     await cx.settle();
@@ -1840,21 +1839,21 @@ const CASES = {
     const otherField = dialog.path.value();
     dialog.path.emit("focus", cx);
     dialog.path.type("/srv/a", cx);
-    await until(5);
+    await tick();
     press(dialog.view(t), "tab", cx);
     held[4].answer(lsOf("/srv/abc"));
     await cx.settle();
     const leftByTab = dialog.hints;
     dialog.path.emit("focus", cx);
     dialog.path.type("~/Projects/w", cx);
-    await until(6);
+    await tick();
     held[5].answer(lsOf(`${HOME}/Projects/web`));
     await cx.settle();
     dialog.name.emit("focus", cx);
     const leftByFocus = dialog.hints;
     dialog.path.emit("focus", cx);
     dialog.path.type("~/Projects/w", cx);
-    await until(7);
+    await tick();
     herdr.host.pick = async () => `${HOME}/Music`;
     click(dialog.view(t), "folder-choose", cx);
     for (let n = 0; n < 5; n++) await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1874,17 +1873,17 @@ const CASES = {
     const remote = new EditDialog({ edit: "f1", machine: "box", fresh: false, overlay: "b" }, cx);
     remote.path.emit("focus", cx);
     remote.path.type("/srv/w", cx);
-    await until(8);
+    await tick();
     held[7].answer(lsOf(""));
     await cx.settle();
     herdr.host.machines = [];
     delete sharedState.get("space-folders").box;
     dialog.path.type("~/Projects/w", cx);
-    await until(9);
+    await tick();
     held[8].answer(lsOf(`${HOME}/Projects/web`));
     await cx.settle();
     dialog.path.type("~/Projects/we", cx);
-    await until(10);
+    await tick();
     press(dialog.view(t), "escape", cx);
     held[9].answer(lsOf(`${HOME}/Projects/web`));
     await cx.settle();
@@ -1894,6 +1893,19 @@ const CASES = {
     expect("A folder's dialog drops its hints while a path's folders are looked up, keeps the hints that still fit meanwhile and an older lookup's answer out, takes no hint by Tab from another field, closes them for good on Tab, on Escape, on another field's focus and after Choose…, an open list included, and asks the dialog's own machine",
       [waiting, older, fitting, otherField, leftByTab, leftByFocus, picked, choseOpen, escapedLate, held.map((h) => h.on)],
       [[], [], ["~/Projects/web"], "~/Projects/we", [], [], ["~/Music", []], [true, []], [], [null, null, null, null, null, null, null, "box", null, null]]);
+    dialog.path.type("~/Projects/w", cx);
+    await cx.settle();
+    dialog.path.emit("focus", cx);
+    const refocused = dialog.hints;
+    dialog.path.type("~/Projects/web", cx);
+    const whole = dialog.hints;
+    await cx.settle();
+    dialog.path.type("{", cx);
+    dialog.hex.emit("focus", cx);
+    const leftToHex = dialog.hints;
+    dialog.path.emit("focus", cx);
+    expect("Hints stay when their own field takes the focus again, leave out the path typed in full, and close when the colour field takes the focus",
+      [refocused, whole, leftToHex], [["~/Projects/web"], [], []]);
 
     dialog.path.type("{NOPE}/x", cx);
     dialog.saveFolder(cx);

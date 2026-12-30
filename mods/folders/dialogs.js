@@ -598,7 +598,7 @@ export class EditDialog {
       const ps = panes(), mine = spaces().filter((s) => (s.machine ?? null) === machine);
       return show([...new Set(mine.map((s) => lastPart(place(s, ps) ?? "")))].filter((n) => n && n !== part && n.startsWith(part)).slice(0, 8), cx);
     }
-    show(this.hintFor === field ? this.hints.filter((h) => h !== part && h.startsWith(part)) : [], cx);
+    show(this.hints.filter((h) => h !== part && h.startsWith(part)), cx);
     cx.spawn(async (cx) => {
       const found = await dirHints(machine, part);
       if (seq === this.hintSeq) show(found, cx);
