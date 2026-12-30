@@ -152,8 +152,6 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 <details>
 <summary><b>Keys</b>: walk the spaces in list order, archive the front one, make one in its folder</summary>
 
-Each `ctrl-shift` key has a `cmd-shift` twin, so the same hand position works on macOS and on Linux.
-
 | Keys | Does |
 | --- | --- |
 | `alt-down`, `ctrl-shift-pagedown` / `cmd-shift-pagedown`, `ctrl-space shift-n` | Next space in list order, skipping folded folders |

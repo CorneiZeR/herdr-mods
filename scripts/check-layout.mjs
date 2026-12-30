@@ -1,5 +1,5 @@
 // Fails when `layouts/herdr-kai.json` names a mod that is neither in `mods/` nor shipped with Herdr, when a key of
-//  `keys.json` sends a command no mod of ours handles or a `ctrl-shift` key lacks its `cmd-shift` twin, when an icon path into one of our mods names no file, or when `scripts/move-from-my-t3.sh`, which `just deploy` runs, does not carry a 2.x install on `my-t3` over to
+//  `keys.json` sends a command no mod of ours handles or a `ctrl-shift` key lacks a `cmd-shift` twin while that key is free, when an icon path into one of our mods names no file, or when `scripts/move-from-my-t3.sh`, which `just deploy` runs, does not carry a 2.x install on `my-t3` over to
 //  `herdr-kai` whole (keys with their commands renamed, layout state, inbox state, the switch), writes over a layout or inbox state already set on `herdr-kai`, changes anything on a
 //  second run, leaves a run that failed halfway for the next run to finish, or switches a person who went back to `my-t3`. Each case runs it on a made-up herdr-app home, with a
 //  `herdr-app` stand-in on `PATH` that records its arguments and fails as when no app runs, or succeeds as when one does.
@@ -31,8 +31,8 @@ const unhandled = Object.values(JSON.parse(readFileSync(`${ROOT}keys.json`, "utf
 expect("every key sends a command one of our mods handles", unhandled, []);
 
 const keys = JSON.parse(readFileSync(`${ROOT}keys.json`, "utf8"))["layout:herdr-kai"];
-const untwinned = Object.keys(keys).filter((key) => key.startsWith("ctrl-shift-") && keys[key.replace(/^ctrl-/, "cmd-")] !== keys[key]);
-expect("every ctrl-shift key has a cmd-shift twin sending the same command, for macOS", untwinned, []);
+const untwinned = Object.keys(keys).filter((key) => key.startsWith("ctrl-shift-") && !(key.replace(/^ctrl-/, "cmd-") in keys));
+expect("every ctrl-shift key has a cmd-shift twin for macOS, unless that key already sends another command", untwinned, []);
 
 const icons = ours.flatMap((mod) => [...sources(mod).matchAll(/mods\/([a-z-]+)\/([\w.-]+\.svg)/g)].map((hit) => hit[0]).filter((path) => ours.includes(path.split("/")[1])));
 expect("every icon path into one of our mods names a file", [...new Set(icons)].filter((path) => !existsSync(`${ROOT}${path}`)), []);
