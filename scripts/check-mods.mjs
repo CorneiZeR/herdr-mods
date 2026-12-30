@@ -1777,6 +1777,12 @@ const CASES = {
     expect("A path longer than a path can be once filled in is named as too long, a variable on its own or with more after it",
       [unknownVar("{A}", null, { A: "/a".repeat(2050) }), unknownVar("{A}/x", null, { A: long })],
       ["{A} is longer than 4096 characters with its variables filled in, so it has no folder.", "{A}/x is longer than 4096 characters with its variables filled in, so it has no folder."]);
+    const edge = "/" + "a".repeat(4095), half = "/" + "a".repeat(2999);
+    const chain = Object.fromEntries([...Array(8)].map((_, i) => [`D${i}`, `{D${i + 1}}`]));
+    const deep = "{D0} goes through more than 8 variables, so it has no folder.";
+    expect("Two variables that fit alone but not together are too long, a path of exactly 4096 fills in, and a chain of 9 ending in one stays a chain, named without the space before it in a list",
+      [unknownVar("{A}{A}", null, { A: half }), unknownVar("{A}", null, { A: edge }), unknownVar("{D0}", null, { ...chain, D8: edge }), unknownVar(" {D0}", null, { ...chain, D8: "/x" })],
+      ["{A}{A} is longer than 4096 characters with its variables filled in, so it has no folder.", null, deep, deep]);
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ path_vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
 
     hooks.exec = (command, args) => {

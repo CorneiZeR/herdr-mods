@@ -214,7 +214,7 @@ export const pathVars = (data) => ({
 export function fillVars(path, vars) {
   let out = path;
   for (let i = 0; i < 8; i++) {
-    // A fill stops at the longest path Linux takes, or a hand-written "{A}{A}{A}" would grow threefold per step:
+    // A fill stops at Linux's PATH_MAX (4096 bytes, the closing zero counted), or a hand-written "{A}{A}{A}" would grow threefold per step:
     //  https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/include/uapi/linux/limits.h#L13
     let room = MAX_PATH - out.length;
     const next = out.replace(VAR, (whole, name) => {
@@ -241,7 +241,7 @@ export function unknownVar(path, machine, vars = pathVars(folders(machine))) {
   if (!Object.hasOwn(vars, left[1])) return `${left[0]} is not a path variable${machine ? ` on ${machine}` : ""}: add it in Mod settings, Path variables.`;
   if (loops(left[1], vars)) return `${left[0]} leads back to itself, so it has no folder.`;
   if (filled.length - left[0].length + String(vars[left[1]]).length > MAX_PATH) return `${path.trim()} is longer than ${MAX_PATH} characters with its variables filled in, so it has no folder.`;
-  return `${path} goes through more than 8 variables, so it has no folder.`;
+  return `${path.trim()} goes through more than 8 variables, so it has no folder.`;
 }
 
 // `done` holds the names already found loop free, so a variable named twice is walked once, not once per path to it.
