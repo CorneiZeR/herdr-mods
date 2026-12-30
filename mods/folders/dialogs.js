@@ -66,6 +66,30 @@ const lastPart = (p) => {
   return part === "~" ? "" : part;
 };
 
+// A part opening a "{" lists the machine's path variables but `own`; anything else is not a variable's start, null.
+/**
+ * @param {string | null} machine
+ * @param {string} part
+ * @param {string | null} [own]
+ */
+export const varHints = (machine, part, own = null) => /^\{[A-Za-z0-9_]*$/.test(part)
+  ? Object.keys(pathVars(folders(machine))).filter((n) => n !== own).map((n) => `{${n}}`).filter((n) => n.startsWith(part))
+  : null;
+
+// The folders a typed path goes on to on its machine, each keeping what was typed in front ("~", "{PROJECTS_DIR}").
+/**
+ * @param {string | null} machine
+ * @param {string} part
+ */
+export async function dirHints(machine, part) {
+  // A string in, a string out: `expand` passes a path with no variable and no leading "~" through.
+  const full = /** @type {string} */ (await expand(machine, part));
+  const r = await exec("sh", ["-c", 'ls -d -- "$1"*/ 2>/dev/null | head -8', "sh", full], { on: machine }).catch(() => null);
+  /** @param {string} d */
+  const typed = (d) => d.startsWith(full) ? part + d.slice(full.length) : d;
+  return (r?.stdout ?? "").split("\n").filter(Boolean).map((d) => typed(d.replace(/\/+$/, ""))).filter((d) => d !== part);
+}
+
 // The buttons and labelled fields of the folder and space dialogs.
 /** @param {Theme} t */
 export function dialogParts(t) {
@@ -124,7 +148,18 @@ export function dialogParts(t) {
     .child(h_flex().pt(4).gap(8).justify_end()
       .child(button(`${prefix}-keep`, ask.keep, false, (_e, cx) => keep(cx)))
       .child(button(`${prefix}-confirm`, ask.confirm, false, (_e, cx) => remove(cx)).border_color(t.ansi1).bg(t.ansi1).text_color(t.popover)));
-  return { button, field, choice, question };
+  // A folder field's hints under it, the one Tab takes marked.
+  /**
+   * @param {string} id
+   * @param {string[]} list
+   * @param {number} at
+   * @param {(hint: string, cx: Context) => void} take
+   */
+  const hints = (id, list, at, take) => v_flex().id(id).mt(-10).p(4).gap(1).rounded(8).border_1().border_color(t.input).bg(t.background)
+    .children(list.map((h, i) => div().id(`${id}-${i}`).h(24).px(8).flex().items_center().rounded(5).cursor_pointer()
+      .text_size(12.5).when(i === at, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => take(h, cx)).child(h)));
+  return { button, field, choice, question, hints };
 }
 
 export class EditDialog {
@@ -508,7 +543,7 @@ export class EditDialog {
     // Only rules typed now are checked, and not those following the start folder, which is checked with it, so rules
     //  naming a folder whose own name holds "{name}" still save.
     const stored = folders(machine).list.find((x) => x.id === id)?.match ?? null;
-    const unknown = match && match !== path && match !== stored && unknownVar(match, machine);
+    const unknown = match && match !== path && match !== stored && match.split(",").map((p) => unknownVar(p, machine)).find(Boolean);
     if (unknown) {
       this.problem = unknown;
       cx.notify();
@@ -556,24 +591,16 @@ export class EditDialog {
      */
     const show = (hints, cx) => { this.hints = hints; this.hintFor = field; this.hintAt = 0; cx.notify(); };
     if (!part) return show([], cx);
-    if (/^\{[A-Za-z0-9_]*$/.test(part)) {
-      const names = Object.keys(pathVars(folders(machine))).map((n) => `{${n}}`);
-      return show(names.filter((n) => n.startsWith(part)), cx);
-    }
+    const vars = varHints(machine, part);
+    if (vars) return show(vars, cx);
     if (!/[\\/~{]/.test(part)) {
       if (field !== "match") return show([], cx);
       const ps = panes(), mine = spaces().filter((s) => (s.machine ?? null) === machine);
       return show([...new Set(mine.map((s) => lastPart(place(s, ps) ?? "")))].filter((n) => n && n !== part && n.startsWith(part)).slice(0, 8), cx);
     }
     cx.spawn(async (cx) => {
-      // A string in, a string out: `expand` passes a path with no variable and no leading "~" through.
-      const full = /** @type {string} */ (await expand(machine, part));
-      const r = await exec("sh", ["-c", 'ls -d -- "$1"*/ 2>/dev/null | head -8', "sh", full], { on: machine }).catch(() => null);
-      if (seq !== this.hintSeq) return;
-      // Each hint keeps what was typed in front ("~", "{PROJECTS_DIR}") and adds the rest of the folder found.
-      /** @param {string} d */
-      const typed = (d) => d.startsWith(full) ? part + d.slice(full.length) : d;
-      show((r?.stdout ?? "").split("\n").filter(Boolean).map((d) => typed(d.replace(/\/+$/, ""))).filter((d) => d !== part), cx);
+      const found = await dirHints(machine, part);
+      if (seq === this.hintSeq) show(found, cx);
     });
   }
 
@@ -624,10 +651,7 @@ export class EditDialog {
    * @param {Theme} t
    */
   hintList(field, t) {
-    return v_flex().id(`folder-hints-${field}`).mt(-10).p(4).gap(1).rounded(8).border_1().border_color(t.input).bg(t.background)
-      .children(this.hints.map((h, i) => div().id(`folder-hint-${field}-${i}`).h(24).px(8).flex().items_center().rounded(5).cursor_pointer()
-        .text_size(12.5).when(i === this.hintAt, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover))
-        .on_click((_e, cx) => this.takeHint(h, cx)).child(h)));
+    return dialogParts(t).hints(`folder-hints-${field}`, this.hints, this.hintAt, (h, cx) => this.takeHint(h, cx));
   }
 
   // The system's folder picker, for this computer: written from a path variable, else home as "~".
