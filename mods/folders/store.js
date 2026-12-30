@@ -197,6 +197,7 @@ export async function readFolders(machine) {
 // A name is letters, digits and "_", not starting with a digit; a key of `path_vars` that is no such name, or whose value
 //  is no string, is left out, so the dialogs never offer a variable that is not filled in.
 export const NAME = "[A-Za-z_][A-Za-z0-9_]*";
+const MAX_PATH = 4096;
 const VAR = new RegExp(`\\{(${NAME})\\}`, "g");
 // A value's trailing "/" is dropped, so "{PROJECTS_DIR}/web" never holds the "//" that no rule matches.
 /** @param {Partial<Folders>} data @returns {Record<string, string>} */
@@ -211,12 +212,11 @@ export const pathVars = (data) => ({
  * @param {Record<string, unknown>} vars
  */
 export function fillVars(path, vars) {
-  // Each variable named fills to at most the longest path Linux takes, or a hand-written "{A}{A}{A}" would grow
-  //  threefold per step: https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/include/uapi/linux/limits.h#L13
-  const limit = path.length + 4096 * Math.max(1, [...path.matchAll(VAR)].length);
   let out = path;
   for (let i = 0; i < 8; i++) {
-    let room = limit - out.length;
+    // A fill stops at the longest path Linux takes, or a hand-written "{A}{A}{A}" would grow threefold per step:
+    //  https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/include/uapi/linux/limits.h#L13
+    let room = MAX_PATH - out.length;
     const next = out.replace(VAR, (whole, name) => {
       const value = vars[name];
       if (typeof value !== "string" || value.length - whole.length > room) return whole;
@@ -239,6 +239,7 @@ export function unknownVar(path, machine, vars = pathVars(folders(machine))) {
   const left = fillVars(path, vars).match(new RegExp(`\\{(${NAME})\\}`));
   if (!left) return null;
   if (!Object.hasOwn(vars, left[1])) return `${left[0]} is not a path variable${machine ? ` on ${machine}` : ""}: add it in Mod settings, Path variables.`;
+  if (String(vars[left[1]]).length > MAX_PATH) return `${left[0]} is longer than ${MAX_PATH} characters, so it has no folder.`;
   return loops(left[1], vars) ? `${left[0]} leads back to itself, so it has no folder.` : `${path} goes through more than 8 variables, so it has no folder.`;
 }
 

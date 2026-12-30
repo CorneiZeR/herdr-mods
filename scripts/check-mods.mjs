@@ -1773,8 +1773,7 @@ const CASES = {
       Object.keys(pathVars({ path_vars: /** @type {any} */ ({ "PROJECTS-DIR": "~/Projects", OK: "/srv", N: 1 }) })), ["OK", "HOME_DIR"]);
     expect("A variable another machine lacks is named with that machine and where to add it", unknownVar("{PROJECTS_DIR}/x", "box"),
       '{PROJECTS_DIR} is not a path variable on box: add it in Mod settings, Path variables.');
-    const many = Array.from({ length: 80 }, (_, i) => `{P}/project-${i}`).join(", ");
-    expect("Eighty rules on a long variable fill in, however long the whole list grows", unknownVar(many, null, { P: `~/${"d".repeat(60)}` }), null);
+    expect("A variable longer than a path can be is named as too long", unknownVar("{A}", null, { A: "/a".repeat(2050) }), "{A} is longer than 4096 characters, so it has no folder.");
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ path_vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
 
     hooks.exec = (command, args) => {
@@ -1818,6 +1817,12 @@ const CASES = {
     dialog.saveFolder(cx);
     expect("Rules of their own are refused at once when they name an unknown variable", [dialog.problem, closed],
       ['{NOPE} is not a path variable: add it in Mod settings, Path variables.', []]);
+    dialog.path.type("~/nowhere", cx);
+    dialog.match.type(Array.from({ length: 80 }, (_, i) => `{PROJECTS_DIR}/${"d".repeat(60)}-${i}`).join(", "), cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    expect("Eighty rules on a variable are checked one by one, however long the whole list grows", dialog.problem, "~/nowhere is not a folder.");
+    dialog.path.type("~/Projects", cx);
     dialog.match.type("", cx);
 
     const template = `${HOME}/tpl/{{name}}`;
