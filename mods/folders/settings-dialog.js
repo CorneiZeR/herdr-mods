@@ -226,6 +226,7 @@ export class SettingsDialog {
     this.variableHintAt = 0;
     this.variableHintSeq = 0;
     this.variableFolder.on("change", (_e, cx) => this.suggestVariable(cx));
+    this.variableName.on("focus", (_e, cx) => { this.dropVariableHints(); cx.notify(); });
     /** @type {Record<string, { name: string, installed: boolean }>} */
     this.names = {};
     /** @type {Record<string, string>} */
@@ -914,12 +915,18 @@ export class SettingsDialog {
     this.variableProblem = null;
     this.variableName.set_value(name ?? "");
     this.variableFolder.set_value(typeof opened === "string" ? opened : "");
-    this.variableHints = [];
+    this.dropVariableHints();
     cx.notify();
   }
 
   closeVariable() {
     this.variableEditing = null;
+    this.dropVariableHints();
+  }
+
+  // Closes the Folder field's hints, and a folder list still on its way stays closed.
+  dropVariableHints() {
+    this.variableHintSeq++;
     this.variableHints = [];
   }
 
@@ -935,13 +942,12 @@ export class SettingsDialog {
      * @param {Context} cx
      */
     const show = (hints, cx) => { this.variableHints = hints; this.variableHintAt = 0; cx.notify(); };
-    const own = [editing.name ?? "", this.variableName.value().trim().replace(/^\{(.*)\}$/, "$1")];
-    const vars = varHints(editing.machine, part, own);
+    const vars = varHints(editing.machine, part, editing.name);
     if (vars) return show(vars, cx);
     if (!/[\\/~{]/.test(part)) return show([], cx);
     cx.spawn(async (cx) => {
       const found = await dirHints(editing.machine, part);
-      if (seq === this.variableHintSeq && this.variableEditing === editing) show(found, cx);
+      if (seq === this.variableHintSeq) show(found, cx);
     });
   }
 
@@ -1097,6 +1103,7 @@ export class SettingsDialog {
       const picked = await pickFolder({ prompt: "The variable's folder" });
       if (!picked || this.variableEditing !== editing) return;
       this.variableFolder.set_value(shown(picked));
+      this.dropVariableHints();
       cx.notify();
     }));
     return v_flex().id("variable-edit").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)

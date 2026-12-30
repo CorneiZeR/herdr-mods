@@ -66,14 +66,14 @@ const lastPart = (p) => {
   return part === "~" ? "" : part;
 };
 
-// A part opening a "{" lists the machine's path variables but those in `own`; anything else is not a variable's start, null.
+// A part opening a "{" lists the machine's path variables but `own`; anything else is not a variable's start, null.
 /**
  * @param {string | null} machine
  * @param {string} part
- * @param {string[]} own
+ * @param {string | null} [own]
  */
-export const varHints = (machine, part, own = []) => /^\{[A-Za-z0-9_]*$/.test(part)
-  ? Object.keys(pathVars(folders(machine))).filter((n) => !own.includes(n)).map((n) => `{${n}}`).filter((n) => n.startsWith(part))
+export const varHints = (machine, part, own = null) => /^\{[A-Za-z0-9_]*$/.test(part)
+  ? Object.keys(pathVars(folders(machine))).filter((n) => n !== own).map((n) => `{${n}}`).filter((n) => n.startsWith(part))
   : null;
 
 // The folders a typed path goes on to on its machine, each keeping what was typed in front ("~", "{PROJECTS_DIR}").
@@ -653,7 +653,6 @@ export class EditDialog {
   hintList(field, t) {
     return dialogParts(t).hints(`folder-hints-${field}`, this.hints, this.hintAt, (h, cx) => this.takeHint(h, cx));
   }
-
 
   // The system's folder picker, for this computer: written from a path variable, else home as "~".
   /** @param {Context} cx */

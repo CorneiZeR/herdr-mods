@@ -2624,9 +2624,8 @@ const CASES = {
     dialog.editVariable(vars[0], cx);
     dialog.variableFolder.type("{", cx);
     const others = dialog.variableHints;
-    dialog.variableName.set_value(`{${vars[1]}}`);
-    dialog.variableFolder.type("{", cx);
-    const renamed = dialog.variableHints;
+    press(dialog.view(t), "down", cx);
+    const moved = dialog.variableHintAt;
     dialog.variableFolder.type("~/Projects/w", cx);
     await cx.settle();
     const folders = dialog.variableHints;
@@ -2640,11 +2639,35 @@ const CASES = {
     dialog.variableFolder.type("{", cx);
     press(dialog.view(t), "escape", cx);
     const escaped = [dialog.variableHints, Boolean(dialog.variableEditing)];
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    dialog.variableName.emit("focus", cx);
+    const leftFolder = dialog.variableHints;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    herdr.host.pick = async () => `${HOME}/Music`;
+    click(dialog.view(t), "variable-choose", cx);
+    await cx.settle();
+    delete herdr.host.pick;
+    const chosen = [dialog.variableFolder.value(), dialog.variableHints];
+    /** @type {(value: unknown) => void} */
+    let lsReply = () => {};
+    let lsAsked = false;
+    const slow = hooks.exec;
+    hooks.exec = (command, args, options) => command === "sh" && args[1].startsWith("ls -d") ? new Promise((resolve) => { lsAsked = true; lsReply = resolve; }) : slow(command, args, options);
+    dialog.variableFolder.type("~/Projects/w", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    dialog.closeVariable();
+    dialog.editVariable(vars[0], cx);
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    const lateLs = dialog.variableHints;
+    hooks.exec = slow;
     dialog.closeVariable();
     hooks.exec = null;
-    expect("The variable form's Folder lists the other variables on {, never the one edited nor the name typed, folders under a typed path, takes one with Tab or a click, and Escape closes the list first",
-      [others, renamed, folders, taken, clicked, escaped],
-      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), [...vars.slice(2), "HOME_DIR"].map((n) => `{${n}}`), ["~/Projects/web"], "~/Projects/web", "~/Projects/web", [[], true]]);
+    expect("The variable form's Folder lists the other variables on {, never the one edited, and Down moves along them; it lists folders under a typed path, takes one with Tab or a click, Escape closes the list first, and the list closes when Name takes the focus, after Choose…, and for a folder list answering a form since closed",
+      [others, moved, folders, taken, clicked, escaped, leftFolder, chosen, lateLs],
+      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), 1, ["~/Projects/web"], "~/Projects/web", "~/Projects/web", [[], true], [], ["~/Music", []], []]);
 
     herdr.host.machines = [{ name: null, layout: "ready" }, { name: "fresh", layout: "ready" }, { name: "asleep", layout: "unavailable" }, { name: "booting", layout: "loading" }];
     click(dialog.view(t), "variable-machine-fresh", cx);
@@ -2655,6 +2678,21 @@ const CASES = {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect("A connected machine with no folders file yet is offered under Machine, an unavailable or loading one is not, and its first variable makes its file",
       [JSON.parse(remoteFiles.get("fresh") ?? "null")?.path_vars, gpui.text(dialog.view(t)).includes("asleep"), gpui.text(dialog.view(t)).includes("booting")], [{ CODE: "~/code" }, false, false]);
+    /** @type {(string | null)[]} */
+    const asked = [];
+    hooks.exec = (command, args, options) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "sh" && args[1].startsWith("ls -d")) asked.push(options?.on ?? null);
+      return command === "sh" && args[1].startsWith("ls -d") ? { code: 0, stdout: "", stderr: "" } : null;
+    };
+    dialog.editVariable("CODE", cx);
+    dialog.variableFolder.type("{", cx);
+    const remoteVars = dialog.variableHints;
+    dialog.variableFolder.type("~/w", cx);
+    await cx.settle();
+    dialog.closeVariable();
+    hooks.exec = null;
+    expect("A variable of another machine lists that machine's variables and asks that machine for its folders", [remoteVars, asked], [["{HOME_DIR}"], ["fresh"]]);
     herdr.host.machines = [];
   },
 

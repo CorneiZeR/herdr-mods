@@ -89,7 +89,7 @@ export async function writeTextFile(path, text, expected) {
  */
 export async function exec(command, args, options = {}) {
   const done = { code: 0, stdout: "", stderr: "" };
-  const answer = hooks.exec?.(command, args);
+  const answer = hooks.exec?.(command, args, options);
   if (answer) return answer;
   if (command !== "sh") throw new Error(`the stand-in herdr cannot run ${command} ${args.join(" ")}`);
 
