@@ -1493,6 +1493,53 @@ const CASES = {
     expect("The sort button shows the sort in use", button?.props.icon, "mods/folders/sort-za.svg");
   },
 
+  async "space-sort-drag"() {
+    const { bar } = await sortedSidebar("name");
+    const cx = gpui.context();
+    /** @param {string} id @param {string} handler */
+    const fire = (id, handler) => gpui.byId(bar.view(t), id).handlers[handler]({}, cx);
+    const line = (/** @type {string} */ id) => gpui.byId(bar.view(t), id).kids.some((/** @type {any} */ k) => k.props?.bg === t.accent);
+    fire("folder-f1", "on_mouse_down:left");
+    expect("Under a sort by name a folder head does not start a reorder", bar.moving, null);
+    bar.endDrag();
+    // s1 (web, in Zeta) dragged over s2 (api-10, in its own folder), then dropped on s4 (dup, in beta 10).
+    fire("space-s1", "on_mouse_down:left");
+    fire("space-s2", "on_mouse_move");
+    expect("A space dragged over one in its own folder shows no line and no lit row, since the sort decides its place", [line("space-s2"), gpui.byId(bar.view(t), "space-s2").props.border_color], [false, undefined]);
+    fire("space-s4", "on_mouse_move");
+    expect("A space dragged over one in another folder lights that row instead of drawing a line", [line("space-s4"), gpui.byId(bar.view(t), "space-s4").props.border_color], [false, t.accent]);
+    fire("space-s4", "on_mouse_up:left");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect("Dropped there it moves into that folder, and Herdr's order of spaces, the order by hand, stays as it was",
+      [JSON.parse(files.get(herdr.FOLDERS_FILE) ?? "{}").folder_by_space?.s1, actions.filter(([name]) => name === "space.move")], ["f2", []]);
+  },
+
+  async "space-sort-drag-custom"() {
+    const { bar } = await sortedSidebar("custom");
+    const cx = gpui.context();
+    /** @param {string} id @param {string} handler */
+    const fire = (id, handler) => gpui.byId(bar.view(t), id).handlers[handler]({}, cx);
+    fire("folder-f1", "on_mouse_down:left");
+    expect("Under Custom a folder head starts a reorder", bar.moving?.id, "f1");
+    bar.endDrag();
+    fire("space-s1", "on_mouse_down:left");
+    fire("space-s4", "on_mouse_move");
+    const row = gpui.byId(bar.view(t), "space-s4");
+    expect("Under Custom a space dragged over another shows the line where it goes", row.kids.some((/** @type {any} */ k) => k.props?.bg === t.accent), true);
+    fire("space-s4", "on_mouse_up:left");
+    expect("Dropped there it takes that place in Herdr's order", actions.filter(([name]) => name === "space.move"), [["space.move", { id: "s1", index: 4 }]]);
+  },
+
+  async "space-sort-step"() {
+    const { bar, drawn } = await sortedSidebar("name");
+    host.spaces[1].active = true;
+    drawn();
+    bar.step(1);
+    bar.step(-1);
+    expect("Next and previous space walk the spaces as the sort draws them: from web down to émile, up to api-10",
+      actions.filter(([name]) => name === "space.select").map(([, args]) => args.id), ["s7", "s2"]);
+  },
+
   async "hover-lets-go"() {
     const bounds = { x: 0, y: 0, width: 200, height: 30 };
     const near = { local_position: { x: 20, y: 10 }, bounds };
