@@ -213,9 +213,14 @@ export const pathVars = (data) => ({
 export function fillVars(path, vars) {
   let out = path;
   for (let i = 0; i < 8; i++) {
+    // A fill stops at the longest path Linux takes, or a hand-written "{A}{A}{A}" would grow threefold per step:
+    //  https://github.com/torvalds/linux/blob/adc218676eef25575469234709c2d87185ca223a/include/uapi/linux/limits.h#L13
+    let room = 4096 - out.length;
     const next = out.replace(VAR, (whole, name) => {
       const value = vars[name];
-      return typeof value === "string" ? value : whole;
+      if (typeof value !== "string" || value.length - whole.length > room) return whole;
+      room -= value.length - whole.length;
+      return value;
     });
     if (next === out) break;
     out = next;

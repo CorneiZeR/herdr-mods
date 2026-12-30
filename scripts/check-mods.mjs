@@ -2447,6 +2447,11 @@ const CASES = {
     expect("A variable naming the next one twice, 28 deep, is refused at once", [refused("JOB", "{TWICE0}/x"), Date.now() - timed < 1000],
       ["{JOB} goes through more than 8 variables, so it has no folder.", true]);
 
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, BAD: "{BAD}".repeat(10) } }));
+    const repeated = Date.now();
+    expect("A hand-written variable naming itself ten times slows no other save", [refused("JOB", "/job"), (await written()).vars.JOB, Date.now() - repeated < 1000], [null, "/job", true]);
+    handEdit((data) => { const { BAD: _bad, ...rest } = data.path_vars ?? {}; return { ...data, path_vars: rest }; });
+
     /** @type {(path: string) => void} */
     let answer = () => {};
     herdr.host.pick = () => new Promise((resolve) => { answer = resolve; });
