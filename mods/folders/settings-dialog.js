@@ -944,7 +944,7 @@ export class SettingsDialog {
     const show = (hints, cx) => { this.variableHints = hints; this.variableHintAt = 0; cx.notify(); };
     const vars = varHints(editing.machine, part, editing.name);
     if (vars) return show(vars, cx);
-    show([], cx);
+    show(this.variableHints.filter((h) => h !== part && h.startsWith(part)), cx);
     if (!/[\\/~{]/.test(part)) return;
     cx.spawn(async (cx) => {
       const found = await dirHints(editing.machine, part);
@@ -1109,7 +1109,7 @@ export class SettingsDialog {
     }));
     return v_flex().id("variable-edit").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => {
-        if (e.key === "escape" && listed.length) this.variableHints = [];
+        if (e.key === "escape" && listed.length) this.dropVariableHints();
         else if (e.key === "escape") { this.closeVariable(); return cx.notify(); }
         else if ((e.key === "down" || e.key === "up") && listed.length) this.variableHintAt = (this.variableHintAt + (e.key === "down" ? 1 : listed.length - 1)) % listed.length;
         else if (e.key === "tab" && !e.modifiers.shift && listed.length) this.takeVariableHint(listed[this.variableHintAt], cx);

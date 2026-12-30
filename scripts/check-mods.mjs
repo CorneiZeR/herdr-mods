@@ -2753,12 +2753,30 @@ const CASES = {
     lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
     await cx.settle();
     const lateLs = dialog.variableHints;
+    lsAsked = false;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    lsAsked = false;
+    dialog.variableFolder.type("~/Projects/we", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    const stillFit = dialog.variableHints;
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    lsAsked = false;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    press(dialog.view(t), "escape", cx);
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    const escapedLate = [dialog.variableHints, Boolean(dialog.variableEditing)];
     hooks.exec = slow;
     dialog.closeVariable();
     hooks.exec = null;
-    expect("The variable form's Folder lists the other variables on {, never the one edited, and Down moves along them; it lists folders under a typed path, takes one with Tab or a click but not Shift+Tab, Escape closes the list first, and the list closes when Name takes the focus, after Choose…, and while a path waits for its folders, and for a folder list answering a form since closed",
-      [others, moved, folders, backTab, taken, clicked, escaped, leftFolder, chosen, pending, lateLs],
-      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), 1, ["~/Projects/web"], "~/Projects/w", "~/Projects/web", "~/Projects/web", [[], true], [], ["~/Music", []], [], []]);
+    expect("The variable form's Folder lists the other variables on {, never the one edited, and Down moves along them; it lists folders under a typed path, takes one with Tab or a click but not Shift+Tab, Escape closes the list first and for good, and the list closes when Name takes the focus, after Choose…, and while a path waits for its folders, but for the hints that still fit, and for a folder list answering a form since closed",
+      [others, moved, folders, backTab, taken, clicked, escaped, leftFolder, chosen, pending, stillFit, escapedLate, lateLs],
+      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), 1, ["~/Projects/web"], "~/Projects/w", "~/Projects/web", "~/Projects/web", [[], true], [], ["~/Music", []], [], ["~/Projects/web"], [[], true], []]);
 
     herdr.host.machines = [{ name: null, layout: "ready" }, { name: "fresh", layout: "ready" }, { name: "asleep", layout: "unavailable" }, { name: "booting", layout: "loading" }];
     click(dialog.view(t), "variable-machine-fresh", cx);
