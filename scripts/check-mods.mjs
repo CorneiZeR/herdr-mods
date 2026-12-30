@@ -1773,7 +1773,10 @@ const CASES = {
       Object.keys(pathVars({ path_vars: /** @type {any} */ ({ "PROJECTS-DIR": "~/Projects", OK: "/srv", N: 1 }) })), ["OK", "HOME_DIR"]);
     expect("A variable another machine lacks is named with that machine and where to add it", unknownVar("{PROJECTS_DIR}/x", "box"),
       '{PROJECTS_DIR} is not a path variable on box: add it in Mod settings, Path variables.');
-    expect("A variable longer than a path can be is named as too long", unknownVar("{A}", null, { A: "/a".repeat(2050) }), "{A} is longer than 4096 characters, so it has no folder.");
+    const long = "/" + "a".repeat(4094);
+    expect("A path longer than a path can be once filled in is named as too long, a variable on its own or with more after it",
+      [unknownVar("{A}", null, { A: "/a".repeat(2050) }), unknownVar("{A}/x", null, { A: long })],
+      ["{A} is longer than 4096 characters with its variables filled in, so it has no folder.", "{A}/x is longer than 4096 characters with its variables filled in, so it has no folder."]);
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ path_vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
 
     hooks.exec = (command, args) => {
@@ -1822,6 +1825,12 @@ const CASES = {
     dialog.saveFolder(cx);
     await cx.settle();
     expect("Eighty rules on a variable are checked one by one, however long the whole list grows", dialog.problem, "~/nowhere is not a folder.");
+    sharedState.get("space-folders")[""].path_vars.LONG = "/" + "l".repeat(4094);
+    dialog.match.type("{PROJECTS_DIR}/x,  {LONG}", cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    expect("A rule's spaces count toward its length, as matching fills them in before it trims", dialog.problem, "{LONG} is longer than 4096 characters with its variables filled in, so it has no folder.");
+    delete sharedState.get("space-folders")[""].path_vars.LONG;
     dialog.path.type("~/Projects", cx);
     dialog.match.type("", cx);
 

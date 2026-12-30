@@ -236,11 +236,12 @@ export function fillVars(path, vars) {
  * @param {string | null} machine
  */
 export function unknownVar(path, machine, vars = pathVars(folders(machine))) {
-  const left = fillVars(path, vars).match(new RegExp(`\\{(${NAME})\\}`));
+  const filled = fillVars(path, vars), left = filled.match(new RegExp(`\\{(${NAME})\\}`));
   if (!left) return null;
   if (!Object.hasOwn(vars, left[1])) return `${left[0]} is not a path variable${machine ? ` on ${machine}` : ""}: add it in Mod settings, Path variables.`;
-  if (String(vars[left[1]]).length > MAX_PATH) return `${left[0]} is longer than ${MAX_PATH} characters, so it has no folder.`;
-  return loops(left[1], vars) ? `${left[0]} leads back to itself, so it has no folder.` : `${path} goes through more than 8 variables, so it has no folder.`;
+  if (loops(left[1], vars)) return `${left[0]} leads back to itself, so it has no folder.`;
+  if (filled.length - left[0].length + String(vars[left[1]]).length > MAX_PATH) return `${path.trim()} is longer than ${MAX_PATH} characters with its variables filled in, so it has no folder.`;
+  return `${path} goes through more than 8 variables, so it has no folder.`;
 }
 
 // `done` holds the names already found loop free, so a variable named twice is walked once, not once per path to it.
