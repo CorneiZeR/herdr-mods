@@ -11,7 +11,11 @@ export const finishes = () => /** @type {{ id: string, at: number, wait: number,
 // Agents that ended their turn with a shell, monitor or workflow still running, by address, as agent-list reads them
 //  from each Claude Code footer. Herdr counts them idle or done; the agent list and their spaces show them working.
 export const BUSY = "agents.busy";
-export const busyAgents = () => /** @type {string[]} */ (shared(BUSY) ?? []);
+// A list only: an older build of these mods kept an object here, which Herdr keeps in shared.json over an update.
+export const busyAgents = () => {
+  const busy = shared(BUSY);
+  return Array.isArray(busy) ? /** @type {string[]} */ (busy) : [];
+};
 
 // Agents a snapshot's Restore brought back that a reboot cut off mid-turn, by address: `why` says what they were at
 //  ("was working", "needed you", "ran something in the background") and `at` when the mark was set. The agent list

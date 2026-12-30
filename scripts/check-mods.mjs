@@ -735,6 +735,20 @@ const CASES = {
     expect("A space waiting for you stays blocked while its agent runs a shell", bars(bar.row(waiting, t)), ["theme.blocked"]);
   },
 
+  async "busy-old-shape"() {
+    // An older build kept `agents.busy` as an object, and Herdr keeps it in shared.json over an update.
+    sharedState.set("agents.busy", {});
+    const bar = await sidebar({ space_status: "bar" });
+    host.agents = [{ address: "t1", space: "s1", status: "done", app: "claude-code" }];
+    const row = { w: { id: "s1", name: "acme-api", status: "done", tabs: [], active: false }, i: 0, g: null, tree: null, kids: 0, folder: "f1" };
+    /** @param {any} root */
+    const bars = (root) => [...gpui.walk(root)].map((el) => el.props?.bg).filter((bg) => /working|done|blocked/.test(bg ?? ""));
+    expect("A space row draws with an object left in agents.busy, its agent not taken as busy", bars(bar.row(row, t)), ["theme.done"]);
+    const { root } = await agentList([agent(0, "idle")]);
+    expect("The agent list draws with an object left in agents.busy", gpui.text(root).includes("Idle"), true);
+    sharedState.set("agents.busy", []);
+  },
+
   async "stats-counts"() {
     sharedState.set("agents.busy", ["t2"]);
     await agentList([agent(0, "blocked"), agent(1, "working"), agent(2, "idle"), agent(3, "idle", "s2", "acme-api")]);
