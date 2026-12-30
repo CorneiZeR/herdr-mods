@@ -1808,6 +1808,57 @@ const CASES = {
     expect("A new folder started in a variable is named after the variable's folder", fresh.name.value(), "clients");
     expect("The help names the variables on a machine that has some", gpui.text(dialog.view(t)).includes("open a space there. Type { for a path variable."), true);
 
+    /** @type {{ args: string[], on: string | null, answer: (value: unknown) => void }[]} */
+    const held = [];
+    const quick = hooks.exec;
+    hooks.exec = (command, args, options) => command === "sh" && args[1].startsWith("ls -d")
+      ? new Promise((resolve) => { held.push({ args, on: options?.on ?? null, answer: resolve }); })
+      : quick(command, args, options);
+    const until = async (n) => { while (held.length < n) await new Promise((resolve) => setTimeout(resolve, 0)); };
+    const lsOf = (dir) => ({ code: 0, stdout: dir ? `${dir}/\n` : "", stderr: "" });
+    dialog.path.type("{", cx);
+    dialog.path.type("~/Projects/w", cx);
+    await until(1);
+    const waiting = dialog.hints;
+    dialog.path.type("~/Projects/x", cx);
+    await until(2);
+    held[1].answer(lsOf(""));
+    held[0].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    const older = dialog.hints;
+    dialog.path.type("~/Projects/w", cx);
+    await until(3);
+    held[2].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    dialog.match.emit("focus", cx);
+    press(dialog.view(t), "tab", cx);
+    const otherField = dialog.path.value();
+    dialog.path.emit("focus", cx);
+    dialog.path.type("~/Projects/w", cx);
+    await until(4);
+    herdr.host.pick = async () => `${HOME}/Music`;
+    click(dialog.view(t), "folder-choose", cx);
+    for (let n = 0; n < 5; n++) await new Promise((resolve) => setTimeout(resolve, 0));
+    delete herdr.host.pick;
+    held[3].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    const picked = [dialog.path.value(), dialog.hints];
+    sharedState.get("space-folders").box = sharedState.get("space-folders")[""];
+    herdr.host.machines = [{ name: null, layout: "ready" }, { name: "box", layout: "ready" }];
+    const remote = new EditDialog({ edit: "f1", machine: "box", fresh: false, overlay: "b" }, cx);
+    remote.path.emit("focus", cx);
+    remote.path.type("/srv/w", cx);
+    await until(5);
+    held[4].answer(lsOf(""));
+    await cx.settle();
+    herdr.host.machines = [];
+    delete sharedState.get("space-folders").box;
+    hooks.exec = quick;
+    dialog.path.emit("focus", cx);
+    expect("A folder's dialog drops its hints while a path's folders are looked up, keeps an older lookup's answer out, takes no hint by Tab from another field, closes them after Choose… for good, and asks the dialog's own machine",
+      [waiting, older, otherField, picked, held.map((h) => h.on)],
+      [[], [], "~/Projects/w", ["~/Music", []], [null, null, null, null, "box"]]);
+
     dialog.path.type("{NOPE}/x", cx);
     dialog.saveFolder(cx);
     await cx.settle();

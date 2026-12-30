@@ -598,6 +598,7 @@ export class EditDialog {
       const ps = panes(), mine = spaces().filter((s) => (s.machine ?? null) === machine);
       return show([...new Set(mine.map((s) => lastPart(place(s, ps) ?? "")))].filter((n) => n && n !== part && n.startsWith(part)).slice(0, 8), cx);
     }
+    show([], cx);
     cx.spawn(async (cx) => {
       const found = await dirHints(machine, part);
       if (seq === this.hintSeq) show(found, cx);
@@ -662,6 +663,8 @@ export class EditDialog {
       if (!picked) return;
       this.path.set_value(shortPath(picked));
       if (this.mirror) this.match.set_value(this.path.value());
+      this.hintSeq++;
+      this.hints = [];
       this.follow();
       cx.notify();
     });
