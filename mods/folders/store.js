@@ -236,13 +236,23 @@ export function unknownVar(path, machine, vars = pathVars(folders(machine))) {
   return loops(left[1], vars) ? `${left[0]} leads back to itself, so it has no folder.` : `${path} goes through more than 8 variables, so it has no folder.`;
 }
 
+// `done` holds the names already found loop free, so a variable named twice is walked once, not once per path to it.
 /**
  * @param {string} name
  * @param {Record<string, unknown>} vars
+ * @param {Set<string>} [seen]
+ * @param {Set<string>} [done]
  * @returns {boolean}
  */
-const loops = (name, vars, seen = new Set()) => seen.has(name)
-  || typeof vars[name] === "string" && [...vars[name].matchAll(VAR)].some(([, next]) => loops(next, vars, new Set([...seen, name])));
+const loops = (name, vars, seen = new Set(), done = new Set()) => {
+  if (seen.has(name)) return true;
+  if (done.has(name) || typeof vars[name] !== "string") return false;
+  seen.add(name);
+  const found = [...vars[name].matchAll(VAR)].some(([, next]) => loops(next, vars, seen, done));
+  seen.delete(name);
+  done.add(name);
+  return found;
+};
 
 // `data` with "{name}" written as `by` in every folder's start folder and rules and in every variable's folder.
 /**

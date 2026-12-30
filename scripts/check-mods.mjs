@@ -2439,6 +2439,13 @@ const CASES = {
 
     handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`DEEP${i}`, i ? `{DEEP${i - 1}}/d` : "/d"])) } }));
     expect("A variable nested past the limit is refused as too deep, not as a loop", refused("JOB", "{DEEP8}/x"), "{JOB} goes through more than 8 variables, so it has no folder.");
+    expect("A folder that pushes a variable built on it past the limit is refused, and one already past it is not counted", refused("DEEP0", "{FIRST}/d"),
+      "With {DEEP0} as {FIRST}/d, {DEEP7} goes through more than 8 variables, so it has no folder.");
+
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, ...Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`TWICE${i}`, i < 28 ? `{TWICE${i + 1}}{TWICE${i + 1}}` : "/end"])) } }));
+    const timed = Date.now();
+    expect("A variable naming the next one twice, 28 deep, is refused at once", [refused("JOB", "{TWICE0}/x"), Date.now() - timed < 1000],
+      ["{JOB} goes through more than 8 variables, so it has no folder.", true]);
 
     /** @type {(path: string) => void} */
     let answer = () => {};

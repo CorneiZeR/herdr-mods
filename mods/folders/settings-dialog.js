@@ -954,7 +954,10 @@ export class SettingsDialog {
       const renamed = old && old !== name ? replaceVar(data, old, `{${name}}`) : data;
       const { [old ?? name]: _, ...others } = renamed.path_vars ?? {};
       const next = { ...renamed, path_vars: { ...others, [name]: value } };
-      kept = unknownVar(`{${name}}`, machine, pathVars(next));
+      const vars = pathVars(next), was = pathVars(data);
+      // A variable that had a folder keeps it: a deeper folder here can push one built on it past the limit.
+      const lost = Object.keys(vars).find((other) => other !== name && !unknownVar(`{${other}}`, machine, was) && unknownVar(`{${other}}`, machine, vars));
+      kept = unknownVar(`{${name}}`, machine, vars) ?? (lost ? `With {${name}} as ${value}, ${unknownVar(`{${lost}}`, machine, vars)}` : null);
       return kept ? data : next;
     };
     change(folders(machine));
