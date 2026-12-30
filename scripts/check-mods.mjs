@@ -2657,8 +2657,10 @@ const CASES = {
     let lsAsked = false;
     const slow = hooks.exec;
     hooks.exec = (command, args, options) => command === "sh" && args[1].startsWith("ls -d") ? new Promise((resolve) => { lsAsked = true; lsReply = resolve; }) : slow(command, args, options);
+    dialog.variableFolder.type("{", cx);
     dialog.variableFolder.type("~/Projects/w", cx);
     while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    const pending = dialog.variableHints;
     dialog.closeVariable();
     dialog.editVariable(vars[0], cx);
     lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
@@ -2667,9 +2669,9 @@ const CASES = {
     hooks.exec = slow;
     dialog.closeVariable();
     hooks.exec = null;
-    expect("The variable form's Folder lists the other variables on {, never the one edited, and Down moves along them; it lists folders under a typed path, takes one with Tab or a click but not Shift+Tab, Escape closes the list first, and the list closes when Name takes the focus, after Choose…, and for a folder list answering a form since closed",
-      [others, moved, folders, backTab, taken, clicked, escaped, leftFolder, chosen, lateLs],
-      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), 1, ["~/Projects/web"], "~/Projects/w", "~/Projects/web", "~/Projects/web", [[], true], [], ["~/Music", []], []]);
+    expect("The variable form's Folder lists the other variables on {, never the one edited, and Down moves along them; it lists folders under a typed path, takes one with Tab or a click but not Shift+Tab, Escape closes the list first, and the list closes when Name takes the focus, after Choose…, and while a path waits for its folders, and for a folder list answering a form since closed",
+      [others, moved, folders, backTab, taken, clicked, escaped, leftFolder, chosen, pending, lateLs],
+      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), 1, ["~/Projects/web"], "~/Projects/w", "~/Projects/web", "~/Projects/web", [[], true], [], ["~/Music", []], [], []]);
 
     herdr.host.machines = [{ name: null, layout: "ready" }, { name: "fresh", layout: "ready" }, { name: "asleep", layout: "unavailable" }, { name: "booting", layout: "loading" }];
     click(dialog.view(t), "variable-machine-fresh", cx);
