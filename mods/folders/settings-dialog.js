@@ -944,7 +944,7 @@ export class SettingsDialog {
     const show = (hints, cx) => { this.variableHints = hints; this.variableHintAt = 0; cx.notify(); };
     const vars = varHints(editing.machine, part, editing.name);
     if (vars) return show(vars, cx);
-    show([], cx);
+    show(this.variableHints.filter((h) => h !== part && h.startsWith(part)), cx);
     if (!/[\\/~{]/.test(part)) return;
     cx.spawn(async (cx) => {
       const found = await dirHints(editing.machine, part);
