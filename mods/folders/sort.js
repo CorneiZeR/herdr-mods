@@ -3,6 +3,7 @@
 //  A tie keeps the order by hand, so the list never jumps between two equal names.
 
 import { agents, shared, spaces } from "./store.js";
+import { hidden } from "./privacy.js";
 
 /** @typedef {import("./sort-menu.js").Sort} Sort */
 
@@ -16,6 +17,12 @@ export const SPACE_SORTS = [
   { id: "recent", label: "Recent activity", icon: "mods/agent-list/history.svg" },
 ];
 export const spaceSort = () => SPACE_SORTS.find((s) => s.id === shared(SPACE_SORT)) ?? SPACE_SORTS[0];
+// The order the list is drawn in: the sort picked, except that while privacy mode hides the names (`privacy.js`) a sort
+//  by name draws the Custom order, so the rows give away nothing of the names and stay put when a hidden one changes.
+export const sortInUse = () => {
+  const id = spaceSort().id;
+  return id.startsWith("name") && hidden() ? "custom" : id;
+};
 
 // A name for comparing: lower case, accents dropped, cut into runs of digits and of everything else.
 /** @param {string} name */
@@ -69,7 +76,7 @@ export function lastChanges() {
  * @returns {T[]}
  */
 export function sortItems(items, name, at) {
-  const sort = spaceSort().id;
+  const sort = sortInUse();
   if (sort === "custom") return items;
 
   const keyed = items.map((item, i) => ({ item, i, name: sort === "recent" ? "" : name(item), at: sort === "recent" ? at(item) : 0 }));

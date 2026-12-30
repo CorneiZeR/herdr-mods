@@ -1952,6 +1952,24 @@ const CASES = {
     expect("Recent activity shows the agents list's history icon, not the clock of the Snapshots button beside it", [recent?.props.icon, snapshots?.props.icon], ["mods/agent-list/history.svg", "mods/workspace-chrome/clock.svg"]);
   },
 
+  async "space-sort-privacy"() {
+    const custom = ["f2", "s4", "s5", "f4", "s11", "f1", "s2", "s1", "s3", "f3", "s8", "s9", "s10", "s7", "s6"];
+    const name = await sortedSidebar("name");
+    sharedState.set("privacy", { on: true });
+    const hiddenAz = name.drawn();
+    sharedState.set("privacy", { on: true, peek: true });
+    const peeked = name.drawn();
+    const desc = await sortedSidebar("name-desc");
+    sharedState.set("privacy", { on: true });
+    expect("While privacy mode hides the names, both sorts by name draw the Custom order, and a peek draws the names' order again",
+      [hiddenAz, desc.drawn(), peeked[0]], [custom, custom, "f4"]);
+    const button = [...gpui.walk(gpui.byId(desc.bar.view(t), "space-sort"))].find((el) => el.kind === "svg");
+    expect("The sort button still shows the sort picked, which comes back when the names show", button?.props.icon, "mods/folders/sort-za.svg");
+    const recent = await sortedSidebar("recent");
+    sharedState.set("privacy", { on: true });
+    expect("Recent activity keeps its order while the names are hidden", recent.drawn()[0], "f3");
+  },
+
   async "space-sort-drag"() {
     const { bar } = await sortedSidebar("name");
     const cx = gpui.context();

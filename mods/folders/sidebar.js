@@ -30,7 +30,7 @@ import { report } from "./agents.js";
 import { upgradeFiles } from "./migrations.js";
 import { UPDATE, announceInstalled, checkUpdate } from "./update.js";
 import { openSnapshots, restoreSnapshot, startSnapshots } from "./snapshots.js";
-import { SPACE_SORTS, lastChanges, sortItems, spaceSort } from "./sort.js";
+import { SPACE_SORTS, lastChanges, sortInUse, sortItems, spaceSort } from "./sort.js";
 import { sortMenuHeight } from "./sort-menu.js";
 
 /** @typedef {import("./types.js").Theme} Theme */
@@ -442,7 +442,7 @@ export class Sidebar {
     const f = folders(machine), shape = nesting(f.list), parent = shape.up.get(to) ?? null;
     if (!f.list.some((x) => x.id === from) || !f.list.some((x) => x.id === to)) return;
     if (!shape.fitsBeside(from, to)) return;
-    const custom = spaceSort().id === "custom";
+    const custom = sortInUse() === "custom";
     if (!custom && (shape.up.get(from) ?? null) === parent) return;
     saveFolders(machine, (data) => {
       const list = [...data.list], i = list.findIndex((x) => x.id === from), j = list.findIndex((x) => x.id === to);
@@ -618,7 +618,7 @@ export class Sidebar {
     ];
     // Under a sort other than Custom, the folders side by side and the spaces in each go by it: a checkout with its
     //  worktrees under it as one, a folder as its most recent space, those of the folders in it included.
-    const recent = spaceSort().id === "recent" ? lastChanges() : null;
+    const recent = sortInUse() === "recent" ? lastChanges() : null;
     /** @param {Row[]} group */
     const latest = (group) => Math.max(0, ...group.flatMap((r) => [r.w.id, ...(r.under ?? [])]).map((id) => recent?.get(id) ?? 0));
     /** @param {(Row & { folder: string | null })[]} inside */
@@ -669,7 +669,7 @@ export class Sidebar {
     const target = this.pressed !== null && this.overFolder === f.id;
     // A folder dragged over this one: a line where it would go, as for spaces, only where it may go. Under a sort other
     //  than Custom only the folder it sits in changes, so a head in another folder lights up as a space's row does.
-    const shape = nesting(folders(machine).list), custom = spaceSort().id === "custom";
+    const shape = nesting(folders(machine).list), custom = sortInUse() === "custom";
     const moving = this.moving, aimed = moving && this.overMove === f.id && shape.fitsBeside(moving.id, f.id);
     // As tall as a space's row, with an 18px tile where a space has its avatar.
     const head = h_flex().relative().id(`folder-${f.id}`).h(30).flex_none().pl(collapsed ? 2 : pad(level)).pr(collapsed ? 2 : 8).gap(9).items_center().rounded(8)
@@ -872,7 +872,7 @@ export class Sidebar {
     const colors = /** @type {Record<string, string> | null} */ (shared("space.colors")) ?? {};
     const color = colors[w.id] ?? "ansi6";
     const fill = color.startsWith("#") ? fillOf(color) : (MARK[color] ?? t[color]);
-    const custom = spaceSort().id === "custom", aimed = this.pressed !== null && this.over === i && this.pressed !== i;
+    const custom = sortInUse() === "custom", aimed = this.pressed !== null && this.over === i && this.pressed !== i;
     // A checkout with worktrees folds them as an agent folds its sub-agents: hovered, its
     // avatar turns into the arrow; folded, a dim count at the end says how many and opens them.
     const repo = g?.repo ?? null;
