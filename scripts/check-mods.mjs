@@ -1989,8 +1989,8 @@ const CASES = {
     /** @type {{ order: string[], of: Record<string, string> }} */
     const named = { order: [], of: {} };
     bar.foldered([row("s1"), row("s2")], null, t, false, { named });
-    expect("The sidebar shares a folder inside another right after it, as it draws them, and each space's own folder",
-      named, { order: ["work", "home"], of: { s1: "home", s2: "work" } });
+    expect("The sidebar shares a folder inside another right after it, as it draws them, by its path, and each space's own folder",
+      named, { order: ["work", "work / home"], of: { s1: "work / home", s2: "work" } });
   },
 
   async "folder-groups"() {
@@ -2113,6 +2113,35 @@ const CASES = {
     expect("The agents list sets the order next and prev walk only while it shows, since the inbox sets its own", [underInbox, host.order], [[], ["t1"]]);
   },
 
+  async "nested-folders-variable"() {
+    const { FOLDERS_FILE } = herdr;
+    const start = {
+      version: 4, folder_by_space: {}, archive: [], path_vars: { CODE: "~/Projects" },
+      list: [
+        { id: "a", name: "client", folded: false }, { id: "b", name: "backend", folded: false, parent: "a", path: "{CODE}/client/backend" },
+        { id: "c", name: "shop", folded: false }, { id: "d", name: "backend", folded: false, parent: "c", path: "{CODE}/shop/backend" },
+      ],
+    };
+    files.set(FOLDERS_FILE, JSON.stringify(start));
+    sharedState.set("space-folders", { "": start });
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    dialog.section = "Path variables";
+    dialog.editVariable("CODE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    expect("A variable's delete question names two nested folders of one name by their path", gpui.text(dialog.view(t)),
+      'Delete the variable {CODE}? | Its folder, ~/Projects, is written in its place in the folder "client / backend", the folder "shop / backend". | Keep the variable | Delete variable');
+    const comma = { ...start, path_vars: { CODE: "/srv/a,b" }, list: start.list.map((f) => f.parent ? { ...f, path: undefined, match: "{CODE}/web" } : f) };
+    files.set(FOLDERS_FILE, JSON.stringify(comma));
+    sharedState.set("space-folders", { "": comma });
+    dialog.variableDeleting = null;
+    dialog.editVariable("CODE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    await tick();
+    expect("A variable kept for the comma in its folder names two nested folders of one name by their path", notified.at(-1)?.body,
+      '{CODE} is kept: its folder, /srv/a,b, holds a comma, and written into the rules of the folder "client / backend", the folder "shop / backend" it would split them in two. Take it out of those rules first.');
+  },
+
   async "nested-folders"() {
     const store = await import(FOLDERS + "store.js");
     const { folderMenuView, deleteFolder } = await import(FOLDERS + "menus.js");
@@ -2201,6 +2230,18 @@ const CASES = {
     await reset(chain);
     const open = bar.foldered([space("s1", "idle"), space("s2", "idle")], null, t, false, { seen: [] });
     expect("Each level sits 18px further in", open.map((/** @type {any} */ el) => [el.props.id, el.props.pl]), [["folder-a", 8], ["folder-b", 26], ["folder-c", 44], ["space-s1", 62], ["space-s2", 26], ["folder-d", 8]]);
+    Object.assign(bar, { machines: [], folded: new Set() });
+
+    const twins = [...chain, { id: "e", name: "shop", folded: false }, { id: "f", name: "backend", folded: false, parent: "e" }];
+    data.folder_by_space = { s1: "b", s3: "f" };
+    await reset(twins);
+    const named = { order: [], of: {} };
+    bar.foldered([space("s1", "idle"), space("s3", "idle")], null, t, false, { seen: [], named, guests: [{ m: "vm1", folder: "f", rows: [space("s4", "idle")] }] });
+    expect("Two nested folders of one name reach the agents list by their path, so each gets its own group", named, {
+      order: ["client", "client / backend", "client / backend / api", "infra", "shop", "shop / backend"], of: { s1: "client / backend", s3: "shop / backend", s4: "shop / backend" },
+    });
+    data.folder_by_space = { s1: "c", s2: "a" };
+    await reset(chain);
     const deep = ["e1", "e2", "e3", "e4", "e5"].map((id, n) => ({ id, name: id, folded: false, ...(n ? { parent: `e${n}` } : {}) }));
     await reset(deep);
     expect("A chain written deeper by hand stops moving in at three levels", bar.foldered([], null, t, false, { seen: [] }).map((/** @type {any} */ el) => el.props.pl), [8, 26, 44, 62, 62]);
@@ -2739,7 +2780,7 @@ const CASES = {
     files.set(SETTINGS, JSON.stringify({ version: 2 }));
     await (await import(FOLDERS + "handoff.js")).readSettings();
 
-    const box = { version: 4, list: [{ name: "shop", path: "{SITES}/shop", match: "" }], folder_by_space: {}, archive: [], path_vars: { SITES: "/srv/sites" } };
+    const box = { version: 4, list: [{ id: "f1", name: "shop", path: "{SITES}/shop", match: "" }], folder_by_space: {}, archive: [], path_vars: { SITES: "/srv/sites" } };
     remoteFiles.set("box", JSON.stringify(box));
     herdr.host.machines = [{ name: null, layout: "ready" }, { name: "box", layout: "ready" }];
     sharedState.set("space-folders", { ...sharedState.get("space-folders"), box });

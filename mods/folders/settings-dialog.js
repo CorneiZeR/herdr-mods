@@ -14,7 +14,7 @@ import { dialogParts, dirHints, varHints } from "./dialogs.js";
 import { menuItem as menuRow } from "./menus.js";
 import { SETTINGS, SETTINGS_FILE, readSettings, setting, settingTakes, settingsProblem } from "./handoff.js";
 import { parsed, unusable, writeJson } from "./migrations.js";
-import { FILE, NAME, folders, foldersProblem, machines, pathVars, replaceVar, saveFolders, unknownVar } from "./store.js";
+import { FILE, NAME, folders, foldersProblem, machines, nesting, pathVars, replaceVar, saveFolders, unknownVar } from "./store.js";
 
 /** @typedef {import("./types.js").Theme} Theme */
 /** @typedef {import("gpui-kit").Context} Context */
@@ -152,9 +152,9 @@ class Refused extends Error {}
  * @param {string} name
  */
 const usersIn = (data, name) => {
-  const named = `{${name}}`;
+  const named = `{${name}}`, shape = nesting(data.list);
   return [
-    ...data.list.filter((f) => f.path?.includes(named) || f.match?.includes(named)).map((f) => `the folder "${f.name}"`),
+    ...data.list.filter((f) => f.path?.includes(named) || f.match?.includes(named)).map((f) => `the folder "${shape.path(f.id)}"`),
     ...Object.entries(data.path_vars ?? {}).filter(([other, value]) => other !== name && typeof value === "string" && value.includes(named)).map(([other]) => `{${other}}`),
   ];
 };
@@ -1035,7 +1035,7 @@ export class SettingsDialog {
       if (typeof data.path_vars?.[name] !== "string") return data;
 
       const value = pathVars(data)[name];
-      const ruled = data.list.filter((f) => f.match?.includes(`{${name}}`)).map((f) => `the folder "${f.name}"`);
+      const shape = nesting(data.list), ruled = data.list.filter((f) => f.match?.includes(`{${name}}`)).map((f) => `the folder "${shape.path(f.id)}"`);
       if (asked && (data.path_vars[name] !== asked.value || usersIn(data, name).join() !== asked.users.join())) kept = `{${name}} changed in ${FILE}${machine ? ` on ${machine}` : ""} since you were asked, so it was kept; delete it again.`;
       else if (value.includes(",") && ruled.length) kept = `{${name}} is kept: its folder, ${value}, holds a comma, and written into the rules of ${ruled.join(", ")} it would split them in two. Take it out of those rules first.`;
       if (kept) return data;

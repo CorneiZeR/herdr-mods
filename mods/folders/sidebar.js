@@ -581,7 +581,7 @@ export class Sidebar {
       return { ...r, folder: parent, nested, depth: parent ? depth + shape.depth(parent) : depth };
     });
     for (const r of placed) {
-      const name = list.find((x) => x.id === r.folder)?.name ?? host;
+      const name = r.folder && list.some((x) => x.id === r.folder) ? shape.path(r.folder) : host;
       for (const id of [r.w.id, ...(r.under ?? [])]) named.of[id] = name;
     }
     // Everything a folder's head speaks for: its spaces, its machines' and those of the folders in it.
@@ -596,12 +596,12 @@ export class Sidebar {
     /** @type {(x: Folder, away: boolean) => NativeElement[]} */
     const branch = (x, away) => {
       const level = depth + shape.depth(x.id), shut = away || x.folded;
-      named.order.push(x.name);
+      named.order.push(shape.path(x.id));
       return [
         ...(away ? [] : [this.folderHead(x, list.indexOf(x), machine, members(x), t, collapsed, level)]),
         ...shape.kids(x.id).flatMap((k) => branch(k, shut)),
         ...placed.filter((r) => r.folder === x.id).flatMap((r) => draw(r, shut)),
-        ...guests.filter((g) => g.folder === x.id).flatMap((g) => this.machineSection(g.m, g.rows, t, collapsed, { nested: true, hidden: shut, seen, named, host: x.name, depth: level })),
+        ...guests.filter((g) => g.folder === x.id).flatMap((g) => this.machineSection(g.m, g.rows, t, collapsed, { nested: true, hidden: shut, seen, named, host: shape.path(x.id), depth: level })),
         ...(shut || collapsed ? [] : this.archived(machine, x.id, list, t, nested, level)),
       ];
     };
