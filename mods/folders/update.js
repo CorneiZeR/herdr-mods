@@ -49,19 +49,25 @@ export async function checkUpdate({ now = false, toast = true, start = false } =
   //  it is the start time, so the hourly timer's `update_check` interval does not slip by the request's length.
   const started = Date.now();
   remember({ running: started });
+  let release = null;
   try {
-    await ask(toast, auto);
+    release = await ask(toast, auto);
   } finally {
     remember({ checked: started, running: 0 });
   }
+  // The install starts once the check is stamped: a finished one reloads this mod, and a reload leaves this copy's
+  //  pending work unsettled for good (see `STUCK` in store.js), so a mark held across it would never clear.
+  if (release) await autoInstall(release);
 }
 
 // A check still running, wherever it started; a mark older than a minute is one a reload of the mod cut short.
 export const running = () => since("running") < MINUTE;
 
+// The release to install by itself, or null.
 /**
  * @param {boolean} toast
  * @param {boolean} auto
+ * @returns {Promise<string | null>}
  */
 async function ask(toast, auto) {
   // Herdr's `fetch` sends no `User-Agent`, which GitHub answers with 403.
@@ -73,11 +79,11 @@ async function ask(toast, auto) {
 
   record({ kind: "update-check", installed: VERSION, latest, status: response.status });
   remember({ failed: latest ? null : response.ok ? "GitHub named no release" : `GitHub did not answer (${response.status})` });
-  if (!latest) return;
+  if (!latest) return null;
 
   if (!newer(latest, VERSION)) {
     setShared(UPDATE, null);
-    return;
+    return null;
   }
 
   setShared(UPDATE, { latest, url: release.html_url ?? REPO });
@@ -85,11 +91,12 @@ async function ask(toast, auto) {
   //  `installing`: its install runs in another copy of this mod, was cut short, or ended without bringing it, and
   //  starting it again would race the first or reload forever.
   const installable = parts(latest)[0] === parts(VERSION)[0] && memo().failedInstall !== latest && memo().installing !== latest;
-  if (auto && installable) return autoInstall(latest);
-  if (!toast || since("notified") < NOTIFY_MS) return;
+  if (auto && installable) return latest;
+  if (!toast || since("notified") < NOTIFY_MS) return null;
 
   remember({ notified: Date.now() });
   notify({ title: `herdr-kai ${latest} is out`, body: `This is ${VERSION}. Click to update.`, level: "info", action: { name: "folders.update" } });
+  return null;
 }
 
 // What the last check found, for Mod settings: when it ran (0 for never) and, when it got no release, why.

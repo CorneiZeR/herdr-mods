@@ -517,7 +517,7 @@ await checkUpdate({ start: true });
 expect("Update install at start, a failed install: not tried again at the next start", installed, [MINOR]);
 
 await startWith({ update_install: "start" });
-sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), failed: `${MAJOR}.98.0` });
+sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), failedInstall: `${MAJOR}.98.0` });
 await checkUpdate({ start: true });
 expect("Update install at start, an older release failed: the next one still installs", installed, [MINOR]);
 
@@ -536,6 +536,16 @@ await startWith({ update_install: "start" });
 sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), installing: `${MAJOR}.98.0` });
 await checkUpdate({ start: true });
 expect("Update install at start, an older install cut short: the next release still installs", installed, [MINOR]);
+
+// A finished install reloads the mod, and the reload never settles the old copy's pending work: the check is stamped before that.
+await startWith({ update_install: "start" });
+const settled = hooks.exec;
+hooks.exec = (command, args) => args[1]?.includes("just deploy") ? (installed.push(args[3]), new Promise(() => {})) : settled(command, args);
+void checkUpdate({ start: true });
+for (let tick = 0; tick < 20; tick++) await new Promise((resolve) => setTimeout(resolve, 0));
+const unsettled = /** @type {any} */ (sharedState.get(STATE));
+expect("Update install at start, an install a reload never settles: the check is no longer marked running", [installed, unsettled?.running, Date.now() - unsettled?.checked < 60000], [[MINOR], 0, true]);
+hooks.exec = settled;
 
 await startWith({ update_install: "start" });
 sharedState.set(STATE, { checked: Date.now() });
