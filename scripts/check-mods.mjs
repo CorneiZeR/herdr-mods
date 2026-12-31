@@ -1779,6 +1779,16 @@ const CASES = {
     const before = notified.length;
     expect("A start folder that is not there makes no space", await made({ space_start: "~/gone" }), []);
     expect("and its toast says to fix it in Mod settings", notified.slice(before).map((toast) => toast.body), [`${HOME}/gone is not a folder. Fix New space start folder in Mod settings.`]);
+    const home = hooks.exec;
+    hooks.exec = (command, args, options) => (command === "sh" && options?.on === "box" ? { code: 0, stdout: "/home/box", stderr: "" } : home(command, args, options));
+    const onBox = notified.length;
+    await newSpaceIn("box", null);
+    hooks.exec = (command, args, options) => { if (options?.on === "vm") throw new Error("vm is offline"); return home(command, args, options); };
+    await newSpaceIn("vm", null);
+    expect("On another machine the toast says to make the folder there, or that the start folder could not be read there", [actions.splice(0), notified.slice(onBox).map((toast) => toast.body)], [[], [
+      "/home/box/gone is not a folder. Fix New space start folder in Mod settings, or make ~/gone on box.",
+      "Its start folder could not be read on vm.",
+    ]]);
 
     const { dialog, cx } = await settingsDialog();
     const field = dialog.numbers.space_start;

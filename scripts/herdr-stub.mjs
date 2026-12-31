@@ -27,7 +27,7 @@ export const oldRemoteFiles = new Map();
  * @type {{
  *   afterRead: (() => Promise<void> | void) | null,
  *   beforeSh: ((home: string) => void) | null,
- *   exec: ((command: string, args: string[]) => Reply | Promise<Reply> | null) | null,
+ *   exec: ((command: string, args: string[], options: { on?: string | null }) => Reply | Promise<Reply> | null) | null,
  *   hc: ((args: string[]) => Reply | null) | null,
  * }}
  */
