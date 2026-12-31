@@ -2177,6 +2177,10 @@ const CASES = {
     view.init(null, gpui.context());
     const fresh = /** @type {any} */ (view.screen);
     expect("Inside folder offers the folders with room by their path, the new one's chosen", [gpui.text(fresh.view(t)).includes("Inside folder | None | client | client / backend | infra"), fresh.chosenParent], [true, "b"]);
+    await reset([]);
+    const first = new EditDialog({ edit: "n1", machine: null, fresh: true, overlay: "e6" }, gpui.context());
+    expect("The first folder's dialog has no Inside folder row, since there is nothing to go in", gpui.text(first.view(t)).includes("Inside folder"), false);
+    await reset(chain);
     fresh.saveFolder(gpui.context());
     expect("Saved, the new folder sits in that folder", store.folders(null).list.find((/** @type {any} */ x) => x.id === asked.edit)?.parent, "b");
     await reset(chain);
@@ -2210,7 +2214,7 @@ const CASES = {
       bar.endDrag();
       return head.kids.some((/** @type {any} */ el) => el.props?.bg === "theme.accent");
     };
-    expect("The drop line shows only where the folder may go", [line("d", "c"), line("a", "c"), line("c", "d")], [true, false, true]);
+    expect("The drop line shows only where the folder may go, never on the dragged folder's own head", [line("d", "c"), line("a", "c"), line("c", "d"), line("d", "d")], [true, false, true, false]);
     bar.reorder(null, "a", "c");
     expect("A head dropped on a folder inside it stays where it was", store.folders(null).list, chain);
     bar.reorder(null, "c", "a");
@@ -2231,6 +2235,7 @@ const CASES = {
     const open = bar.foldered([space("s1", "idle"), space("s2", "idle")], null, t, false, { seen: [] });
     expect("Each level sits 18px further in", open.map((/** @type {any} */ el) => [el.props.id, el.props.pl]), [["folder-a", 8], ["folder-b", 26], ["folder-c", 44], ["space-s1", 62], ["space-s2", 26], ["folder-d", 8]]);
     Object.assign(bar, { machines: [], folded: new Set() });
+    expect("An empty machine taken in by a nested folder puts its New space there row one level further in", gpui.byId(bar.machineSection("vm1", [], t, false, { nested: true, depth: 1 })[1], "machine-new-vm1")?.props.pl, 44);
 
     const twins = [...chain, { id: "e", name: "shop", folded: false }, { id: "f", name: "backend", folded: false, parent: "e" }];
     data.folder_by_space = { s1: "b", s3: "f" };
