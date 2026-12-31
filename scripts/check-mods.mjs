@@ -408,6 +408,10 @@ const CASES = {
     expect("Each space's avatar takes its own colour, the default where it has none", [fills("space-s1").includes("#e3814f"), fills("space-s2").includes("#22a99a")], [true, true]);
     herdr.sharedState.delete("space.colors");
     expect("The shown space comes first, then New space, then the rest", gpui.text(menu.render()).split(" | ").filter((s) => ["api", "web", "New space"].includes(s)), ["api", "New space", "web"]);
+    host.keys = [{ section: "layout:herdr-kai", keys: "ctrl-alt-n", action: "space.new" }, { section: "global", keys: "ctrl-shift-n", action: "space.new" }];
+    const newKey = gpui.text(gpui.byId(menu.render(), "space-new"));
+    host.keys = [];
+    expect("New space shows the key the global section binds to space.new", newKey.includes("Ctrl+Shift+N") && !newKey.includes("Alt"), true);
 
     click(menu.render(), "space-s1");
     expect("A space picked closes the menu, leaves the agent view and opens a tab there", [closed.splice(0), actions.splice(0)],
