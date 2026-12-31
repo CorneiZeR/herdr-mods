@@ -107,6 +107,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 
 <img src="docs/features/agents.png" width="350" alt="Agents sorted into Needs you, Done, Working, Background and Idle">
 <img src="docs/features/agents-grouped.png" width="350" alt="Agents grouped by space">
+<img src="docs/features/agents-sort.png" width="510" alt="The sort popup with Grouped by folder and Priority inside groups checked; in the acme folder the agent that needs you now comes before the working one">
 <img src="docs/features/agents-pinned.png" width="350" alt="A pinned agent in a Pinned group on top">
 <img src="docs/features/agents-menu.png" width="350" alt="The right-click menu of an agent: Waiting for a reply and Pin">
 <img src="docs/features/agents-waiting.png" width="350" alt="An agent marked as waiting for a reply in the Waiting group at the bottom, its time counted from the mark">
@@ -114,6 +115,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - Sections by priority: Needs you, Done, Working, Background, Idle, each with its count. Idle starts folded.
 - Background holds idle and done agents that still run a shell, a monitor or a workflow, so a finished turn with work left behind it goes straight there.
 - The sort button switches to grouping by space or by folder. By folder, each folder of the Spaces list with agents in it gets a section in that list's order, holding the agents whose space sits in it, and agents in no folder end the list under No folder.
+- Priority inside groups, under the sorts in the same popup, orders the agents inside each space or folder section as the priority view does: what needs you first, then the most recent change. Off, they keep Herdr's order.
 - Each row: what the agent is on (its tab name, a telling title, else the program), its space when the section does not say it, the machine for a remote agent, the time in its state, and a state mark: a spinner, a `!` badge, a dot or a ring.
 - For a Claude Code agent the list reads its footer every 5 seconds and shows what still runs behind it (`1 shell, 2 monitors`) and each running workflow with its steps done (`review-round 2/5`).
 - Sub-agents sit under their parent with tree lines; the parent's fold arrow hides them and shows their count. A parent reads blocked if any sub-agent is.
@@ -157,9 +159,9 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 
 | Keys | Does |
 | --- | --- |
-| `alt-down`, `ctrl-shift-pagedown`, `ctrl-space shift-n` | Next space in list order, skipping folded folders |
-| `alt-up`, `ctrl-shift-pageup`, `ctrl-space shift-p` | Previous space |
-| `cmd-shift-w`, `ctrl-shift-w` | Archive the front space |
+| `alt-down`, `ctrl-shift-pagedown` / `cmd-shift-pagedown`, `ctrl-space shift-n` | Next space in list order, skipping folded folders |
+| `alt-up`, `ctrl-shift-pageup` / `cmd-shift-pageup`, `ctrl-space shift-p` | Previous space |
+| `ctrl-shift-w` / `cmd-shift-w` | Archive the front space |
 | `alt-shift-s` | New space in the front space's folder, started in its start folder, as the folder's `+` |
 | `cmd-shift-b` | Switch the sidebar between the lists and the inbox |
 | `cmd-shift-a` | Switch between the tab and the agent view |
@@ -174,9 +176,9 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 ### Settings
 
 <img src="docs/features/settings.png" width="400" alt="Mod settings at its Agents section: Finished agent toast, Finished agent wait, Restored agent tab and Chat recovery wait, each with its presets and a field for any number">
-<img src="docs/features/settings-spaces.png" width="400" alt="Mod settings at its Spaces section: Agent state on spaces, Git on spaces, Deleting a folder, archived space or agent and Git refresh">
+<img src="docs/features/settings-spaces.png" width="400" alt="Mod settings at its Spaces section: Agent state on spaces, Git on spaces, Deleting a folder, archived space, agent or path variable and Git refresh">
 
-The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, and Agent commands for the agents and their commands (see [Agent commands](#agent-commands)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. Everything is saved to `~/.config/herdr-kai/settings.json`, and the mods read it again within a few seconds, so a change shows without a restart and you can also edit the file by hand.
+The bottom of the sidebar has two buttons: Settings opens Herdr's own settings window, and Mod settings opens the mods' settings. Its list at the left has Agents, Spaces and Updates for the options below, Agent commands for the agents and their commands (see [Agent commands](#agent-commands)), and Path variables for the named directories a path can start from (see [Path variables](#path-variables)). A choice setting takes only its choices. A number setting takes a preset, or any number you type in its field, saved half a second after you stop typing; a number under its minimum is refused with a note under the field. The options are saved to `~/.config/herdr-kai/settings.json`, agent commands to `~/.config/herdr-kai/agents.json` and path variables to the folders file. The mods read them again within a few seconds (another machine's folders file within 15 seconds), so a change shows without a restart and you can also edit the files by hand.
 
 | Section | Setting | Key in the file | Takes | Default | What it changes |
 | --- | --- | --- | --- | --- | --- |
@@ -186,7 +188,7 @@ The bottom of the sidebar has two buttons: Settings opens Herdr's own settings w
 | Agents | Chat recovery wait | `recovery_wait` | seconds, 1 or more | 60 | How long a recovered terminal busy with something else is waited for before its chat is dropped. |
 | Spaces | Agent state on spaces | `space_status` | `bar`, `mark`, `hide` | `bar` | How a space shows that its agent works, waits for you or is done: a thin bar at its left edge, a spinner or dot at its right end, or nothing, not even on a folded folder. |
 | Spaces | Git on spaces | `space_git` | `all`, `counts`, `hide` | `all` | What a space shows after its name: its repo, branch and commits to push or pull, only the counts, or nothing. |
-| Spaces | Deleting a folder, archived space or agent | `folder_delete` | `ask`, `now` | `ask` | Whether deleting a folder, an archived space or one of your agents (Delete or Back to stock in Agent commands) asks first. A folder's spaces go where the other folders' rules put them. |
+| Spaces | Deleting a folder, archived space, agent or path variable | `folder_delete` | `ask`, `now` | `ask` | Whether deleting a folder, an archived space, an agent (Delete or Back to stock in Agent commands) or a path variable asks first. A folder's spaces go where the other folders' rules put them. |
 | Spaces | Git refresh | `git_refresh` | seconds, 5 or more | 60 | How often the spaces' git info is read again when nothing in the folder changed. |
 | Updates | Update check | `update_check` | hours, 0 for off | 6 | How often the mods look for a new release ([Update checks](#update-checks)). 0 turns it off. |
 
@@ -230,7 +232,11 @@ A space dragged into a folder by hand stays there, whatever the rules say. A fol
 
 ### Path variables
 
-As in an IDE, a path can start from a named directory instead of the root: `{PROJECTS_DIR}/acme` in Start new spaces in, in Collect spaces from, and in a space's Folder. `{HOME_DIR}` is always home; name your own under `path_vars` in that machine's `~/.config/herdr-kai/folders.json`:
+As in an IDE, a path can start from a named directory instead of the root: `{PROJECTS_DIR}/acme` in Start new spaces in, in Collect spaces from, and in a space's Folder. `{HOME_DIR}` is always home; add your own in Mod settings, Path variables:
+
+<img src="docs/features/settings-path-variables.png" width="400" alt="The Path variables section of Mod settings: CLIENTS_DIR and CODE_DIR with their folders, HOME_DIR last as always your home, and an Add variable button">
+
+Click a variable to change its name or folder; Choose… picks the folder on this computer. Renaming one writes the new name wherever a folder's start folder, its rules or another variable used the old one, and deleting one writes its folder there instead, after asking as `folder_delete` says. A folder must be `~` or start with `~/`, `/` or a whole variable such as `{CODE}/`, be more than `/`, hold no `*` or stray brace and use a variable only at its start; one that does not, names an unknown variable, leads back to its own variable, goes through more than 8 variables, grows past 4096 characters once filled in, or leaves another variable without its folder is refused with a note under the field, and nothing is saved. A doubled `/` and a trailing `/` are dropped as it saves. With another machine connected, Machine picks whose variables you edit; a machine that disconnects leaves the list, and the section goes back to this computer; a form or delete question still open for it saves and deletes nothing and says why. While a folders file does not parse, the section says so in red where it would say where it saves, and Save and Delete are refused. They are stored under `path_vars` in that machine's `~/.config/herdr-kai/folders.json`:
 
 ```json
 {
@@ -242,7 +248,7 @@ As in an IDE, a path can start from a named directory instead of the root: `{PRO
 }
 ```
 
-A name is letters, digits and `_`, not starting with a digit. A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs, a folder field starting with `{` lists the variables; Tab takes one, and completion goes on after it. Once a machine names a variable, the help under its folder fields says so. Choose… writes the picked directory from the variable that holds it most closely, else from `~`. Saving a path with a variable that is not defined, or that loops, shows an error. A start folder or a space's Folder whose own name holds braces, such as a template's `{{project_name}}`, still saves when that folder exists; a rule newly typed into Collect spaces from that names it is refused, since a rule is a pattern and not one folder; rules already stored keep saving until you edit that field. A new folder started in a variable is named after the directory it stands for. A space's Folder is read once, when you save it, so changing a variable later moves start folders and rules, not that space.
+A name is letters, digits and `_`, not starting with a digit. A variable may use another. Each machine has its own, in its own folders file, so the same folder setup can point at different directories on each. In the dialogs and in a variable's Folder, a folder field starting with `{` lists the variables, never the one being edited; Tab takes one, and completion goes on after it. Once a machine names a variable, the help under its folder fields says so. In a folder's dialog, Choose… writes the picked directory from the variable that holds it most closely, else from `~`; in a variable's form it writes it from `~`. Saving a path with a variable that is not defined, that loops, that goes through more than 8 variables, or that grows past 4096 characters once filled in shows an error. A start folder or a space's Folder whose own name holds braces, such as a template's `{{project_name}}`, still saves when that folder exists; a rule newly typed into Collect spaces from that names it is refused, since a rule is a pattern and not one folder; rules already stored keep saving until you edit that field. A new folder started in a variable is named after the directory it stands for. A space's Folder is read once, when you save it, so changing a variable later moves start folders and rules, not that space.
 
 ### Restoring chats
 
@@ -261,9 +267,9 @@ Shift-click a restore button, or pick from an archived space's right-click menu,
 
 ### Agent commands
 
-<img src="docs/features/settings-agents.png" width="400" alt="The Agent commands section of Mod settings: a search field, the installed agents, Not installed folded with its count, a link to the built-in list, and Open the folder, Add alias, Add agent">
+<img src="docs/features/settings-agents.png" width="400" alt="The Agent commands section of Mod settings: a search field, the installed agents, Not installed folded with its count, a link to the built-in list, and Open the folder, Add alias, Add agent"> <img src="docs/features/settings-agent-edit.png" width="400" alt="The form of the Claude Code agent, scrolled down: Other names, Account variables, Lookup script, Lookup fields as JSON, and Delete, Cancel, Save">
 
-Which programs are agents, and how each starts, resumes and finds its chat, is data: `providers/` in this repo holds the stock agents, one file each, and `~/.config/herdr-kai/agents.json` holds your own. The Agent commands section of [Mod settings](#settings) shows them in three groups: the ones you changed or added, the installed ones, and the ones not installed, folded. Search finds any of them, and hovering one shows its commands. Click an agent to change its commands (only what differs from the stock one is written), or right-click it for Edit, Back to stock (removes your entry) and Delete (an agent or alias you added); both ask first unless `folder_delete` is `now`. Add agent makes a new one, Add alias another name of one, Open the folder shows the folder of your file in the file manager, and the built-in list link opens the folder of the stock agents. Your file is merged over the stock one field by field, and `find` key by key; an agent you name there is added, and `null` removes an agent or one of its fields. Your file is read again within 5 seconds of a change. A file that is not JSON is not used, an agent the merge leaves in the wrong shape is skipped while the others still work, and a toast says which and why.
+Which programs are agents, and how each starts, resumes and finds its chat, is data: `providers/` in this repo holds the stock agents, one file each, and `~/.config/herdr-kai/agents.json` holds your own. The Agent commands section of [Mod settings](#settings) shows them in three groups: the ones you changed or added, the installed ones, and the ones not installed, folded. Search finds any of them, and hovering one shows its commands. Click an agent to change any of its fields below: its commands, Other names (`match`), Account variables (`env`), and its `find` as Lookup script (`run`, several lines) and Lookup fields (the other keys, as JSON). Only what differs from the stock one is written (an alias's changed lookup whole), and a field left as it opened stays as your file has it, except a list in a shape no agent can use (text, an empty list), which Save stores as the field shows it. Right-click an agent for Edit, Back to stock (removes your entry) and Delete: a stock agent is then stored as `null`, so Restore no longer starts or resumes it (an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive), its aliases without a New chat command of their own stop with it, it shows as Deleted and Back to stock brings back the built-in one without your changes, while an agent or alias you added is removed, and the aliases of an added agent stop the same way. Both ask first unless `folder_delete` is `now`. Add agent makes a new one, Add alias another name of one, Open the folder shows the folder of your file in the file manager, and the built-in list link opens the folder of the stock agents. Your file is merged over the stock one field by field, and `find` key by key; an agent you name there is added, and `null` removes an agent or one of its fields. Your file is read again within 5 seconds of a change. A file that is not JSON is not used, an agent the merge leaves in the wrong shape is skipped while the others still work, and a toast says which and why.
 
 ```json
 {
@@ -278,7 +284,7 @@ Which programs are agents, and how each starts, resumes and finds its chat, is d
 }
 ```
 
-An alias such as `claudew` names with `type` the agent it works like: it takes all of that agent's fields, with its own name in place of the program in each command (`claudew --resume {session}`), and any field it sets itself wins. Herdr tells an alias apart by the program's name, so it works for a symlink (`ln -s claude claudew`) and for a script that runs the agent without `exec`; a script ending in `exec claude "$@"` and a shell `alias` show as the agent itself.
+An alias such as `claudew` names with `type` the agent it works like: it takes all of that agent's fields, with its own name in place of the program in each command (`claudew --resume {session}`), and any field it sets itself wins, its own `find` replacing the agent's whole. Herdr tells an alias apart by the program's name, so it works for a symlink (`ln -s claude claudew`) and for a script that runs the agent without `exec`; a script ending in `exec claude "$@"` and a shell `alias` show as the agent itself.
 
 A second account of an agent needs no entry: a shell function such as `claudec() ( CLAUDE_CONFIG_DIR=~/.claude-c claude "$@" )`, or a script on the `PATH` doing the same, runs the agent itself under a shell, and the agent's `env` names the variables that pick its account. On Linux the mod reads their values from the agent's own process, finds its chat with them, and brings the chat back with them: Restore starts `CLAUDE_CONFIG_DIR=~/.claude-c claude --resume <id>` through `eval` in your shell, and after a recovery that line is typed, so a shell alias or function of the agent's name still runs; in `fish` and other shells, where Herdr itself starts a command past any function, both run `env CLAUDE_CONFIG_DIR=~/.claude-c claude --resume <id>`. Both unset, for the agent alone, those of them it did not have (`(unset CLAUDE_CONFIG_DIR; claude ...)`, or `env -u`), so the tab's shell keeps its own value once the chat ends. Other variables the function sets or unsets are not carried over. Elsewhere the values cannot be read, and the chat is looked for, and restored, with Herdr's own.
 
