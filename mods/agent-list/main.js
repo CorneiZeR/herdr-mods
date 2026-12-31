@@ -28,6 +28,10 @@ const SORTS = [
   { id: "folder", label: "Grouped by folder", icon: "mods/workspace-chrome/folder.svg" },
 ];
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
+// Grouped views keep the agents' own order inside a group unless this is on; then a group reads by priority too.
+const innerPriority = () => shared("agents.sort.inner") === "priority";
+// The Priority inside groups switch under the sorts: its 1px divider with 4px above and below, and its 30px row.
+const SWITCH_HEIGHT = 39;
 // Off the whole numbers, so each stored `sec-<rank>` fold stays on its section.
 const BACKGROUND = 1.5;
 /** @type {Record<number, string>} */
@@ -202,10 +206,26 @@ export default class Agents extends View {
 
   /** @param {Theme} t */
   sortMenu(t) {
-    return sortMenu(t, SORTS, sortOf().id, (id) => {
+    const on = sortOf().id;
+    return sortMenu(t, SORTS, on, (id) => {
       setShared("agents.sort", id);
       closeOverlay(props().overlay);
-    });
+    })
+      // A switch, not a sort: it stays open, and the priority view has nothing to order inside its sections.
+      .child(div().mx(8).my(4).h(1).bg(t.border))
+      .child(h_flex()
+        .id("sort-inner")
+        .h(30)
+        .px(8)
+        .gap(8)
+        .rounded(8)
+        .items_center()
+        .role("check_box").accessibility_label(`Priority inside groups: ${innerPriority() ? "on" : "off"}${on === "priority" ? ", unavailable while sorting by Priority" : ""}`)
+        .text_color(on === "priority" ? t.dim : t.foreground)
+        .when(on !== "priority", el => el.hover(s => s.bg(t.hover)).on_click(() => setShared("agents.sort.inner", innerPriority() ? null : "priority")))
+        .child(svg("mods/workspace-chrome/clock.svg").size(14).flex_none().text_color(t.muted))
+        .child(div().flex_1().child("Priority inside groups"))
+        .when(innerPriority(), (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(on === "priority" ? t.dim : t.foreground))));
   }
 
   // One group per folder, the one the Spaces list draws each agent's space in. A folder's agents sit in several
@@ -333,13 +353,24 @@ export default class Agents extends View {
     const urgency = new Map(list.map((a) => [a.address, rankWithBackground(a, RANK[shownStatus(a) ?? ""] ?? 0)]));
     /** @param {Agent} a */
     const rankOf = (a) => urgency.get(a.address) ?? 0;
-    if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
+    /**
+     * @param {Agent} x
+     * @param {Agent} y
+     */
+    const urgent = (x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq;
+    if (byPriority) list = [...list].sort(urgent);
     this.prune(all);
     const pinned = this.pins.map((p) => list.find((a) => a.address === p)).filter((a) => a !== undefined);
     let rest = list.filter((a) => !this.pins.includes(a.address));
     // By folder the groups reorder the agents, so the order next and prev walk is taken after them.
     const folderGroups = sort.id === "folder" ? this.byFolder(rest) : null;
+    if (folderGroups && innerPriority()) for (const g of folderGroups) g.members.sort(urgent);
     if (folderGroups) rest = folderGroups.flatMap((g) => g.members);
+    // By space the groups are neighbours, so the spaces keep their first place and only their agents reorder.
+    if (bySpace && innerPriority()) {
+      const places = rest.map((a) => a.space);
+      rest.sort((x, y) => places.indexOf(x.space) - places.indexOf(y.space) || urgent(x, y));
+    }
     list = [...pinned, ...rest];
     // Only while this list shows: the inbox (`inbox`) sets its own.
     /** @type {(n: LayoutNode | undefined) => LayoutNode | undefined} */
@@ -561,7 +592,7 @@ export default class Agents extends View {
                 .text_size(11)
                 .text_color(t.dim)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: sortMenuHeight(SORTS.length), props: { sortMenu: true } }))
+                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: sortMenuHeight(SORTS.length) + SWITCH_HEIGHT, props: { sortMenu: true } }))
                 .child(svg(sort.icon).size(14)),
             ),
       )
