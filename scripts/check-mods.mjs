@@ -2603,6 +2603,8 @@ const CASES = {
     const bar = new TabBar();
     bar.init({}, gpui.context());
     expect("The tab bar leaves the window buttons to the eye when the layout holds it", ids(bar.render()), []);
+    block.hidden = true;
+    expect("and keeps them, with no room for the eye, when its block is hidden", [ids(bar.render()), bar.render().props.pr], [["minimize", "maximize", "close-window"], undefined]);
   },
 
   async "privacy-peek"() {

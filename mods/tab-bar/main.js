@@ -194,12 +194,14 @@ export default class TabBar extends View {
         .when(c.active, (el) => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
     };
     const tree = root(), sidebar = find(tree, "sidebar"), w = window();
+    // The privacy eye's block right of this one, unless hidden.
+    const eyeBlock = find(tree, "privacy"), eye = Boolean(eyeBlock && !eyeBlock.hidden);
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && tree?.traffic_lights
       ? Math.max(8, (tree.traffic_lights[0] + 64) / Number(settings().zoom) - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 8;
     // The privacy eye's block right of this one goes on as one more button: 4px apart, as these are.
-    return h_flex().size_full().min_w(0).px(8).pl(lightsPadding).when(Boolean(find(tree, "privacy")), (el) => el.pr(4)).gap(4).items_center().bg(t.chrome)
+    return h_flex().size_full().min_w(0).px(8).pl(lightsPadding).when(eye, (el) => el.pr(4)).gap(4).items_center().bg(t.chrome)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel((e) => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? (agentView() ? "agent.prev" : "tab.prev") : (agentView() ? "agent.next" : "tab.next")); })
       .when(Boolean(sidebar?.hidden), (el) => el.child(this.sidebarToggle(t, stop, live, st)))
@@ -209,6 +211,6 @@ export default class TabBar extends View {
         .role("button").accessibility_label(agentView() ? "Show tabs" : "Show one agent")))
       .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(14), () => run("tab.new")))
       // With the privacy eye right of this block, its mod draws the window buttons after the eye, so Close keeps the corner.
-      .when(Boolean(w?.buttons) && !find(tree, "privacy"), (el) => el.children(windowButtons(t, /** @type {NonNullable<ReturnType<typeof window>>} */ (w))));
+      .when(Boolean(w?.buttons) && !eye, (el) => el.children(windowButtons(t, /** @type {NonNullable<ReturnType<typeof window>>} */ (w))));
   }
 }
