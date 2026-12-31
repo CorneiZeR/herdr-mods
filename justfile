@@ -29,6 +29,7 @@ lint: _load typecheck
     node scripts/check-layout.mjs
     cmp docs/banner.png preview.png
     grep -qF "Supported: \`herdr-app {{ herdr_from }}\` and newer" README.md || { echo "README.md: Requirements must say Supported: herdr-app {{ herdr_from }} and newer, as herdr_from in the justfile" >&2; exit 1; }
+    grep -qF "Tested with \`herdr-app $(sed -n 's/^ *HERDR_VERSION: //p' .github/workflows/ci.yml)\`" README.md || { echo "README.md: Requirements must say Tested with the HERDR_VERSION that .github/workflows/ci.yml checks against" >&2; exit 1; }
 
 [group("check")]
 [doc("Type check every mod against the `herdr` and `gpui-kit` declarations of the installed Herdr")]
