@@ -63,6 +63,10 @@ export async function checkUpdate({ now = false, toast = true, start = false } =
 // A check still running, wherever it started; a mark older than a minute is one a reload of the mod cut short.
 export const running = () => since("running") < MINUTE;
 
+// The release an install is under way for, wherever it started, or null. `exec` stops it after 30 seconds
+//  (`timeout` in .herdr/herdr.d.ts), so a mark older than a minute is one a reload of the mod cut short.
+export const installing = () => (memo().installing && since("installStarted") < MINUTE ? /** @type {string} */ (memo().installing) : null);
+
 // The release to install by itself, or null.
 /**
  * @param {boolean} toast
@@ -92,7 +96,7 @@ async function ask(toast, auto) {
   //  starting it again would race the first or reload forever.
   const installable = parts(latest)[0] === parts(VERSION)[0] && memo().failedInstall !== latest && memo().installing !== latest;
   if (auto && installable) return latest;
-  if (!toast || since("notified") < NOTIFY_MS) return null;
+  if (!toast || since("notified") < NOTIFY_MS || installing() === latest) return null;
 
   remember({ notified: Date.now() });
   notify({ title: `herdr-kai ${latest} is out`, body: `This is ${VERSION}. Click to update.`, level: "info", action: { name: "folders.update" } });
@@ -118,7 +122,7 @@ just deploy`;
 // Resolves with the output of a failed install; a finished one replaces this mod, whose next copy says so (`announceInstalled`).
 /** @param {string} latest */
 export async function install(latest) {
-  remember({ installing: latest });
+  remember({ installing: latest, installStarted: Date.now() });
   const result = await exec("sh", ["-c", INSTALL, "sh", latest]).catch((error) => ({ code: -1, stdout: "", stderr: String(error) }));
   if (result.code === 0) return null;
 

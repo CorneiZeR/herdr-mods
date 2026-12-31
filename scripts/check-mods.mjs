@@ -1851,6 +1851,42 @@ const CASES = {
     expect("A release that failed to install is not tried again at the next start", installed, [`${major}.98.0`]);
   },
 
+  async "update-installing"() {
+    // An install under way shows as one everywhere, so nothing offers a second over the folder it deploys from;
+    //  a mark a reload left behind lets go after a minute.
+    files.set(SETTINGS, JSON.stringify({ version: 2, update_install: "start" }));
+    await (await import(FOLDERS + "handoff.js")).readSettings();
+    const { dialog } = await settingsDialog();
+    dialog.section = "Updates";
+    const { VERSION } = await import(FOLDERS + "version.js");
+    const { STATE, checkUpdate } = await import(FOLDERS + "update.js");
+    const { UpdateDialog } = await import(FOLDERS + "dialogs.js");
+    const latest = `${Number(VERSION.split(".")[0])}.99.0`;
+    globalThis.fetch = /** @type {any} */ (async () => ({ ok: true, status: 200, json: async () => ({ tag_name: `v${latest}`, html_url: "u" }) }));
+    /** @type {string[]} */
+    const installed = [];
+    hooks.exec = (_command, args) => args[1]?.includes("just deploy") ? (installed.push(args[3]), new Promise(() => {})) : null;
+    sharedState.set(STATE, { checked: Date.now() });
+    void checkUpdate({ start: true });
+    await tick();
+    await checkUpdate({ now: true });
+    const update = new UpdateDialog("ov2");
+    const shown = () => {
+      const root = dialog.view(t);
+      return [gpui.text(gpui.byId(root, "settings-version-status")), Boolean(gpui.byId(root, "settings-update")), Boolean(gpui.byId(update.view(t), "update-install"))];
+    };
+    const during = [[...installed], notified.map((/** @type {any} */ toast) => toast.title), ...shown()];
+    sharedState.set(STATE, { ...sharedState.get(STATE), installStarted: Date.now() - 2 * 60000 });
+    const after = shown();
+    const stale = update.view(t);
+    sharedState.set(STATE, { ...sharedState.get(STATE), installStarted: Date.now() });
+    click(stale, "update-install");
+    await tick();
+    expect("While an install runs, Mod settings says so with no Update to, no is-out toast, and the update dialog starts no second one",
+      [during, after, installed],
+      [[[latest], [`Updating herdr-kai to ${latest}`], `Installing ${latest}…`, false, false], [`${latest} is out. Checked just now.`, true, true], [latest]]);
+  },
+
   async "agents-list-clicks"() {
     const { dialog, cx } = await settingsDialog({ version: 2, mine: { fresh: ["mine"], continue: ["mine", "-c"] } });
     dialog.section = "Agent commands";
