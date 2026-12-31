@@ -2065,16 +2065,23 @@ const CASES = {
     const row = (id, more = {}) => ({ w: { id, name: id, status: "idle", tabs: [], active: false }, i: 0, g: null, tree: null, kids: 0, ...more });
     /** @type {{ order: string[], of: Record<string, string> }} */
     const named = { order: [], of: {} };
-    /** @type {Record<string, string>} */
-    const checkouts = {};
     // s1 in home with its worktree s4 drawn under it and s5 folded away; s3 in no folder; the machine vm housed in work.
     bar.foldered([row("s1", { kids: 2, under: ["s5"] }), row("s4", { tree: "└─" }), row("s2"), row("s3")], null, t, false, {
       guests: [{ m: "vm", rows: [row("vm/r1", { w: { id: "vm/r1", machine: "vm", name: "r1", tabs: [] } }), row("vm/r2", { w: { id: "vm/r2", machine: "vm", name: "r2", tabs: [] } })], folder: "f1" }],
-      named, checkouts,
+      named,
     });
-    expect("Each worktree's checkout is shared too, folded or not", checkouts, { s5: "s1", s4: "s1" });
     expect("The sidebar shares its folders in the order it draws them, a housed machine's inside the folder taking it in, and the folder each space is drawn in: a worktree, folded or not, its checkout's, another machine's space its own folder, else the folder taking the machine in",
       named, { order: ["work", "lab", "home"], of: { s1: "home", s5: "home", s4: "home", s2: "work", s3: "", "vm/r1": "work", "vm/r2": "lab" } });
+
+    // The footer's map: each worktree to its checkout, folded or not, another machine's included.
+    /** @param {string} id @param {Partial<Record<string, any>>} more */
+    const remote = (id, more = {}) => row(id, { w: { id, machine: "vm", name: id, tabs: [] }, ...more });
+    bar.ordered = () => [row("s1", { kids: 2, under: ["s5"] }), row("s4", { tree: "└─" }), row("s2"), remote("vm/r1", { kids: 1 }), remote("vm/w2", { tree: "└─" }), row("s3")];
+    bar.shareCheckouts();
+    const shared = sharedState.get("space-folders.checkouts");
+    expect("Each worktree's checkout is shared, folded or not, another machine's too", shared, { s5: "s1", s4: "s1", "vm/w2": "vm/r1" });
+    bar.shareCheckouts();
+    expect("An unchanged map is not shared again", sharedState.get("space-folders.checkouts") === shared, true);
   },
 
   async "folder-groups"() {
@@ -2120,6 +2127,16 @@ const CASES = {
     const written = sharedState.get("space.folders");
     bar.view(t);
     expect("An unchanged list is not shared again", sharedState.get("space.folders") === written, true);
+
+    // A worktree made while the inbox hides the list: the list's timer shares its checkout with no draw.
+    host.spaces = [...host.spaces, space("w2")];
+    bar.repos.git['[null,"/w/w2"]'] = { name: "r", branch: "c", ahead: 0, behind: 0, repo, linked: true };
+    // Only the share is checked here: the timer's other steps (closing, joining, git reads) have their own cases.
+    Object.assign(bar, { closed() {}, adopt() {}, join() {} });
+    bar.repos.due = () => new Set();
+    const timer = gpui.context();
+    bar.checkNew(timer);
+    expect("The list's timer shares a new worktree's checkout while the list is not drawn, and still redraws the list for it", [sharedState.get("space-folders.checkouts"), timer.notified > 0], [{ w1: "s1", w2: "s1" }, true]);
 
     /** @param {string} address @param {string} space */
     const agent = (address, space) => ({ address, space, space_name: space, status: "idle", app: "claude-code", tab: `c-${address}`, seq: 1 });
