@@ -2878,6 +2878,67 @@ const CASES = {
     shift = 0;
   },
 
+  async "waiting-quit-unseen"() {
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    /** @param {string} address */
+    const agent = (address) => ({ address, space: "s1", space_name: "s1", status: "idle", app: "claude-code", tab: `c-${address}`, seq: 1 });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    sharedState.set("agents.sort", "priority");
+    sharedState.set("agents.pins", []);
+    const marked = () => Object.keys(sharedState.get("agents.waiting") ?? {}).sort();
+    /** A fresh list, as after a start of Herdr, and its every-second check. */
+    const start = () => {
+      const cx = gpui.context();
+      /** @type {((cx: any) => void)[]} */
+      const every = [];
+      cx.timer.every = (/** @type {number} */ _ms, /** @type {(cx: any) => void} */ fn) => { every.push(fn); return { cancel() {} }; };
+      const list = new Agents();
+      list.init(null, cx);
+      const check = every.find((fn) => String(fn).includes("prune"));
+      return { list, cx, check: () => check?.(cx) };
+    };
+    /** Sets terminal t1 to run an agent or not (`program`: Herdr knows it runs one, though it reports no status yet). @param {"listed" | "program" | null} t1 */
+    const set = (t1) => {
+      host.agents = [...(t1 === "listed" ? [agent("t1")] : []), agent("t2")];
+      host.terminals = [{ address: "t1", state: "live", ...(t1 === "program" ? { program: { agent: true } } : {}) }, { address: "t2", state: "live" }];
+    };
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    let { check } = start();
+    set("listed");
+    check();
+    set(null);
+    for (let n = 0; n < 3; n++) { shift += 1000; check(); }
+    expect("An agent that quit while the list was not drawn loses its mark, the other agent's mark stays", marked(), ["t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    ({ check } = start());
+    set("listed");
+    check();
+    set(null);
+    for (let n = 0; n < 6; n++) { shift += 500; check(); }
+    expect("A mark goes once its grace ends, however often the list looks in between", marked(), ["t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    ({ check } = start());
+    set("listed");
+    check();
+    set("program");
+    for (let n = 0; n < 4; n++) { shift += 1000; check(); }
+    expect("A terminal Herdr knows runs an agent keeps its mark before the agent reports a status", marked(), ["t1", "t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    ({ check } = start());
+    set(null);
+    for (let n = 0; n < 5; n++) { shift += 1000; check(); }
+    set("listed");
+    shift += 1000;
+    check();
+    expect("After a restart a chat brought back into its terminal's bare shell some seconds later keeps its mark", marked(), ["t1", "t2"]);
+    sharedState.set("agents.waiting", {});
+    shift = 0;
+  },
+
   async "agent-waiting"() {
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const { default: Agents } = await import("../mods/agent-list/main.js");
