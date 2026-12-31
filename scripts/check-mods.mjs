@@ -2772,12 +2772,13 @@ const CASES = {
     host.agents = [{ address: "t1", status: "blocked" }, { address: "t2", status: "working" }, { address: "t3", status: "working" }];
     const eye = new Privacy();
     const cx = gpui.context();
+    sharedState.set("privacy.worktree-dialog", "overlay-7");
     host.commands.push("toggle");
     eye.init({}, cx);
     await tick();
     const state = /** @type {any} */ (sharedState.get("privacy"));
-    expect("The toggle key turns names to dots, closes a sub-agent's peeked terminal and puts the cover in the terminal's place at once", [state.on, state.at > 0, opened.splice(0), actions.splice(0)], [
-      true, true, [], [["overlay.close", { id: "terminal-peek" }], ["layout.select", { stack: "privacy-view", child: COVER }]],
+    expect("The toggle key turns names to dots, closes a sub-agent's peeked terminal and an open worktree dialog, and puts the cover in the terminal's place at once", [state.on, state.at > 0, opened.splice(0), actions.splice(0), sharedState.get("privacy.worktree-dialog")], [
+      true, true, [], [["overlay.close", { id: "terminal-peek" }], ["overlay.close", { id: "overlay-7" }], ["layout.select", { stack: "privacy-view", child: COVER }]], null,
     ]);
     stack.active = COVER;
     host.props = { cover: true };
@@ -2861,6 +2862,9 @@ const CASES = {
       opens({ on: true, at: 0 }), opens({ on: true, at: 0, peek: true }), opens({ on: false, at: 0 }),
     ], [[], ["new", "open", "remove"], ["new", "open", "remove"]]);
     sharedState.set("privacy", { on: false, at: 0 });
+    click(menu(), "space-worktree-open");
+    expect("An open worktree dialog's id is kept for turning privacy on to close", sharedState.get("privacy.worktree-dialog"), `overlay-${opened.length}`);
+    opened.splice(0);
   },
 
   async "privacy-peek"() {
@@ -2909,6 +2913,24 @@ const CASES = {
     button().handlers["on_mouse_up:left"]({}, cx);
     cx.fireTimers();
     expect("A press that slid off toggles nothing", [/** @type {any} */ (sharedState.get("privacy")).on, actions.splice(0)], [true, []]);
+
+    // Herdr can drop the leave after a press, so window-wide moves end a peek it never reached.
+    /** @param {number} x @param {string} [pressed_button] */
+    const move = (x, pressed_button) => button().handlers.on_window_mouse_move({ local_position: { x, y: 5 }, bounds: { width: 26, height: 26 }, pressed_button }, cx);
+    const peeking = () => /** @type {any} */ (sharedState.get("privacy")).peek;
+    button().handlers["on_mouse_down:left"]({}, cx);
+    cx.fireTimers();
+    actions.splice(0);
+    move(10, "left");
+    const inside = peeking();
+    move(60, "left");
+    const outside = [peeking(), actions.splice(0)];
+    button().handlers["on_mouse_down:left"]({}, cx);
+    cx.fireTimers();
+    move(10);
+    expect("A window move outside the eye, or with the button let go, ends a peek; one inside with the button held keeps it", [inside, outside, peeking()],
+      [true, [false, [["layout.select", { stack: "privacy-view", child: COVER }]]], false]);
+    actions.splice(0);
 
     // The key turns it off during a hold: letting go leaves the terminal showing.
     button().handlers["on_mouse_down:left"]({}, cx);

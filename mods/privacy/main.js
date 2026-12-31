@@ -11,8 +11,9 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, layout, nextCommand, props, run, setShared, theme, window } from "herdr";
-import { PRIVACY, privacy } from "./privacy.js";
+import { agents, layout, nextCommand, props, run, setShared, shared, theme, window } from "herdr";
+import { PRIVACY, WORKTREE_DIALOG, privacy } from "./privacy.js";
+import { inside } from "./hover.js";
 import { shortcut } from "./keys.js";
 import { WINDOW_BUTTONS_PX, windowButtons } from "./window-buttons.js";
 
@@ -84,8 +85,13 @@ function cover(hide) {
 function toggle() {
   const on = !privacy().on;
   setShared(PRIVACY, { ...privacy(), on, at: Date.now(), peek: false });
-  // A sub-agent's terminal peeked at from the agents list is an overlay above the cover, so it closes too.
-  if (on) run("overlay.close", { id: "terminal-peek" });
+  // A sub-agent's terminal peeked at from the agents list, and a worktree dialog opened before, are overlays above the cover, so they close too.
+  if (on) {
+    run("overlay.close", { id: "terminal-peek" });
+    const dialog = /** @type {string | null} */ (shared(WORKTREE_DIALOG));
+    if (dialog) run("overlay.close", { id: dialog });
+    setShared(WORKTREE_DIALOG, null);
+  }
   cover(on);
 }
 
@@ -183,6 +189,8 @@ export default class Privacy extends View {
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.press(cx); })
         .on_mouse_up("left", () => this.release())
         .on_hover((over) => { if (!over) this.leave(); })
+        // Herdr can drop the leave after a press, so a release outside the eye would keep the peek on (hover.js).
+        .on_window_mouse_move((e) => { if (!inside(e) || e.pressed_button !== "left") this.leave(); })
         .child(svg(`mods/privacy/${on ? "eye-off" : "eye"}.svg`).size(15)))
       .when(Boolean(win?.buttons), (el) => el.children(windowButtons(t, /** @type {NonNullable<typeof win>} */ (win))));
   }

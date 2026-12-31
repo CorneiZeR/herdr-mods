@@ -132,7 +132,7 @@ export const window = () => ({ platform: host.platform, active: host.active, vis
 export const props = () => host.props;
 export const agents = () => host.agents;
 /** @param {unknown} spec */
-export const openOverlay = (spec) => { opened.push(spec); return null; };
+export const openOverlay = (spec) => { opened.push(spec); return `overlay-${opened.length}`; };
 /** @param {string} id */
 export const closeOverlay = (id) => { closed.push(id); return null; };
 export const knownAgents = async () => host.known;

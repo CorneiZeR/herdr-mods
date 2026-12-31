@@ -9,6 +9,8 @@ import { shared } from "herdr";
 /** @typedef {{ on?: boolean, at?: number, peek?: boolean }} Privacy */
 
 export const PRIVACY = "privacy";
+// The overlay id of the worktree dialog the space menu opened last, which turning privacy on closes.
+export const WORKTREE_DIALOG = "privacy.worktree-dialog";
 export const ANIMATE_MS = 900;
 export const FRAME_MS = 40;
 const GLYPHS = "▖▗▘▙▚▛▜▝▞▟░▒▓";
