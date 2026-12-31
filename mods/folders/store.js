@@ -89,6 +89,13 @@ export const withParent = (x, parent) => {
   return parent ? { ...rest, parent } : rest;
 };
 
+// Every folder's parent as `nesting` places it, so a move that breaks a loop written by hand brings back no chain past the cap.
+/** @param {Folder[]} list */
+export const settled = (list) => {
+  const { up } = nesting(list);
+  return list.map((x) => withParent(x, up.get(x.id) ?? null));
+};
+
 // Each folder's place: the folder it sits in (`up`, null at the top), how deep, what is in it. A parent that is gone,
 //  or a chain that loops back (written by hand, or by two screens at once), leaves it at the top.
 /** @param {Folder[]} list */

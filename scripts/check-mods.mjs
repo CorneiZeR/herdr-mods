@@ -2203,6 +2203,20 @@ const CASES = {
     expect("Inside folder set to None moves a folder to the top and drops its parent", "parent" in store.folders(null).list.find((/** @type {any} */ x) => x.id === "c"), false);
     await reset(chain);
 
+    const behind = new EditDialog({ edit: "c", machine: null, fresh: false, overlay: "e7" }, gpui.context());
+    behind.name.set_value("apis");
+    await reset(chain.map((x) => x.id === "c" ? { ...x, parent: "a" } : x));
+    behind.saveFolder(gpui.context());
+    expect("A folder another window moved while its dialog was open stays there when Inside folder was left as shown", store.folders(null).list.find((/** @type {any} */ x) => x.id === "c")?.parent, "a");
+    const looped = [{ id: "a", name: "a", folded: false, parent: "b" }, { id: "b", name: "b", folded: false, parent: "a" }, { id: "c", name: "c", folded: false, parent: "b" }, { id: "d", name: "d", folded: false }];
+    await reset(looped);
+    const unloop = new EditDialog({ edit: "a", machine: null, fresh: false, overlay: "e8" }, gpui.context());
+    unloop.chosenParent = "d";
+    unloop.saveFolder(gpui.context());
+    await tick();
+    expect("Moving a folder out of a loop written by hand brings back no chain past three levels", store.folders(null).list.map((/** @type {any} */ x) => [x.id, x.parent ?? null]), [["a", "d"], ["b", null], ["c", null], ["d", null]]);
+    await reset(chain);
+
     const bar = await sidebar({});
     Object.assign(bar, { openArchives: new Set() });
     bar.reorder(null, "d", "c");
@@ -2219,6 +2233,13 @@ const CASES = {
     expect("A head dropped on a folder inside it stays where it was", store.folders(null).list, chain);
     bar.reorder(null, "c", "a");
     expect("A nested head dropped on a top-level head moves out to the top", store.folders(null).list.map((/** @type {any} */ x) => [x.id, x.parent ?? null]), [["c", null], ["a", null], ["b", "a"], ["d", null]]);
+    await reset(chain);
+    const roots = [{ id: "a", name: "a", folded: false }, { id: "b", name: "b", folded: false }, { id: "c", name: "c", folded: false, parent: "b" }];
+    await reset(roots);
+    files.set(herdr.FOLDERS_FILE, JSON.stringify({ ...data, list: roots.map((x) => x.id === "b" ? { ...x, parent: "a" } : x) }));
+    bar.reorder(null, "a", "c");
+    await tick();
+    expect("A head dropped where another window has since made it fit no more stays where it was", JSON.parse(files.get(herdr.FOLDERS_FILE)).list.map((/** @type {any} */ x) => [x.id, x.parent ?? null]), [["a", null], ["b", "a"], ["c", "b"]]);
     await reset(chain);
 
     const space = (/** @type {string} */ id, /** @type {string} */ status) => ({ w: { id, name: id, status, tabs: [], active: false, machine: null }, i: 0, g: null, tree: null, kids: 0 });

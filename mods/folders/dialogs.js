@@ -3,7 +3,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, SliderState, Slider, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
 import { run, closeOverlay, exec, theme, pickFolder, home } from "herdr";
-import { agents, expand, fillVars, folders, homes, isFolder, key, localId, nesting, paintSpace, panes, pathVars, pin, saveFolders, shared, sidebarJob, spaces, unknownVar, withParent } from "./store.js";
+import { agents, expand, fillVars, folders, homes, isFolder, key, localId, nesting, paintSpace, panes, pathVars, pin, saveFolders, settled, shared, sidebarJob, spaces, unknownVar, withParent } from "./store.js";
 import { MODE_NAME } from "./restore.js";
 import { HEX, MARK, fillOf, hexHsl, hslHex } from "./colors.js";
 import { agentStartFolder, place } from "./rules.js";
@@ -188,6 +188,9 @@ export class EditDialog {
     // The folder it sits in, `null` at the top; a new one starts in the folder whose New folder here made it.
     /** @type {string | null} */
     this.chosenParent = fresh ? parent : (edit && nesting(folders(machine).list).up.get(edit)) ?? null;
+    // What it showed on opening: a parent left as shown keeps whatever is stored at Save, which another window may have moved.
+    /** @type {string | null} */
+    this.shownParent = this.chosenParent;
     this.colorState(f.color ?? null, /** @type {Theme} */ (theme()).dim);
     // The rules follow the start folder until they're given rules of their own.
     /** @type {boolean} */
@@ -540,9 +543,10 @@ export class EditDialog {
       // A folder deleted while its dialog was open isn't made again; a new one is made now. A folder it can no longer
       //  go in (deleted, or moved too deep meanwhile) leaves it where it was.
       saveFolders(machine, (f) => {
-        const list = fresh && !f.list.some((x) => x.id === id) ? [...f.list, { id, name: NEW_FOLDER, folded: false }] : f.list;
-        const shape = nesting(list), fits = !this.chosenParent || shape.homesFor(id).some((x) => x.id === this.chosenParent);
-        const parent = fits ? this.chosenParent : shape.up.get(id) ?? null;
+        const list = settled(fresh && !f.list.some((x) => x.id === id) ? [...f.list, { id, name: NEW_FOLDER, folded: false }] : f.list);
+        const shape = nesting(list), stored = shape.up.get(id) ?? null;
+        const wanted = !fresh && this.chosenParent === this.shownParent ? stored : this.chosenParent;
+        const parent = !wanted || shape.homesFor(id).some((x) => x.id === wanted) ? wanted : stored;
         return { ...f, list: list.map((x) => x.id === id ? withParent({ ...x, name: name || x.name, path, match, color: this.color, restore: this.chosenMode }, parent) : x) };
       });
       closeOverlay(overlay);

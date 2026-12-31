@@ -14,7 +14,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, openOverlay, hc, terminals, watchFolder, home, nextCommand } from "herdr";
-import { DEPTH, FILE, JOB, agents, folders, key, layout, localId, machines, nesting, newFolder, panes, pin, readSettled, readingOnce, saveFolders, setShared, shared, spaces, withParent } from "./store.js";
+import { DEPTH, FILE, JOB, agents, folders, key, layout, localId, machines, nesting, newFolder, panes, pin, readSettled, readingOnce, saveFolders, settled, setShared, shared, spaces, withParent } from "./store.js";
 import { archive, forget } from "./archive.js";
 import { keepChats } from "./recovery.js";
 import { Repos, pull } from "./git.js";
@@ -417,12 +417,14 @@ export class Sidebar {
    * @param {string} to
    */
   reorder(machine, from, to) {
-    const f = folders(machine), shape = nesting(f.list), parent = shape.up.get(to) ?? null;
+    const f = folders(machine);
     if (!f.list.some((x) => x.id === from) || !f.list.some((x) => x.id === to)) return;
-    if (!shape.fitsBeside(from, to)) return;
+    if (!nesting(f.list).fitsBeside(from, to)) return;
+    // Checked again on what is stored at the write, since another window may have moved a folder meanwhile.
     saveFolders(machine, (data) => {
-      const list = [...data.list], i = list.findIndex((x) => x.id === from), j = list.findIndex((x) => x.id === to);
-      if (i >= 0 && j >= 0) list.splice(j, 0, withParent(list.splice(i, 1)[0], parent));
+      const list = settled(data.list), shape = nesting(list), i = list.findIndex((x) => x.id === from), j = list.findIndex((x) => x.id === to);
+      if (i < 0 || j < 0 || !shape.fitsBeside(from, to)) return data;
+      list.splice(j, 0, withParent(list.splice(i, 1)[0], shape.up.get(to) ?? null));
       return { ...data, list };
     });
   }
