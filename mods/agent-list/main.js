@@ -32,6 +32,12 @@ const SORTS = [
 const QUIT_GRACE = 2000;
 /** @param {Terminal} k */
 const isAgent = (k) => k.status != null || Boolean(k.program?.agent);
+// The addresses with an agent in them now: listed, or a terminal Herdr knows runs one.
+/**
+ * @param {Agent[]} list
+ * @param {Terminal[]} all
+ */
+const running = (list, all) => new Set([...list.map((a) => a.address), ...all.filter(isAgent).map((k) => k.address)]);
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
 // A sort's icon: Herdr's own by name, or a path to one of this mod's.
 /** @param {{ icon: string }} s */
@@ -125,12 +131,13 @@ export default class Agents extends View {
     cx.timer.every(30000, (cx) => cx.notify());
     const finishes = new FinishAlerts();
     cx.timer.every(1000, (cx) => finishes.watch(cx));
-    // Off screen too: the list is not drawn while the inbox shows, and an answered agent there must still lose its Waiting mark,
-    //  and one whose activity ended there must keep when it ended.
+    // Off screen too: the list is not drawn while the inbox shows, and an answered agent there, or one that quit, must
+    //  still lose its Waiting mark, and one whose activity ended there must keep when it ended.
     cx.timer.every(1000, () => {
-      const list = agents(), now = Date.now();
+      const list = agents(), all = terminals(), now = Date.now();
       this.track(list, now);
-      this.stampActive(list, this.activeOf(list, terminals()), now);
+      this.stampActive(list, this.activeOf(list, all), now);
+      this.prune(all, running(list, all), now);
     });
     /** @type {Record<string, boolean>} */
     this.folded = readLocal("folded", {});
@@ -147,8 +154,9 @@ export default class Agents extends View {
     // Terminals marked Waiting that run no agent, and since when (ms): see prune.
     /** @type {Record<string, number>} */
     this.agentless = {};
-    /** @type {{ cancel(): void } | null} */
-    this.markCheck = null;
+    // Terminals seen running an agent since the list started: see prune.
+    /** @type {Set<string>} */
+    this.ran = new Set();
   }
 
   // What runs behind each agent whose provider reads it from the screen.
@@ -311,7 +319,8 @@ export default class Agents extends View {
   // A Waiting mark is the agent's, not its terminal's: once its terminal has run no agent for QUIT_GRACE (the agent quit
   //  to its shell), the mark goes, so the next agent started in that terminal is not waiting. Herdr tells no chat id, so
   //  this goes by an agent running there, whichever agent it is; the grace rides out a moment when one isn't listed yet.
-  //  Returns whether a mark is waiting out its grace, for the list to look again when it ends.
+  //  The grace starts only in a terminal seen running an agent since the list started: after a reboot a kept chat comes
+  //  back into its terminal's bare shell some seconds later, and keeps its mark.
   /**
    * @param {Terminal[]} all
    * @param {Set<string>} running the addresses with an agent in them now
@@ -325,18 +334,17 @@ export default class Agents extends View {
     const kept = this.pins.filter((p) => !heard.has(machine(p)) || live.has(p));
     if (kept.length !== this.pins.length) this.setPins(kept);
     const marked = Object.keys(this.waiting);
-    this.agentless ??= {};
     // Taken before a new agent's start can clear it: an agent started there after the grace still finds the mark gone.
-    const quit = new Set(marked.filter((p) => now - (this.agentless?.[p] ?? now) >= QUIT_GRACE));
+    const quit = new Set(marked.filter((p) => now - (this.agentless[p] ?? now) >= QUIT_GRACE));
     for (const p of Object.keys(this.agentless)) if (running.has(p) || quit.has(p) || !marked.includes(p)) delete this.agentless[p];
-    for (const p of marked) if (live.has(p) && !running.has(p) && !quit.has(p)) this.agentless[p] ??= now;
+    for (const p of running) this.ran.add(p);
+    for (const p of marked) if (live.has(p) && !running.has(p) && !quit.has(p) && this.ran.has(p)) this.agentless[p] ??= now;
     const over = marked.filter((p) => heard.has(machine(p)) && (!live.has(p) || quit.has(p)));
     if (over.length) this.setWaiting(over, false);
     // Group headers (sp-…, fo-…, sec-…, rec-…, pinned, waiting) fold under the same store; only agents' entries end.
     const ended = Object.keys(this.folded).filter((k) => !/^(sp-|fo-|sec-|rec-|pinned$|waiting$)/.test(k) && heard.has(machine(k)) && !live.has(k));
     for (const k of ended) delete this.folded[k];
     if (ended.length) localStorage.setItem("folded", JSON.stringify(this.folded));
-    return Object.keys(this.agentless).length > 0;
   }
 
   /** @param {Agent} a */
@@ -569,8 +577,7 @@ export default class Agents extends View {
     const recentOf = (a) => (activeNow(a) ? 0 : now - activeAt(a) < 3600000 ? 1 : activeAt(a) >= midnight ? 2 : 3);
     // By section first, so a stamp ahead of this clock (another machine's) cannot split one.
     if (byRecent) list = [...list].sort((x, y) => recentOf(x) - recentOf(y) || activeAt(y) - activeAt(x) || y.seq - x.seq);
-    const markWait = this.prune(all, new Set([...this.listed.keys(), ...all.filter(isAgent).map((k) => k.address)]), now);
-    if (markWait && !this.markCheck) this.markCheck = cx.timer.after(QUIT_GRACE, (cx) => { this.markCheck = null; cx.notify(); });
+    this.prune(all, running(list, all), now);
     // Waiting wins over a pin: a mark set to put the agent out of the way.
     const waits = this.waiting;
     /** @param {Agent} a */
