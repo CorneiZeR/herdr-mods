@@ -2564,6 +2564,12 @@ const CASES = {
       path: "{CODE}/web", match: "{CODE}/web, api", vars: { CLIENTS_DIR: "{CODE}/clients", WORK: "{HOME_DIR}/work", CODE: "~/Projects" },
     });
     expect("and into New space start folder", json(SETTINGS).space_start, "{CODE}/web");
+    dialog.swapStart("CODE", "{ONE}");
+    dialog.swapStart("ONE", "{TWO}");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect("Two renames queued at once, CODE to ONE then ONE to TWO, both reach New space start folder", json(SETTINGS).space_start, "{TWO}/web");
+    dialog.swapStart("TWO", "{CODE}");
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
     const before = files.get(FOLDERS_FILE);
     /** @param {string} name @param {string} folder */

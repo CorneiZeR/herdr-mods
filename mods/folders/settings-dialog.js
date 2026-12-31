@@ -1075,10 +1075,16 @@ export class SettingsDialog {
   //  there too, as `replaceVar` writes the folders file.
   /** @param {string} name @param {string} by */
   swapStart(name, by) {
-    if (!String(setting("space_start")).includes(`{${name}}`)) return;
     /** @param {unknown} start */
     const swap = (start) => (typeof start === "string" ? start.split(`{${name}}`).join(by) : start);
-    const write = this.saving.then(async () => writeJson("settings", await readTextFile(SETTINGS_FILE).catch(() => null), (values) => ({ ...values, ...Object.hasOwn(values, "space_start") ? { space_start: swap(values.space_start) } : {} })));
+    // Asked of the file inside the queue, not of the settings read before it: a rename queued right after another
+    //  (A to B, then B to C) finds B there only once the first write is stored.
+    const write = this.saving.then(async () => {
+      const before = await readTextFile(SETTINGS_FILE).catch(() => null);
+      // A file that does not parse goes on to `writeJson`, which refuses it and says so.
+      if (unusable(before) === null && !String(parsed(before).space_start ?? "").includes(`{${name}}`)) return null;
+      return writeJson("settings", before, (values) => ({ ...values, ...Object.hasOwn(values, "space_start") ? { space_start: swap(values.space_start) } : {} }));
+    });
     this.saving = write.catch(() => null);
     write.then(async (failure) => {
       if (failure !== null) notify({ title: "Start folder not changed", body: `New space start folder still names {${name}}: ${notWritten(SETTINGS_FILE, failure)}`, level: "error" });
