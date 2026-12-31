@@ -643,6 +643,110 @@ const CASES = {
     expect("Mod settings shows hand edits of both files, and keeps a field the person typed in", [every.map((timer) => timer.ms), dialog.numbers.finish_wait.value(), dialog.numbers.recovery_wait.value(), dialog.agents().map((/** @type {any} */ row) => row.id)], [[3000, 5000], "10", "45", ["handmade", "claude"]]);
   },
 
+  async "settings-update"() {
+    const { STATE, announceInstalled, checkUpdate } = await import(FOLDERS + "update.js");
+    const { VERSION } = await import(FOLDERS + "version.js");
+    const { dialog, cx } = await settingsDialog();
+    expect("The version block shows only in the Updates section", Boolean(gpui.byId(dialog.view(t), "settings-version")), false);
+    dialog.section = "Updates";
+    sharedState.set("folders.update", { latest: VERSION, url: "https://example.com/release" });
+    announceInstalled();
+    const installed = [sharedState.get("folders.update"), Boolean(gpui.byId(dialog.view(t), "settings-update"))];
+    sharedState.set("folders.update", { latest: "99.0.0", url: "https://example.com/release" });
+    announceInstalled();
+    expect("A start drops a stored release no newer than the installed one, as after an update by hand, and keeps a newer one",
+      [installed, sharedState.get("folders.update")?.latest], [[null, false], "99.0.0"]);
+    sharedState.delete("folders.update");
+    /** @type {any} */
+    let reply = null;
+    let fetches = 0;
+    globalThis.fetch = async () => { fetches++; return /** @type {Response} */ (/** @type {unknown} */ (reply)); };
+    const statusEl = () => gpui.byId(dialog.view(t), "settings-version-status");
+    const status = () => gpui.text(statusEl());
+    const red = () => statusEl().props.text_color === t.ansi1;
+    const updateShown = () => Boolean(gpui.byId(dialog.view(t), "settings-update"));
+    /** @param {any} answer */
+    const checkWith = async (answer) => {
+      reply = answer;
+      click(dialog.view(t), "settings-check-now", cx);
+      await cx.settle();
+      return [status(), updateShown(), red()];
+    };
+    const release = (/** @type {string} */ tag) => ({ ok: true, status: 200, json: async () => ({ tag_name: tag, html_url: "https://example.com/release" }) });
+    const before = [status(), updateShown(), red()];
+    sharedState.set(STATE, { notified: 7 });
+    const newer = await checkWith(release("v99.0.0"));
+    const quiet = [notified.length, sharedState.get(STATE).notified];
+    click(dialog.view(t), "settings-update", cx);
+    const handed = [closed.at(-1), opened.at(-1)?.props];
+    const stillOut = await checkWith({ ok: false, status: 503 });
+    sharedState.delete("folders.update");
+    const failed = await checkWith({ ok: false, status: 503 });
+    const noTag = await checkWith({ ok: true, status: 200, json: async () => ({ tag_name: 5 }) });
+    const current = await checkWith(release("v0.0.1"));
+    expect("Updates in Mod settings checks at once and quietly, names what it found, and hands a newer release to the update dialog",
+      [before, newer, quiet, handed, stillOut, failed, noTag, current],
+      [["Not checked yet.", false, false], ["99.0.0 is out. Checked just now.", true, false], [0, 7], ["ov", { update: true }],
+        ["99.0.0 is out. The last check, just now, failed: GitHub did not answer (503).", true, true],
+        ["The last check, just now, failed: GitHub did not answer (503).", false, true],
+        ["The last check, just now, failed: GitHub named no release.", false, true], ["Up to date. Checked just now.", false, false]]);
+
+    sharedState.set("folders.update", { latest: "99.0.0", url: "https://example.com/release" });
+    fetches = 0;
+    /** @type {(value: any) => void} */
+    let answer = () => {};
+    globalThis.fetch = () => { fetches++; return new Promise((resolve) => { answer = resolve; }); };
+    const drawn = cx.notified;
+    click(dialog.view(t), "settings-check-now", cx);
+    const drawnAtOnce = cx.notified - drawn;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    click(dialog.view(t), "settings-check-now", cx);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const busy = [status(), updateShown(), gpui.byId(dialog.view(t), "settings-check-now").props.opacity, fetches];
+    const drawnBeforeEnd = cx.notified;
+    const startedAt = sharedState.get(STATE).running;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    answer(release("v0.0.1"));
+    await cx.settle();
+    expect("A check is stamped with the time it started, so the update_check interval does not slip by the request's length",
+      sharedState.get(STATE).checked, startedAt);
+    expect("While a check runs, Check now is dimmed and does nothing, and Update to waits; the block redraws as it starts and as it ends",
+      [...busy, drawnAtOnce, cx.notified - drawnBeforeEnd], ["Checking GitHub…", false, 0.5, 1, 1, 1]);
+
+    const lastReal = sharedState.get(STATE);
+    sharedState.set(STATE, { checked: Date.now() - 180 * 60000, failed: null });
+    globalThis.fetch = () => new Promise(() => {});
+    click(dialog.view(t), "settings-check-now", cx);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const cutShort = [sharedState.get(STATE).checked < Date.now() - 170 * 60000];
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() - 2 * 60000 });
+    cutShort.push(status());
+    cx.tasks.length = 0;
+    sharedState.set(STATE, lastReal);
+    expect("A check a reload cut short keeps the time and answer of the last check that ended", cutShort, [true, "Up to date. Checked 3 h ago."]);
+
+    fetches = 0;
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now(), notified: Date.now() });
+    const elsewhere = [status(), updateShown()];
+    click(dialog.view(t), "settings-check-now", cx);
+    await cx.settle();
+    await checkUpdate({ now: true });
+    const elsewhereFetches = fetches, toastsAgain = sharedState.get(STATE).notified === 0;
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() - 2 * 60000 });
+    expect("A check started elsewhere shows as running, and neither Check now nor another check starts beside it, though the command lets it toast again; a mark a reload left behind does not",
+      [elsewhere, elsewhereFetches, toastsAgain, status()], [["Checking GitHub…", false], 0, true, "Up to date. Checked just now."]);
+
+    sharedState.delete("folders.update");
+    const ago = (/** @type {number} */ minutes) => { sharedState.set(STATE, { checked: Date.now() - minutes * 60000, failed: null }); return status(); };
+    expect("The age of the last check reads in minutes, hours and days", [ago(5), ago(180), ago(1440), ago(3 * 1440)],
+      ["Up to date. Checked 5 min ago.", "Up to date. Checked 3 h ago.", "Up to date. Checked 1 day ago.", "Up to date. Checked 3 days ago."]);
+
+    globalThis.fetch = async () => /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200 }));
+    click(dialog.view(t), "settings-check-now", cx);
+    const thrown = await cx.settle().then(() => "no throw", () => "threw");
+    expect("A check that throws still ends the Checking state", [thrown, status().startsWith("Checking")], ["threw", false]);
+  },
+
   async "empty-files"() {
     files.set(SETTINGS, "");
     files.set(CUSTOM, "");
