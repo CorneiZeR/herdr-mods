@@ -2355,8 +2355,9 @@ const CASES = {
     const secret = /acme|Draft|release|vps|login|project|blog/;
     /** @param {string} where @param {any} tree @param {string[]} [kept] */
     const hides = (where, tree, kept = []) => {
+      const said = [...gpui.walk(tree)].flatMap((el) => [el.props?.accessibility_label, el.props?.tooltip]).filter(Boolean).join(" | ");
       const drawn = gpui.text(tree);
-      expect(`${where} masks every name and keeps ${kept.join(", ") || "its marks"}`, [secret.test(drawn), kept.filter((k) => !drawn.includes(k))], [false, []]);
+      expect(`${where} masks every name, its screen reader labels and tooltips too, and keeps ${kept.join(", ") || "its marks"}`, [secret.test(drawn), secret.test(said), kept.filter((k) => !drawn.includes(k))], [false, false, []]);
     };
 
     const { default: TabBar } = await import("../mods/tab-bar/main.js");
@@ -2368,6 +2369,14 @@ const CASES = {
     const bar = new TabBar();
     bar.init({}, gpui.context());
     hides("The tab bar", bar.render(gpui.context()), ["!"]);
+    host.agents = [{ address: "t2", tab: "b", status: "working", space_name: "acme-api", title: "Draft the release post", program: { key: "claude", name: "acme" }, focused: true }];
+    host.layout = { id: "root", children: [{ id: "view", active: "agent" }, { id: "privacy" }] };
+    host.focused = { agent: "t2" };
+    const agentBar = bar.render(gpui.context());
+    host.focused = null;
+    expect("The agent view's bar draws the shown agent", Boolean(gpui.byId(agentBar, "agent-bar")) && !gpui.text(agentBar).includes("No agent"), true);
+    hides("The agent view's bar", agentBar);
+    host.layout = { id: "root", children: [{ id: "view", active: "main" }, { id: "privacy" }] };
 
     const { default: PaneHead } = await import("../mods/pane-head/main.js");
     host.props = { pane: "p1" };
@@ -2381,6 +2390,7 @@ const CASES = {
     const menu = new NewTab();
     menu.init();
     hides("The new tab menu", menu.render(gpui.context()), ["New space"]);
+    expect("The new tab menu's space avatar shows a dot for its initial", gpui.text(gpui.byId(menu.render(), "space-s1")).split(" | ")[0], "•");
 
     const { default: Toast } = await import("../mods/toast-filter/main.js");
     host.props = { overlay: "o", level: "warning", title: "acme-api", body: "Draft the release post" };
@@ -2436,6 +2446,12 @@ const CASES = {
     hides("The delete question of an archived space", new DeleteDialog({ folder: null, archived: "a1", machine: null, overlay: "o" }).view(t), ["Delete space"]);
     const tile = gpui.text(bar2.row(row, t)).split(" | ")[0];
     expect("A space's avatar shows a dot for its initial", tile, "•");
+    hides("A folder's header", bar2.folderHead({ id: "f1", name: "acme", folded: false }, 1, null, [], t, false));
+    Object.assign(bar2, { machines: [{ name: "vps", state: "connected" }], folded: new Set(["vps"]) });
+    hides("A machine's header", bar2.machineSection("vps", [], t, false)[0]);
+    host.layout = { id: "root", children: [{ id: "sidebar", size: { px: 60 } }] };
+    hides("A space's tile in a narrow sidebar", bar2.row(row, t));
+    host.layout = {};
   },
 
   async "privacy-frames"() {

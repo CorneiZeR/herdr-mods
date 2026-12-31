@@ -119,10 +119,10 @@ export async function exec(command, args, options = {}) {
  * @type {{
  *   platform: string, active: boolean, window: Record<string, any>, commands: string[], props: Record<string, any>, agents: Record<string, any>[], terminals: Record<string, any>[],
  *   known: { key: string, name: string, installed: boolean }[], updates: { app: { ready: boolean } }, spaces: Record<string, any>[],
- *   order: string[], panes: Record<string, any>[], layout: Record<string, any>,
+ *   order: string[], panes: Record<string, any>[], layout: Record<string, any>, focused: Record<string, any> | null,
  * }}
  */
-export const host = { platform: "linux", active: true, window: {}, commands: [], props: {}, agents: [], terminals: [], known: [], updates: { app: { ready: false } }, machines: [], pick: null, spaces: [], order: [], panes: [], layout: {}, keys: [] };
+export const host = { platform: "linux", active: true, window: {}, commands: [], props: {}, agents: [], terminals: [], known: [], updates: { app: { ready: false } }, machines: [], pick: null, spaces: [], order: [], panes: [], layout: {}, keys: [], focused: null };
 /** @type {unknown[]} */
 export const opened = [];
 /** @type {string[]} */
@@ -140,7 +140,7 @@ export const panes = () => host.panes;
 export const machines = () => host.machines;
 export const terminals = () => host.terminals;
 export const layout = () => host.layout;
-export const focused = () => null;
+export const focused = () => host.focused;
 export const settings = () => ({});
 export const keys = () => host.keys;
 export const updates = () => host.updates;

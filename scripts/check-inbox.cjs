@@ -467,6 +467,22 @@ test("privacy mode masks every card's name, space and avatar letter, and keeps i
   assert.ok(texts(f.tree).some((s) => /Agent-A/.test(s)));
 });
 
+test("privacy mode masks a card's branch and machine and the space filter, its screen reader labels included", () => {
+  const f = fixture(); f.add("Agent-A", "blocked"); f.add("vps/Agent-C", "done");
+  f.env.panes = () => [{ pane: "Agent-A", branch: "feat/login-limit" }];
+  f.mod.scope = ["s1"];
+  const shared = f.env.shared;
+  f.env.shared = (k) => k === "privacy" ? { on: true, at: 0 } : shared(k);
+  f.render();
+  const labels = (node) => node && typeof node === "object" ? [...(node.style.accessibility_label ?? []), ...node.items.flatMap(labels)] : [];
+  const said = [...texts(f.tree), ...labels(f.tree)];
+  assert.deepEqual(said.filter((x) => /Agent-|One|Two|vps|login/.test(x)), []);
+  f.env.shared = shared;
+  f.render();
+  const shown = [...texts(f.tree), ...labels(f.tree)].join(" | ");
+  assert.ok(["feat/login-limit", "vps", "Filter by space: One"].every((x) => shown.includes(x)), shown);
+});
+
 test("Search opens nothing while names are hidden, since Herdr's picker would list them", () => {
   const f = fixture(); f.add("A");
   const shared = f.env.shared;
