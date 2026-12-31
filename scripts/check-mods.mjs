@@ -2518,6 +2518,27 @@ const CASES = {
     expect("A rename held behind a stranded save reaches New space start folder once the next save stores it", [json(FOLDERS_FILE).path_vars, json(SETTINGS).space_start], [{ CODE: "~/Projects" }, "{CODE}/web"]);
   },
 
+  async "start-broken-folders"() {
+    const { FOLDERS_FILE } = herdr;
+    const local = { version: 4, folder_by_space: {}, archive: [], list: [], path_vars: { PROJECTS_DIR: "~/Projects" } };
+    files.set(FOLDERS_FILE, JSON.stringify(local));
+    sharedState.set("space-folders", { "": local });
+    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "{PROJECTS_DIR}/web" }));
+    const { readSettings } = await import(FOLDERS + "handoff.js");
+    await readSettings();
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    dialog.section = "Path variables";
+    // A hand edit with a typo made after the dialog read the file.
+    files.set(FOLDERS_FILE, "{ hand edit with a typo");
+    const before = notified.length;
+    dialog.editVariable("PROJECTS_DIR", cx);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect("A rename refused because the folders file does not parse leaves the file and New space start folder as they were", [files.get(FOLDERS_FILE), json(SETTINGS).space_start, notified.slice(before).map((toast) => toast.title)],
+      ["{ hand edit with a typo", "{PROJECTS_DIR}/web", ["Folders not saved"]]);
+  },
+
   async "start-empty-home"() {
     sharedState.set("space-folders", { "": { version: 4, list: [], folder_by_space: {}, archive: [], path_vars: {} } });
     host.spaces = [];
