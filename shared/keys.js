@@ -1,4 +1,4 @@
-// A key binding as a menu shows it: `cmd-shift-h` reads `⌘⇧H` on macOS and `Super+Shift+H` elsewhere.
+// A key binding as a menu shows it: `cmd-shift-h` reads `⇧⌘H` on macOS and `Shift+Super+H` elsewhere.
 import { keys, window } from "herdr";
 
 /** @param {string} name @param {string} section the `keys.json` section the binding sits in */
