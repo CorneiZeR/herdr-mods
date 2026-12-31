@@ -160,7 +160,7 @@ async function startFolder(machine, id) {
 export async function newSpaceIn(machine, id) {
   const { folder, fix } = await startFolder(machine, id);
   if (!(await isFolder(machine, folder))) {
-    notify({ title: "Can't make a space there", body: folder ? `${folder} is not a folder. ${fix}` : `Its start folder could not be read${machine ? ` on ${machine}` : ""}.`, level: "error" });
+    notify({ title: "Can't make a space there", body: folder ? `${folder} is not a folder. ${fix}` : `Its start folder could not be read${machine ? ` on ${machine}` : ""}. ${fix}`, level: "error" });
     return;
   }
   setShared("space-folders.new", { machine, id, before: spaces().map((s) => s.id), until: Date.now() + 60000 });

@@ -1787,7 +1787,7 @@ const CASES = {
     await newSpaceIn("vm", null);
     expect("On another machine the toast says to make the folder there, or that the start folder could not be read there", [actions.splice(0), notified.slice(onBox).map((toast) => toast.body)], [[], [
       "/home/box/gone is not a folder. Fix New space start folder in Mod settings, or make ~/gone on box.",
-      "Its start folder could not be read on vm.",
+      "Its start folder could not be read on vm. Fix New space start folder in Mod settings, or make ~/gone on vm.",
     ]]);
 
     const { dialog, cx } = await settingsDialog();
