@@ -149,7 +149,7 @@ class Refused extends Error {}
 /** @param {string} folder */
 function folderShape(folder) {
   const start = new RegExp(`^(~(?=/|$)|/(?!$)|\\{${NAME}\\}(?=/|$))`);
-  if (!start.test(folder) || /[*]/.test(folder) || /[{}]/.test(folder.replace(new RegExp(`\\{${NAME}\\}`, "g"), ""))) return "Start the folder with ~, / and a name, or a path variable, with no * or stray brace, e.g. ~/code.";
+  if (!start.test(folder) || /[*?[]/.test(folder) || /[{}]/.test(folder.replace(new RegExp(`\\{${NAME}\\}`, "g"), ""))) return "Start the folder with ~, / and a name, or a path variable, with no *, ?, [ or stray brace, e.g. ~/code.";
   if (folder.indexOf("{", 1) !== -1) return "Use a variable only at the start of the folder, e.g. {CODE}/web.";
   return unknownVar(folder, null);
 }
