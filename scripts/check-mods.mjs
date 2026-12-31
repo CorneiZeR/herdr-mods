@@ -2144,6 +2144,12 @@ const CASES = {
     bar.repos.git['[null,"/w/w4"]'] = { name: "r", branch: "d", ahead: 0, behind: 0, repo, linked: true };
     bar.checkNew(gpui.context());
     expect("and shares a worktree's checkout once its git comes in, with no new space", sharedState.get("space-folders.checkouts"), { w1: "s1", w2: "s1", w4: "s1" });
+    const listed = host.spaces;
+    let reads = 0;
+    Object.defineProperty(host, "spaces", { configurable: true, enumerable: true, get() { reads++; return listed; }, set(v) { Object.defineProperty(host, "spaces", { configurable: true, enumerable: true, writable: true, value: v }); } });
+    bar.checkNew(gpui.context());
+    expect("A pass of the list's timer reads the spaces once", reads, 1);
+    Object.defineProperty(host, "spaces", { configurable: true, enumerable: true, writable: true, value: listed });
 
     /** @param {string} address @param {string} space */
     const agent = (address, space) => ({ address, space, space_name: space, status: "idle", app: "claude-code", tab: `c-${address}`, seq: 1 });

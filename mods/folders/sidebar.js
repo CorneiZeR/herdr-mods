@@ -314,8 +314,14 @@ export class Sidebar {
     }
   }
 
+  // One pass of the list's timer, which reads each of Herdr's values once.
   /** @param {Context} cx */
   checkNew(cx) {
+    readingOnce(() => this.checkOnce(cx));
+  }
+
+  /** @param {Context} cx */
+  checkOnce(cx) {
     const now = Date.now();
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
