@@ -697,7 +697,7 @@ const CASES = {
     globalThis.fetch = async () => /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200 }));
     click(dialog.view(t), "settings-check-now", cx);
     const thrown = await cx.settle().then(() => "no throw", () => "threw");
-    expect("A check that throws still ends the Checking state", [thrown, dialog.checking, status().startsWith("Checking")], ["threw", false, false]);
+    expect("A check that throws still ends the Checking state", [thrown, status().startsWith("Checking")], ["threw", false]);
   },
 
   async "empty-files"() {

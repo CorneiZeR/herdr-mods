@@ -196,8 +196,6 @@ export class SettingsDialog {
   constructor(overlay, cx) {
     this.overlay = overlay;
     this.section = SETTINGS[0].section;
-    // A Check now is running.
-    this.checking = false;
     /** @type {{ id: string | null, alias: boolean } | null} */
     this.editing = null;
     /** @type {string | null} */
@@ -745,7 +743,7 @@ export class SettingsDialog {
   /** @param {Theme} t */
   versionView(t) {
     const { button } = dialogParts(t), found = /** @type {{ latest: string } | null} */ (shared(UPDATE)), { checked, failed } = lastCheck();
-    const minutes = Math.floor((Date.now() - checked) / 60000), days = Math.floor(minutes / 1440), busy = this.checking || running();
+    const minutes = Math.floor((Date.now() - checked) / 60000), days = Math.floor(minutes / 1440), busy = running();
     const when = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${days} ${days === 1 ? "day" : "days"} ago`;
     // A release found earlier stays out when a later check fails, so both are said.
     const [text, wrong] = busy ? ["Checking GitHub…", false]
@@ -758,14 +756,13 @@ export class SettingsDialog {
      * @param {Context} cx
      */
     const check = (_e, cx) => {
-      if (busy) return;
-      this.checking = true;
+      // The check marks itself running before its first wait, so the redraw shows it.
+      const done = checkUpdate({ now: true, toast: false });
       cx.notify();
       cx.spawn(async (cx) => {
         try {
-          await checkUpdate({ now: true, toast: false });
+          await done;
         } finally {
-          this.checking = false;
           cx.notify();
         }
       });
