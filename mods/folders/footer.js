@@ -1,9 +1,41 @@
 // The sidebar's footer, one row of two buttons: Settings, opening Herdr's own settings window, with a dot while a Herdr update is ready to
-//  install; and Mod settings, opening the mods' Settings dialog.
+//  install; and Mod settings, opening the mods' Settings dialog. It also makes a new space while the inbox hides the Spaces list.
 
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { openOverlay, run, updates } from "herdr";
+import { nextCommand, openOverlay, run, updates } from "herdr";
+import { folders, layout, panes, spaces } from "./store.js";
+import { folderOf, newSpaceIn } from "./rules.js";
+
+/** @typedef {{ id?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
+
+/**
+ * @param {LayoutNode | undefined} node
+ * @param {string} id
+ * @returns {LayoutNode | null}
+ */
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// Herdr hands `folders.new` only to the copies of this mod on screen, and with the inbox shown the Spaces list is not one,
+//  so the footer, always shown under both, makes the space in the front space's folder then.
+/** @param {import("gpui-kit").AsyncContext} cx */
+export function newSpaceWhileInbox(cx) {
+  cx.spawn(async () => {
+    for (;;) {
+      const c = String(await nextCommand()).split(".").pop();
+      if (c !== "new" || find(/** @type {LayoutNode} */ (layout()), "sidebar-lists")?.active !== "inbox") continue;
+      const front = spaces().find((w) => w.active), machine = front?.machine ?? null;
+      newSpaceIn(machine, front ? folderOf(front, folders(machine), panes()) : null);
+    }
+  });
+}
 
 /** @param {import("./types.js").Theme} t */
 export function footerView(t) {

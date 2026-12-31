@@ -1792,6 +1792,29 @@ const CASES = {
     expect("Mod settings saves a typed start folder and refuses a blank one with a note", [typed, json(SETTINGS).space_start, dialog.settingProblems.space_start], ["~/code", "~/code", "A folder, such as ~ or ~/code."]);
   },
 
+  async "new-space-inbox"() {
+    sharedState.set("space-folders", { "": { version: 4, list: [{ id: "f1", name: "work", folded: false, path: "~/Projects/web" }], folder_by_space: { s1: "f1" }, archive: [], path_vars: {} } });
+    host.spaces = [{ id: "s1", name: "web", active: true, machine: null, tabs: [] }];
+    host.panes = [];
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "test") return { code: args[1] === `${HOME}/Projects/web` ? 0 : 1, stdout: "", stderr: "" };
+      return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
+    };
+    const { default: Spaces } = await import(FOLDERS + "main.js");
+    host.props = { footer: true };
+    /** @param {string} shown */
+    const footerGets = async (shown) => {
+      host.layout = { id: "root", children: [{ id: "sidebar-lists", active: shown }] };
+      host.commands.push("folders.new");
+      new Spaces().init({}, gpui.context());
+      await tick();
+      return actions.splice(0);
+    };
+    expect("With the Spaces list shown, the footer leaves New space to it", await footerGets("lists"), []);
+    expect("With the inbox shown, the footer makes the new space in the front space's folder", await footerGets("inbox"), [["space.new", { machine: "", folder: `${HOME}/Projects/web` }]]);
+  },
+
   async "path-variables"() {
     const vars = { PROJECTS_DIR: "~/Projects", CLIENTS: "{PROJECTS_DIR}/clients", LOOP: "{LOOP}/x" };
     sharedState.set("space-folders", { "": { version: 4, list: [{ id: "f1", name: "work", folded: false }], folder_by_space: {}, archive: [], path_vars: vars } });
