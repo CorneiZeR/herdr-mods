@@ -149,7 +149,6 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - Statuses, colors, counts and times stay, so you still see which agent needs you.
 - The terminal gives way to a Privacy mode screen with the agents' counts by status and Show everything. Nothing stops: terminals and agents run on.
 - Turning it on, a sweep covers each name with cipher glyphs, then they are retyped as dots. Turning it off, the dots grow back into glyphs and a sweep uncovers the letters, in place in the tab bar and pane headers too.
-- The terminal and the cover crossfade: a shot of the window, kept in a hidden file only you can read, fades out over the swap and is deleted right after.
 - Hold the eye to peek: names and the terminal show while it is held.
 - It stays on across restarts.
 - Keys still reach the focused terminal under the cover.
@@ -346,7 +345,6 @@ How often, or 0 for never, is Update check in [Mod settings](#settings). See Upd
 | --- | --- |
 | `~/.config/herdr-kai/folders.json` | Folders, rules, colors, restore choices, archived spaces and path variables (`path_vars`); re-read every 15 seconds and on change; a change made by hand or by another program wins, and deleting it while Herdr runs, with no file left at the old path `~/.config/herdr-space-folders.json`, starts over with no folders; one that does not parse or holds the wrong shape is left as it is, with a toast that changes are not saved until it is fixed |
 | `~/.config/herdr-app/` (or `$XDG_CONFIG_HOME/herdr-app`) | The deployed mods and layout, `keys.json`, `settings.json` |
-| `~/.config/herdr-app/mods/privacy/.shot-*.png` | A shot of the window while Privacy crossfades, readable by you only, deleted after half a second; one left by a quit mid-fade goes on the next start |
 | `~/.local/state/herdr-kai/notifications.jsonl` (or `$XDG_STATE_HOME/herdr-kai`) | The notification log, one JSON line each, the newest 2000 to 2400 kept. See Agents. |
 | `~/.cache/herdr-kai/<version>` (or `$XDG_CACHE_HOME/herdr-kai`) | Releases Update downloaded |
 | `~/.claude/sessions/<pid>.json` (or `$CLAUDE_CONFIG_DIR/sessions`) | Claude Code's own file per running process: its session and the folder it started in, read when a space is archived, when its first agent runs and when an agent's turn or title moves |

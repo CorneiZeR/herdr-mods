@@ -2451,15 +2451,7 @@ const CASES = {
   },
 
   async "privacy-cover"() {
-    const { default: Privacy, COVER, HOLD_SHOT_MS, SHOT, SWEEP } = await import("../mods/privacy/main.js");
-    /** @type {string[]} */
-    const scripts = [];
-    let shot = { code: 0, stdout: "mods/privacy/.shot-abc123.png\n", stderr: "" };
-    hooks.exec = (command, args) => {
-      if (command === "sh") { scripts.push(args[1]); return args[1] === SHOT ? shot : { code: 0, stdout: "", stderr: "" }; }
-      ran.push([command, ...args]);
-      return answer;
-    };
+    const { default: Privacy, COVER } = await import("../mods/privacy/main.js");
     const stack = { id: "privacy-view", type: "stack", active: "view", children: [{ id: "view", type: "stack", active: "main", children: [{ id: "main" }, { id: "agent" }] }, { id: COVER }] };
     host.layout = { id: "root", children: [stack] };
     host.props = {};
@@ -2468,88 +2460,35 @@ const CASES = {
     const cx = gpui.context();
     host.commands.push("toggle");
     eye.init({}, cx);
-    const swept = scripts.splice(0);
     await tick();
     const state = /** @type {any} */ (sharedState.get("privacy"));
-    expect("The eye's start sweeps shots a quit left behind", swept, [SWEEP]);
-    expect("The toggle key takes a shot first, turns names to dots at once, and shows it over the window before anything swaps", [scripts.splice(0), state.on, state.at > 0, opened.splice(0), actions.splice(0)], [
-      [SHOT], true, true,
-      [{ mod: "privacy", kind: "window", frame: "none", at: { x: 0, y: 0 }, width: 1, height: 1, props: { shot: "mods/privacy/.shot-abc123.png", at: state.at } }],
-      [],
-    ]);
-    const hold = cx.timers.map((timer) => timer.ms);
-    eye.release(cx);
-    eye.pressed = 1;
-    eye.release(cx);
-    await tick();
-    expect("A click while the switch runs is ignored", [scripts.splice(0), /** @type {any} */ (sharedState.get("privacy")).on], [[], true]);
-    cx.fireTimers();
-    expect("80ms later the cover takes the terminal's place under the shot, remembering what the stack showed", [hold.includes(HOLD_SHOT_MS), actions.splice(0), /** @type {any} */ (sharedState.get("privacy")).back], [
-      true, [["layout.select", { stack: "privacy-view", child: COVER }]], "view",
+    expect("The toggle key turns names to dots and puts the cover in the terminal's place at once, remembering what the stack showed", [state.on, state.at > 0, opened.splice(0), actions.splice(0), state.back], [
+      true, true, [], [["layout.select", { stack: "privacy-view", child: COVER }]], "view",
     ]);
     stack.active = COVER;
     host.props = { cover: true };
     const drawn = gpui.text(new Privacy().render(cx));
     expect("The cover says what is hidden and counts the agents by status", ["Privacy mode", "need you", "working", "Show everything", "or hold the eye to peek · ⌘⇧H"].every((s) => drawn.includes(s)) && drawn.includes("2"), true);
-    host.props = {};
 
-    // Off: the same one step back, the terminal back under the shot.
-    host.props = { cover: true };
-    click(new Privacy().render(cx), "privacy-show", cx);
+    // Off: the same one step back.
     click(new Privacy().render(cx), "privacy-show", cx);
     host.props = {};
-    await tick();
-    cx.fireTimers();
-    expect("Show everything turns it off, once, the terminal back under a new shot", [scripts.splice(0), /** @type {any} */ (sharedState.get("privacy")).on, opened.splice(0).length, actions.splice(0)], [
-      [SHOT], false, 1, [["layout.select", { stack: "privacy-view", child: "view" }]],
+    expect("Show everything turns it off and brings the terminal back", [/** @type {any} */ (sharedState.get("privacy")).on, opened.splice(0), actions.splice(0)], [
+      false, [], [["layout.select", { stack: "privacy-view", child: "view" }]],
     ]);
     stack.active = "view";
-
-    shot = { code: 127, stdout: "", stderr: "herdr-app: not found" };
-    eye.pressed = 1;
-    eye.release(cx);
-    await tick();
-    expect("Without the CLI the swap just happens, with no overlay", [opened.splice(0), actions.splice(0), /** @type {any} */ (sharedState.get("privacy")).on], [
-      [], [["layout.select", { stack: "privacy-view", child: COVER }]], true,
-    ]);
 
     // A restart while on: the layout came back with the terminal showing.
-    stack.active = "view";
+    eye.pressed = 1;
+    eye.release();
+    actions.splice(0);
     new Privacy().init({}, gpui.context());
     expect("A start while on puts the cover back", actions.splice(0), [["layout.select", { stack: "privacy-view", child: COVER }]]);
-  },
-
-  async "privacy-shot"() {
-    const { default: Privacy, HOLD_SHOT_MS, FADE_MS } = await import("../mods/privacy/main.js");
-    hooks.exec = (command, args) => { ran.push([command, ...args]); return answer; };
-    // A clock only `shift` moves, so a frame reads the fade at exactly the time it names.
-    const at = realNow();
-    Date.now = () => at + shift;
-    host.props = { shot: "mods/privacy/.shot-abc123.png", at, overlay: "ov-shot" };
-    const fade = new Privacy();
-    const cx = gpui.context();
-    fade.init({}, cx);
-    /** @type {number[]} */
-    const opacities = [];
-    /** @type {number[]} */
-    const closedAt = [];
-    for (const ms of [0, HOLD_SHOT_MS, HOLD_SHOT_MS + FADE_MS / 2, HOLD_SHOT_MS + FADE_MS + 1]) {
-      shift = ms;
-      opacities.push(Math.round(gpui.byId(fade.render(cx), "privacy-shot").props.opacity * 100) / 100);
-      cx.fireTimers();
-      closedAt.push(closed.length);
-    }
-    shift = 0;
-    expect("The shot's overlay holds 80ms, fades out over 480ms, then closes itself and deletes the shot", [opacities, closed.splice(0), ran.splice(0)], [
-      [1, 1, 0.5, 0], ["ov-shot"], [["rm", "-f", `${HOME}/.config/herdr-app/mods/privacy/.shot-abc123.png`]],
-    ]);
-    expect("It stays open until the fade is over", closedAt, [0, 0, 0, 1]);
   },
 
   async "privacy-peek"() {
     const { default: Privacy, COVER, HOLD_MS } = await import("../mods/privacy/main.js");
     const { mask } = await import("../mods/privacy/privacy.js");
-    hooks.exec = (command, args) => (command === "sh" ? { code: 1, stdout: "", stderr: "" } : null);
     const stack = { id: "privacy-view", type: "stack", active: COVER, children: [{ id: "view" }, { id: COVER }] };
     host.layout = { id: "root", children: [stack] };
     host.props = {};
