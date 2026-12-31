@@ -418,6 +418,16 @@ const CASES = {
     menu.input.emit("submit", cx);
     expect("Typing filters the rows, and Enter takes the first left: New space, made by the folders mod in the start folder, not by Herdr in the focused terminal's", actions.splice(0), [["folders.new", undefined]]);
 
+    host.keys = [{ section: "global", action: "space.new", keys: "ctrl-n" }, { section: "layout:herdr-kai", action: "folders.new", keys: "alt-shift-s" }];
+    const hint = () => gpui.text(gpui.byId(menu.render(), "space-new"));
+    const shown = hint();
+    host.layout = { id: "root", children: [{ id: "sidebar", hidden: true }] };
+    expect("New space's hint shows the key of what it runs: the layout's folders.new, and Herdr's space.new while the sidebar is hidden", [shown.includes("Alt") || shown.includes("⌥"), hint().includes("Ctrl") || hint().includes("⌃")], [true, true]);
+    menu.input.emit("submit", cx);
+    expect("With the sidebar hidden, which holds every copy of the folders mod, New space is Herdr's own", actions.splice(0), [["space.new", undefined]]);
+    host.keys = [];
+    host.layout = {};
+
     menu.input.type("", cx);
     menu.render().handlers.on_key_down({ key: "2", modifiers: { platform: true } }, cx);
     expect("⌘2 takes the second space, New space aside", actions.splice(0), [["tab.new", { space: "s1" }]]);

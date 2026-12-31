@@ -23,7 +23,7 @@ A sidebar on the left, the work column on the right.
 - **Tabs** (`tab-bar` mod): the active space's tabs as pills with the program icon, the name, and the agent's state. Click selects, double-click renames, the scroll wheel moves to the next tab. At the right, the agent view toggle (`cmd-shift-a`, `tab-bar.view`, which runs `layout.select` on the stack `view`, `main` or `agent`) and `+` for a new terminal tab.
 - **Panes** (`pane-head` mod on each): a header with the program icon, the name, the folder, the state, and split right, split down, zoom and close buttons.
 - **Agent view**: one agent's terminal full size, no header; the tab bar names that agent instead of the tabs.
-- **New tab menu** (`new-tab` mod): pick a space to open a terminal tab in, or New space (`folders.new`, so it starts in the front space's folder as `alt-shift-s` does).
+- **New tab menu** (`new-tab` mod): pick a space to open a terminal tab in, or New space (`folders.new`, so it starts in the front space's folder as `alt-shift-s` does; while the sidebar is hidden, which `folders.new` needs, Herdr's own `space.new`), its hint showing the key of the one it runs.
 
 Tabs, pane headers, inbox cards and the agents list name an agent by one rule, `shared/name.js`, and read its sub-agents by one rule, `shared/tree.js`.
 
