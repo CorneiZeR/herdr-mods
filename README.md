@@ -148,7 +148,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - Update downloads that release into a cache directory (its path is under [Configuration](#configuration)) and runs its `just deploy`; it needs `curl` and `tar` besides the [requirements](#requirements). A toast says when the new version is running.
 - If that fails, or with Use an agent, the dialog shows a prompt to give an agent in a new space, with Copy and open a new space.
 - The Updates section of [Mod settings](#settings) shows the installed version and what the last check found: up to date, a newer release, or why the last check failed. Check now looks at once, with no toast, even when Update check is off, and Update to … opens the update dialog when a newer release is out.
-- `herdr-app do folders.check-updates` checks at once, even when Update check is off; while a check already runs, it waits for that one, which then shows its release again.
+- `herdr-app do folders.check-updates` checks at once, even when Update check is off, but starts no second check while one runs.
 
 </details>
 
