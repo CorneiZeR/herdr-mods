@@ -3410,6 +3410,11 @@ const CASES = {
     const askedAgain = new Agents();
     askedAgain.init(null, gpui.context());
     expect("An agent that worked unseen and asks again is dated by its new question, not its old one", heads(askedAgain.draw(cx)), ["rec-hour"]);
+    stored.changed = JSON.stringify({ t1: { s: "idle", since: 5, at: noon - 2 * 1440 * minute } });
+    host.agents = [{ ...agent("t1", "done", 4), since: 9 }];
+    const finishedAgain = new Agents();
+    finishedAgain.init(null, gpui.context());
+    expect("An agent that worked unseen and finished again is dated by its new finish", heads(finishedAgain.draw(cx)), ["rec-hour"]);
   },
 
   async "sort-inner"() {
