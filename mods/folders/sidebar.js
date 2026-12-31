@@ -15,13 +15,13 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, openOverlay, hc, terminals, watchFolder, home, nextCommand } from "herdr";
 import { CHECKOUTS, FILE, JOB, agents, folders, key, layout, localId, machines, panes, pin, readSettled, readingOnce, saveFolders, setShared, shared, spaces } from "./store.js";
-import { archive, forget } from "./archive.js";
+import { archive } from "./archive.js";
 import { keepChats } from "./recovery.js";
 import { Repos, pull } from "./git.js";
 import { RESTORE_LABEL, otherMode, restore, restoreMode } from "./restore.js";
 import { MARK, autoColor, fillOf } from "./colors.js";
 import { inside } from "./hover.js";
-import { agentStartFolder, folderOf, machineFolder, newSpaceIn, place, where } from "./rules.js";
+import { adoptNew, agentStartFolder, folderOf, machineFolder, newSpaceIn, place, where } from "./rules.js";
 import { SETTINGS, SETTINGS_FILE, SPACE_FOLDERS, busyAgents, readSettings, setting, settingsProblem, spaceFolders } from "./handoff.js";
 import { report } from "./agents.js";
 import { upgradeFiles } from "./migrations.js";
@@ -326,7 +326,7 @@ export class Sidebar {
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
     this.closed(sp);
-    this.join(sp, now, this.adopt(sp, now));
+    this.join(sp, now, adoptNew(sp, now));
     const due = this.repos.due(now, sp, panes(), this.folded);
     if (due.size) this.repos.refreshGit(due, cx);
     const fresh = sp.some((s) => !this.shown.has(s.id));
@@ -475,37 +475,6 @@ export class Sidebar {
       else delete folderBySpace[localId(s)];
       return { ...data, folder_by_space: folderBySpace };
     });
-  }
-
-  // A space made from a folder (its + or its menu) goes in it: the first new space
-  // on that machine, once Herdr has made it. Returns that space's id, also for
-  // one made in no folder (a machine's +), so join leaves it alone.
-  /**
-   * @param {Space[]} sp
-   * @param {number} now
-   */
-  adopt(sp, now) {
-    // What `restore` in `restore.js` and `newSpaceIn` in `rules.js` leave for the space they make.
-    const want = /** @type {{ machine: string | null, id: string | null, before: string[], until: number, restored?: string,
-      tabs?: Record<string, unknown>[], own?: Partial<Record<"restores" | "colors" | "pins", string | null>> } | null} */ (shared("space-folders.new"));
-    if (!want) return null;
-    const before = new Set(want.before), fresh = sp.find((s) => !before.has(s.id) && (s.machine ?? null) === (want.machine ?? null));
-    if (fresh || now > want.until) setShared("space-folders.new", null);
-    if (!fresh) return null;
-
-    if (want.restored) forget(want.machine, want.restored);
-    for (const tab of want.tabs ?? []) run("tab.new", { ...tab, space: fresh.id, focus: false });
-
-    const spaceId = localId(fresh), inFolder = folders(want.machine).list.some((x) => x.id === want.id);
-    const own = /** @type {["restores" | "colors" | "pins", string][]} */ (Object.entries(want.own ?? {}).filter(([, value]) => value));
-    if (!inFolder && own.length === 0) return fresh.id;
-
-    saveFolders(want.machine, (data) => ({
-      ...data,
-      ...(inFolder && want.id ? { folder_by_space: { ...data.folder_by_space, [spaceId]: want.id } } : {}),
-      ...Object.fromEntries(own.map(([map, value]) => [map, { ...data[map], [spaceId]: value }])),
-    }));
-    return fresh.id;
   }
 
   // A space made from the one in front (Herdr's new-space keys, the palette)

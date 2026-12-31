@@ -5,7 +5,7 @@ import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { nextCommand, openOverlay, run, updates } from "herdr";
 import { CHECKOUTS, folders, layout, panes, shared, spaces } from "./store.js";
-import { folderOf, newSpaceIn } from "./rules.js";
+import { adoptNew, folderOf, newSpaceIn } from "./rules.js";
 
 /** @typedef {{ id?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
 
@@ -32,6 +32,7 @@ export function newSpaceWhileInbox(cx) {
     for (;;) {
       const c = String(await nextCommand()).split(".").pop();
       if (c !== "new" || find(/** @type {LayoutNode} */ (layout()), "sidebar-lists")?.active !== "inbox") continue;
+      adoptNew(spaces(), Date.now());
       const front = spaces().find((w) => w.active), machine = front?.machine ?? null;
       const checkout = /** @type {Record<string, string> | null} */ (shared(CHECKOUTS))?.[front?.id ?? ""];
       const home = spaces().find((w) => w.id === checkout) ?? front;

@@ -1854,6 +1854,8 @@ const CASES = {
     sharedState.set("space-folders", { "": { ...folders, folder_by_space: { s1: "f2" } } });
     expect("The front space's folder is worked out at the press, so a change made while the inbox hid the list counts",
       await footerGets("inbox"), [["space.new", { machine: "", folder: `${HOME}/Projects/api` }]]);
+    // The worktree below was not made by the press before, so nothing waits to be filed.
+    sharedState.delete("space-folders.new");
     host.spaces = [{ id: "s1", name: "web", active: false, machine: null, tabs: [] }, { id: "w1", name: "web-fix", active: true, machine: null, tabs: [] }];
     sharedState.set("space-folders.checkouts", { w1: "s1" });
     expect("A worktree in front gets the new space in its checkout's folder, the one the list draws it in",
@@ -1862,6 +1864,13 @@ const CASES = {
     expect("A front space in no folder gets the new space in the start folder", await footerGets("inbox"), [["space.new", { machine: "", folder: HOME }]]);
     host.spaces = [];
     expect("With no space at all, the footer makes one in the start folder", await footerGets("inbox"), [["space.new", { machine: "", folder: HOME }]]);
+
+    sharedState.set("space-folders", { "": { ...folders, folder_by_space: { s1: "f1" } } });
+    host.spaces = [{ id: "s1", name: "web", active: true, machine: null, tabs: [] }];
+    const first = await footerGets("inbox");
+    host.spaces = [{ id: "s1", name: "web", active: false, machine: null, tabs: [] }, { id: "s2", name: "web 2", active: true, machine: null, tabs: [] }];
+    const web = [["space.new", { machine: "", folder: `${HOME}/Projects/web` }]];
+    expect("A second press before the list opens files the first new space in its folder, so the next starts there too", [first, await footerGets("inbox")], [web, web]);
   },
 
   async "path-variables"() {
@@ -2469,7 +2478,7 @@ const CASES = {
 
     start({});
     sharedState.set("space-folders.new", { machine: null, id: "f2", before: ["s1"], until: Number.MAX_SAFE_INTEGER });
-    bar.adopt(host.spaces, 0);
+    (await import(FOLDERS + "rules.js")).adoptNew(host.spaces, 0);
     expect("A new space made in a folder is stored in folder_by_space", await stored(), { s2: "f2" });
 
     const { agentSession } = await import(FOLDERS + "sessions.js");

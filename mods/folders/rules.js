@@ -3,7 +3,8 @@
 import { notify, run } from "herdr";
 import { agentSession } from "./sessions.js";
 import { setting } from "./handoff.js";
-import { expand, fillVars, folders, isFolder, localId, panes, pathVars, setShared, spaces } from "./store.js";
+import { expand, fillVars, folders, isFolder, localId, panes, pathVars, saveFolders, setShared, shared, spaces } from "./store.js";
+import { forget } from "./archive.js";
 
 /** @typedef {import("./types.js").Folder} Folder */
 /** @typedef {import("herdr").SpaceInfo} Space */
@@ -152,7 +153,40 @@ async function startFolder(machine, id) {
   return { folder: (await expand(machine, start).catch(() => null)) ?? null, fix: `Fix New space start folder in Mod settings${machine ? `, or make ${start} on ${machine}` : ""}.` };
 }
 
-// Herdr names no id back, so the sidebar gives the first space that appears on that machine its place (see `adopt` in `sidebar.js`).
+// Files the space `restore` in `restore.js` or `newSpaceIn` below made once Herdr shows it: the first new space on that
+//  machine goes in the folder it was made for. Returns that space's id, also for one made in no folder. The Spaces list
+//  runs it on its timer, and the footer before a New space while the inbox hides the list, so a second press finds the
+//  first space filed.
+/**
+ * @param {Space[]} sp
+ * @param {number} now
+ * @returns {string | null}
+ */
+export function adoptNew(sp, now) {
+  // What `restore` in `restore.js` and `newSpaceIn` in `rules.js` leave for the space they make.
+  const want = /** @type {{ machine: string | null, id: string | null, before: string[], until: number, restored?: string,
+    tabs?: Record<string, unknown>[], own?: Partial<Record<"restores" | "colors" | "pins", string | null>> } | null} */ (shared("space-folders.new"));
+  if (!want) return null;
+  const before = new Set(want.before), fresh = sp.find((s) => !before.has(s.id) && (s.machine ?? null) === (want.machine ?? null));
+  if (fresh || now > want.until) setShared("space-folders.new", null);
+  if (!fresh) return null;
+
+  if (want.restored) forget(want.machine, want.restored);
+  for (const tab of want.tabs ?? []) run("tab.new", { ...tab, space: fresh.id, focus: false });
+
+  const spaceId = localId(fresh), inFolder = folders(want.machine).list.some((x) => x.id === want.id);
+  const own = /** @type {["restores" | "colors" | "pins", string][]} */ (Object.entries(want.own ?? {}).filter(([, value]) => value));
+  if (!inFolder && own.length === 0) return fresh.id;
+
+  saveFolders(want.machine, (data) => ({
+    ...data,
+    ...(inFolder && want.id ? { folder_by_space: { ...data.folder_by_space, [spaceId]: want.id } } : {}),
+    ...Object.fromEntries(own.map(([map, value]) => [map, { ...data[map], [spaceId]: value }])),
+  }));
+  return fresh.id;
+}
+
+// Herdr names no id back, so the sidebar gives the first space that appears on that machine its place (see `adoptNew` above).
 /**
  * @param {string | null} machine
  * @param {string | null} id
