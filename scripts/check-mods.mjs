@@ -2179,6 +2179,18 @@ const CASES = {
       return actions.splice(0).length;
     };
     expect("A drag dropped back on its own row focuses nothing, while a click that barely moves focuses the agent", [pressAndRelease(70), pressAndRelease(13)], [0, 1]);
+    // An activation with no press, as from a screen reader, focuses even after a drag, released on its row or off it.
+    const activate = () => {
+      gpui.byId(list.draw(cx), "ag-t1").handlers.on_click({}, cx);
+      return actions.splice(0).length;
+    };
+    const releasedOff = () => {
+      gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({ position: { x: 20, y: 10 } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 20, y: 400 } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ position: { x: 20, y: 400 } }, cx);
+      return actions.splice(0).length;
+    };
+    expect("An activation with no press focuses the agent after a drag ends on its own row or off it", [pressAndRelease(70), activate(), releasedOff(), activate()], [0, 1, 0, 1]);
 
     // A press goes from the element under the pointer out to the list, until a handler stops it.
     /**

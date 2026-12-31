@@ -577,8 +577,13 @@ export default class Agents extends View {
           cx.notify();
         })
         // agent.focus, not pane.focus: in tabs it focuses the pane, and it picks what the agent view shows.
-        // A press that moved, as in a drag dropped back on its own row, is no click.
-        .on_click(() => { if (!this.press?.moved) run("agent.focus", { terminal: a.address }); })
+        // A press that moved, as in a drag dropped back on its own row, is no click; the click ends the press,
+        //  so a later activation with no press, as from a screen reader, still focuses.
+        .on_click(() => {
+          const moved = this.press?.moved;
+          this.press = null;
+          if (!moved) run("agent.focus", { terminal: a.address });
+        })
         .child(h_flex().id(`agent-fold-${a.address}`).size(18).flex_none().items_center().justify_center()
           .when(subs.length > 0, el => el.accessibility_label(this.isFolded(a.address) ? "Expand sub-agents" : "Collapse sub-agents").on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => {
             cx.stop_propagation();
@@ -687,7 +692,9 @@ export default class Agents extends View {
         //  as Herdr's own tab strip does.
         .on_window_mouse_move((e, cx) => {
           const press = this.press;
-          if (press && !press.moved && e.pressed_button === "left" && e.position && press.at) press.moved = Math.hypot(e.position.x - press.at.x, e.position.y - press.at.y) > 6;
+          // A move without the button means a press released off its row is over.
+          if (e.pressed_button !== "left") this.press = null;
+          else if (press && !press.moved && e.position && press.at) press.moved = Math.hypot(e.position.x - press.at.x, e.position.y - press.at.y) > 6;
           if (!this.dragPin || e.pressed_button === "left") return;
 
           this.endPinDrag();
