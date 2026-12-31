@@ -1874,7 +1874,7 @@ const CASES = {
     const shown = () => {
       const root = dialog.view(t);
       const box = update.view(t);
-      return [gpui.text(gpui.byId(root, "settings-version-status")), Boolean(gpui.byId(root, "settings-update")), Boolean(gpui.byId(box, "update-install")), gpui.text(box).includes("Downloading")];
+      return [gpui.text(gpui.byId(root, "settings-version-status")), Boolean(gpui.byId(root, "settings-update")), Boolean(gpui.byId(box, "update-install")), gpui.text(gpui.byId(box, "update-status"))];
     };
     const during = [[...installed], notified.map((/** @type {any} */ toast) => toast.title), ...shown()];
     sharedState.set(STATE, { ...sharedState.get(STATE), installStarted: Date.now() - 2 * 60000 });
@@ -1884,6 +1884,8 @@ const CASES = {
     click(stale, "update-install");
     await tick();
     const older = `${Number(VERSION.split(".")[0])}.98.0`;
+    const DOWNLOADING = "Downloading the release and running its just deploy…";
+    const READY = "Update downloads the release and runs its just deploy, which needs curl, tar, just and jq.";
     sharedState.set(STATE, { ...sharedState.get(STATE), installing: older, installStarted: Date.now(), notified: 0 });
     const toasts = notified.length;
     await checkUpdate({ now: true });
@@ -1892,8 +1894,8 @@ const CASES = {
     await tick();
     expect("While an install runs, Mod settings says so with no Update to, no is-out toast, and the update dialog starts no second one",
       [during, after, installed],
-      [[[latest], [`Updating herdr-kai to ${latest}`], `Installing ${latest}…`, false, false, true], [`${latest} is out. Checked just now.`, true, true, false], [latest]]);
-    expect("An install of an older release holds back a newer one the same way", [...olderShown, installed], [0, `Installing ${older}…`, false, false, true, [latest]]);
+      [[[latest], [`Updating herdr-kai to ${latest}`], `Installing ${latest}…`, false, false, DOWNLOADING], [`${latest} is out. Checked just now.`, true, true, READY], [latest]]);
+    expect("An install of an older release holds back a newer one the same way", [...olderShown, installed], [0, `Installing ${older}…`, false, false, `Installing ${older} first. Update to ${latest} once it is done.`, [latest]]);
   },
 
   async "agents-list-clicks"() {

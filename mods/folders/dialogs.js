@@ -745,7 +745,7 @@ export class UpdateDialog {
     if (!found) return div();
 
     // An install of any release another copy of the mod runs holds this one back: two deploys into one folder would race.
-    const { button } = dialogParts(t), prompt = updatePrompt(found), busy = this.installing || Boolean(installing());
+    const { button } = dialogParts(t), prompt = updatePrompt(found), running = installing(), busy = this.installing || Boolean(running);
     /** @param {Context} cx */
     const copy = (cx) => { cx.write_to_clipboard(prompt); };
     /**
@@ -776,7 +776,9 @@ export class UpdateDialog {
     return v_flex().id("update").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
       .on_key_down((e) => { if (e.key === "escape") closeOverlay(overlay); })
       .child(div().text_size(15).font_semibold().child(`Update herdr-kai to ${found.latest}`))
-      .child(div().text_size(12.5).text_color(t.muted).child(busy
+      .child(div().id("update-status").text_size(12.5).text_color(t.muted).child(running && running !== found.latest
+        ? `Installing ${running} first. Update to ${found.latest} once it is done.`
+        : busy
         ? "Downloading the release and running its just deploy…"
         : "Update downloads the release and runs its just deploy, which needs curl, tar, just and jq."))
       .when(Boolean(this.failure), (el) => el.child(v_flex().gap(4)

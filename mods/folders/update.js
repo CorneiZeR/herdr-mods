@@ -93,8 +93,8 @@ async function ask(toast, auto) {
   setShared(UPDATE, { latest, url: release.html_url ?? REPO });
   // A new major release may drop something people rely on, so it waits for a click. So does one still marked
   //  `installing`: its install runs in another copy of this mod, was cut short, or ended without bringing it, and
-  //  starting it again would race the first or reload forever.
-  const installable = parts(latest)[0] === parts(VERSION)[0] && memo().failedInstall !== latest && memo().installing !== latest;
+  //  starting it again would race the first or reload forever. An install of an older release under way holds it back too.
+  const installable = parts(latest)[0] === parts(VERSION)[0] && memo().failedInstall !== latest && memo().installing !== latest && !installing();
   if (auto && installable) return latest;
   if (!toast || since("notified") < NOTIFY_MS || installing()) return null;
 

@@ -537,6 +537,11 @@ sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), installing: 
 await checkUpdate({ start: true });
 expect("Update install at start, an older install cut short: the next release still installs", installed, [MINOR]);
 
+await startWith({ update_install: "start" });
+sharedState.set(STATE, { checked: Date.now(), notified: Date.now(), installing: `${MAJOR}.98.0`, installStarted: Date.now() });
+await checkUpdate({ start: true });
+expect("Update install at start, an older release still installing: the next one waits", [installed, notified], [[], []]);
+
 // A finished install reloads the mod, and the reload never settles the old copy's pending work: the check is stamped before that.
 await startWith({ update_install: "start" });
 const settled = hooks.exec;
