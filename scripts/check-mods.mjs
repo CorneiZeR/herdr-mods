@@ -2137,6 +2137,13 @@ const CASES = {
     const timer = gpui.context();
     bar.checkNew(timer);
     expect("The list's timer shares a new worktree's checkout while the list is not drawn, and still redraws the list for it", [sharedState.get("space-folders.checkouts"), timer.notified > 0], [{ w1: "s1", w2: "s1" }, true]);
+    // A worktree listed before its git came in (the list's wait ran out) becomes one a pass later, with no new space.
+    host.spaces = [...host.spaces, space("w4")];
+    bar.shown.add("w4");
+    bar.checkNew(gpui.context());
+    bar.repos.git['[null,"/w/w4"]'] = { name: "r", branch: "d", ahead: 0, behind: 0, repo, linked: true };
+    bar.checkNew(gpui.context());
+    expect("and shares a worktree's checkout once its git comes in, with no new space", sharedState.get("space-folders.checkouts"), { w1: "s1", w2: "s1", w4: "s1" });
 
     /** @param {string} address @param {string} space */
     const agent = (address, space) => ({ address, space, space_name: space, status: "idle", app: "claude-code", tab: `c-${address}`, seq: 1 });
