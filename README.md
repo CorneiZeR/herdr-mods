@@ -119,7 +119,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - Each row: what the agent is on (its tab name, a telling title, else the program), its space when the section does not say it, the machine for a remote agent, the time in its state, and a state mark: a spinner, a `!` badge, a dot or a ring.
 - For a Claude Code agent the list reads its footer every 5 seconds and shows what still runs behind it (`1 shell, 2 monitors`) and each running workflow with its steps done (`review-round 2/5`).
 - Sub-agents sit under their parent with tree lines; the parent's fold arrow hides them and shows their count. A parent reads blocked if any sub-agent is.
-- Hover a row to pin it. Pinned agents go into a Pinned group on top, the same pins the inbox uses.
+- Hover a row to pin it. Pinned agents go into a Pinned group on top, the same pins the inbox uses. Drag a pinned row onto another to change their order; the inbox follows it.
 - Right-click a row for Waiting for a reply and Pin. An agent waiting on someone else, a client's answer say, goes into a Waiting group at the bottom, folded at first, whatever the sort, and its time counts from when you marked it. A sub-agent of a waiting agent that needs you still shows a `!` on the folded Waiting group. Waiting wins over a pin. Once the agent works again, after you pass it the answer, the mark goes by itself, and so it does when the agent quits and its terminal is left at the shell for 2 seconds, so the next agent started there is not waiting. After Herdr restarts, a chat brought back into its terminal keeps its mark. Pick Waiting for a reply again to clear it by hand.
 - Click a row to focus the agent.
 - A finish alert (toast and sound) waits 3 seconds (Finished agent wait in [Mod settings](#settings)) and is dropped if by then the agent works again, you looked at it, or, for Claude Code, its footer shows a shell, a monitor or a workflow still running: Claude Code often finishes a turn and starts the next at once. Finished agent toast in Mod settings can show the toast only while Herdr is in the background, or never; the sound always plays. Needs the Herdr version under Requirements.
@@ -150,7 +150,8 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - When a newer one is out, a toast at the bottom right says so, at most once a day. Click it for the update dialog.
 - Update downloads that release into a cache directory (its path is under [Configuration](#configuration)) and runs its `just deploy`; it needs `curl` and `tar` besides the [requirements](#requirements). A toast says when the new version is running.
 - If that fails, or with Use an agent, the dialog shows a prompt to give an agent in a new space, with Copy and open a new space.
-- `herdr-app do folders.check-updates` checks at once, even when Update check is off.
+- The Updates section of [Mod settings](#settings) shows the installed version and what the last check found: up to date, a newer release, or why the last check failed. Check now looks at once, with no toast, even when Update check is off, and Update to … opens the update dialog when a newer release is out.
+- `herdr-app do folders.check-updates` checks at once, even when Update check is off, but starts no second check while one runs.
 
 </details>
 
@@ -213,7 +214,7 @@ Git on spaces (`acme-web` is on `login-page` with 2 commits to push, `blog` is 1
 Deleting a folder, archived space or agent set to `ask`, and the Updates section:
 
 <img src="docs/features/folder-delete.png" width="400" alt="The question Delete the folder personal?, saying its spaces go where the other folders' rules put them and its archived spaces stay, in no folder, with Keep the folder and a red Delete folder">
-<img src="docs/features/settings-updates.png" width="400" alt="Mod settings at its Updates section: Update check with 6 hours, Daily, Off and a field for any number of hours">
+<img src="docs/features/settings-updates.png" width="400" alt="Mod settings at its Updates section: Update check with 6 hours, Daily, Off and a field for any number of hours, then the installed version, what the last check found and Check now">
 
 ### Folder rules
 
