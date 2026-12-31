@@ -170,6 +170,8 @@ export function adoptNew(sp, now) {
   const before = new Set(want.before), fresh = sp.find((s) => !before.has(s.id) && (s.machine ?? null) === (want.machine ?? null));
   if (fresh || now > want.until) setShared("space-folders.new", null);
   if (!fresh) return null;
+  // The footer adopts too while the inbox shows, so the list learns that space was made by a press, not from the front one.
+  setShared("space-folders.made", fresh.id);
 
   if (want.restored) forget(want.machine, want.restored);
   for (const tab of want.tabs ?? []) run("tab.new", { ...tab, space: fresh.id, focus: false });

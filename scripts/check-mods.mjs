@@ -2484,6 +2484,16 @@ const CASES = {
     (await import(FOLDERS + "rules.js")).adoptNew(host.spaces, 0);
     expect("A new space made in a folder is stored in folder_by_space", await stored(), { s2: "f2" });
 
+    start({});
+    sharedState.set("space-folders.new", { machine: null, id: null, before: ["s1"], until: Number.MAX_SAFE_INTEGER });
+    host.spaces = [{ ...host.spaces[0], active: false }, { ...host.spaces[1], active: true }];
+    Object.assign(bar, { known: new Set(["s1"]), front: { id: "s1", machine: null, folder: "f1", near: null }, coming: {} });
+    (await import(FOLDERS + "rules.js")).adoptNew(host.spaces, 0);
+    actions.splice(0);
+    // The list's next check, which finds the record already taken by the footer.
+    bar.join(host.spaces, 0, null);
+    expect("A space made outside folders that the footer filed before the list saw it stays outside folders", [await stored(), actions.filter((a) => a[0] === "space.move")], [{}, []]);
+
     const { agentSession } = await import(FOLDERS + "sessions.js");
     const chats = [{ id: "ses-1", directory: "/w", title: "fix bug" }, { id: "ses-2", directory: "/w", title: "other" }];
     hooks.exec = (command, args) => (command === "sh" && args[1].startsWith("pid=$1") ? { code: 0, stdout: "6\n-\n", stderr: "" } : { code: 0, stdout: JSON.stringify(chats), stderr: "" });

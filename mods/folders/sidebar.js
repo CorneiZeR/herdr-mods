@@ -490,7 +490,7 @@ export class Sidebar {
     const fresh = sp.filter((s) => !this.known.has(s.id));
     for (const s of fresh) {
       this.known.add(s.id);
-      if (fresh.length === 1 && s.id !== made && this.front) this.coming[s.id] = { at: now, from: this.front };
+      if (fresh.length === 1 && s.id !== made && s.id !== shared("space-folders.made") && this.front) this.coming[s.id] = { at: now, from: this.front };
     }
     for (const [id, c] of Object.entries(this.coming)) if (now - c.at > 3000) delete this.coming[id];
     const front = sp.find((s) => s.active), c = front && this.coming[front.id];
