@@ -3435,6 +3435,9 @@ const CASES = {
     sharedState.set("agents.sort.inner", "priority");
     const mark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
     expect("Under Priority the check mark is dim too", mark?.props.text_color, "theme.dim");
+    sharedState.set("agents.sort", "recent");
+    const recentMark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
+    expect("Under Recent activity the switch is dim and does nothing too, since it has no groups to order inside", [row().props.text_color, Boolean(row().handlers.on_click), row().props.accessibility_label, recentMark?.props.text_color], ["theme.dim", false, "Priority inside groups: on, unavailable while sorting by Recent activity", "theme.dim"]);
   },
 };
 

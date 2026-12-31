@@ -341,6 +341,7 @@ export default class Agents extends View {
   /** @param {Theme} t */
   sortMenu(t) {
     const on = sortOf().id;
+    const flat = on === "priority" || on === "recent";
     return v_flex()
       .w_full()
       .p(4)
@@ -363,7 +364,7 @@ export default class Agents extends View {
         .child(svg(iconOf(s)).size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().child(s.label))
         .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))))
-      // A switch, not a sort: it stays open, and the priority view has nothing to order inside its sections.
+      // A switch, not a sort: it stays open, and the priority and recent views have no groups to order inside.
       .child(div().mx(8).my(4).h(1).bg(t.border))
       .child(h_flex()
         .id("sort-inner")
@@ -372,12 +373,12 @@ export default class Agents extends View {
         .gap(8)
         .rounded(8)
         .items_center()
-        .role("check_box").accessibility_label(`Priority inside groups: ${innerPriority() ? "on" : "off"}${on === "priority" ? ", unavailable while sorting by Priority" : ""}`)
-        .text_color(on === "priority" ? t.dim : t.foreground)
-        .when(on !== "priority", el => el.hover(s => s.bg(t.hover)).on_click(() => setShared("agents.sort.inner", innerPriority() ? null : "priority")))
+        .role("check_box").accessibility_label(`Priority inside groups: ${innerPriority() ? "on" : "off"}${flat ? `, unavailable while sorting by ${sortOf().label}` : ""}`)
+        .text_color(flat ? t.dim : t.foreground)
+        .when(!flat, el => el.hover(s => s.bg(t.hover)).on_click(() => setShared("agents.sort.inner", innerPriority() ? null : "priority")))
         .child(svg("mods/workspace-chrome/clock.svg").size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().child("Priority inside groups"))
-        .when(innerPriority(), (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(on === "priority" ? t.dim : t.foreground))));
+        .when(innerPriority(), (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(flat ? t.dim : t.foreground))));
   }
 
   // One group per folder, the one the Spaces list draws each agent's space in. A folder's agents sit in several
