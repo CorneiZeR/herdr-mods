@@ -2594,8 +2594,8 @@ const CASES = {
     host.window = { buttons: true };
     const eye = new Privacy().render(cx);
     const order = [...gpui.walk(eye)].map((el) => el.props?.id).filter((id) => ids(eye).includes(id));
-    expect("With window buttons the eye draws Minimize, Maximize and Close after itself and widens its block to hold them", [order, actions.splice(0)], [
-      ["privacy-eye", "minimize", "maximize", "close-window"], [["layout.resize", { id: "privacy", px: 124 }]],
+    expect("With window buttons the eye draws Minimize, Maximize and Close after itself, 4px apart as the width counts, and widens its block to hold them", [order, eye.props.gap, actions.splice(0)], [
+      ["privacy-eye", "minimize", "maximize", "close-window"], 4, [["layout.resize", { id: "privacy", px: 124 }]],
     ]);
     block.size.px = 124;
     new Privacy().render(cx);
