@@ -2425,7 +2425,8 @@ const CASES = {
       /^Can't pull •{4,10}$/.test(toastTitle("Can't pull acme-api")), /^•{4,10}: no command for claude$/.test(toastTitle("acme-api: no command for claude")),
       /^•{4,10} needs you$/.test(toastTitle("Draft the release post needs you")), /^•{4,10}$/.test(toastTitle("acme-api")),
       /^Can't restore •{4,10}$/.test(toastTitle("Can't restore acme-api")), /^Pulled •{4,10}$/.test(toastTitle("Pulled acme-api")), /^•{4,10} finished$/.test(toastTitle("acme-api finished")),
-    ], [true, true, true, true, true, true, true]);
+      /^•{4,10}: no command for claude$/.test(toastTitle("Review: no command for secret-project: no command for claude")), /^•{4,10} needs you$/.test(toastTitle("fix: no command for secret needs you")),
+    ], [true, true, true, true, true, true, true, true, true]);
     host.props = { overlay: "o", level: "warning", title: "Done", body: "Draft the release post" };
     const tips = [...gpui.walk(new Toast().draw(gpui.context()))].map((el) => el.props?.tooltip).filter(Boolean);
     expect("A toast body's tooltip is masked too", [tips.length > 0, tips.some((tip) => secret.test(tip))], [true, false]);

@@ -23,8 +23,8 @@ const fromHerdrFinish = (note) => !note.held && note.level === "info" && note.ac
 //  `Pulled <space>`, `Can't pull <space>`, `Can't restore <space>` and `<space>: no command for <agents>`. Privacy mode
 //  masks the name and keeps the words, so an error still says what went wrong; any other title may hold a name
 //  (an agent's own notification), so it is masked whole.
-//  Each pattern is the words before the name, the name, and the words after it.
-const NAMED = [/^(Pulled |Can't pull |Can't restore )(.+)()$/, /^()(.+?)( finished| needs you|: no command for .+)$/];
+//  Each pattern is the words before the name, the name, and the words after it; the name ends at the last such words, so a name holding them stays masked whole.
+const NAMED = [/^(Pulled |Can't pull |Can't restore )(.+)()$/, /^()(.+)( finished| needs you|: no command for .+)$/];
 /** @param {string | undefined} title */
 const maskTitle = (title) => {
   for (const pattern of NAMED) {
