@@ -1800,6 +1800,19 @@ const CASES = {
     field.emit("blur", cx);
     await cx.settle();
     expect("Mod settings saves a typed start folder and refuses a blank one with a note", [typed, json(SETTINGS).space_start, dialog.settingProblems.space_start], ["~/code", "~/code", "A folder, such as ~ or ~/code."]);
+    const notes = [];
+    for (const bad of ["{PROJECT_DIR}/web", "my code", "~/code*", "~/{PROJECTS_DIR}"]) {
+      field.type(bad, cx);
+      field.emit("blur", cx);
+      await cx.settle();
+      notes.push([json(SETTINGS).space_start, dialog.settingProblems.space_start]);
+    }
+    expect("A start folder with an unknown variable, no ~ or / at its start, a * or a variable past its start is refused with a note, and nothing is saved", notes, [
+      ["~/code", "{PROJECT_DIR} is not a path variable: add it in Mod settings, Path variables."],
+      ["~/code", "Start the folder with ~, / and a name, or a path variable, with no * or stray brace, e.g. ~/code."],
+      ["~/code", "Start the folder with ~, / and a name, or a path variable, with no * or stray brace, e.g. ~/code."],
+      ["~/code", "Use a variable only at the start of the folder, e.g. {CODE}/web."],
+    ]);
   },
 
   async "new-space-inbox"() {

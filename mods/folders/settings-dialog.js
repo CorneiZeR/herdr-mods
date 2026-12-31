@@ -145,6 +145,15 @@ const TYPING_PAUSE = 500;
 // An agent change the file as read just before the write does not allow; its message is shown in the form.
 class Refused extends Error {}
 
+// Why `folder` cannot be a start folder of this computer's, as a path variable's folder is held to; `null` when it can be.
+/** @param {string} folder */
+function folderShape(folder) {
+  const start = new RegExp(`^(~(?=/|$)|/(?!$)|\\{${NAME}\\}(?=/|$))`);
+  if (!start.test(folder) || /[*]/.test(folder) || /[{}]/.test(folder.replace(new RegExp(`\\{${NAME}\\}`, "g"), ""))) return "Start the folder with ~, / and a name, or a path variable, with no * or stray brace, e.g. ~/code.";
+  if (folder.indexOf("{", 1) !== -1) return "Use a variable only at the start of the folder, e.g. {CODE}/web.";
+  return unknownVar(folder, null);
+}
+
 // What a delete question showed of a variable: its folder as written and the folders and variables that use it.
 /** @typedef {{ value: unknown, users: string[] }} Asked */
 /**
@@ -312,6 +321,13 @@ export class SettingsDialog {
   saveSetting(spec, value, cx, typing = false) {
     if (!settingTakes(spec, value)) {
       this.settingProblems[spec.key] = spec.text ? "A folder, such as ~ or ~/code." : `A whole or decimal number of ${unitName[spec.unit ?? ""]}, ${spec.min} or more.`;
+      cx.notify();
+      return;
+    }
+    // The one start folder serves every machine, so its form and variables are checked here and whether it exists only by New space's toast.
+    const shape = spec.text ? folderShape(String(value).trim()) : null;
+    if (shape) {
+      this.settingProblems[spec.key] = shape;
       cx.notify();
       return;
     }
