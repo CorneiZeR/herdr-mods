@@ -744,8 +744,8 @@ export class UpdateDialog {
     const { overlay } = this.update, found = /** @type {{ latest: string, url: string } | null} */ (shared(UPDATE));
     if (!found) return div();
 
-    // An install another copy of the mod runs, started by itself or from another update dialog, counts as this one's.
-    const { button } = dialogParts(t), prompt = updatePrompt(found), busy = this.installing || installing() === found.latest;
+    // An install of any release another copy of the mod runs holds this one back: two deploys into one folder would race.
+    const { button } = dialogParts(t), prompt = updatePrompt(found), busy = this.installing || Boolean(installing());
     /** @param {Context} cx */
     const copy = (cx) => { cx.write_to_clipboard(prompt); };
     /**
@@ -753,7 +753,7 @@ export class UpdateDialog {
      * @param {Context} cx
      */
     const update = (_e, cx) => {
-      if (installing() === found.latest) { cx.notify(); return; }
+      if (installing()) { cx.notify(); return; }
       this.installing = true;
       this.failure = null;
       cx.notify();

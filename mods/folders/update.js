@@ -96,7 +96,7 @@ async function ask(toast, auto) {
   //  starting it again would race the first or reload forever.
   const installable = parts(latest)[0] === parts(VERSION)[0] && memo().failedInstall !== latest && memo().installing !== latest;
   if (auto && installable) return latest;
-  if (!toast || since("notified") < NOTIFY_MS || installing() === latest) return null;
+  if (!toast || since("notified") < NOTIFY_MS || installing()) return null;
 
   remember({ notified: Date.now() });
   notify({ title: `herdr-kai ${latest} is out`, body: `This is ${VERSION}. Click to update.`, level: "info", action: { name: "folders.update" } });
