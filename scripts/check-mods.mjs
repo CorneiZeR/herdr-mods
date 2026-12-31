@@ -1817,26 +1817,30 @@ const CASES = {
   },
 
   async "new-space-inbox"() {
-    sharedState.set("space-folders", { "": { version: 4, list: [{ id: "f1", name: "work", folded: false, path: "~/Projects/web" }], folder_by_space: { s1: "f1" }, archive: [], path_vars: {} } });
+    sharedState.set("space-folders", { "": { version: 4, list: [{ id: "f1", name: "work", folded: false, path: "~/Projects/web" }, { id: "f2", name: "api", folded: false, path: "~/Projects/api" }], folder_by_space: { s1: "f1" }, archive: [], path_vars: {} } });
     host.spaces = [{ id: "s1", name: "web", active: true, machine: null, tabs: [] }];
     host.panes = [];
     hooks.exec = (command, args) => {
       if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
-      if (command === "test") return { code: args[1] === `${HOME}/Projects/web` ? 0 : 1, stdout: "", stderr: "" };
+      if (command === "test") return { code: [`${HOME}/Projects/web`, `${HOME}/Projects/api`].includes(args[1]) ? 0 : 1, stdout: "", stderr: "" };
       return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
     };
     const { default: Spaces } = await import(FOLDERS + "main.js");
     host.props = { footer: true };
-    /** @param {string} shown */
-    const footerGets = async (shown) => {
+    /** @param {string} shown @param {string} command */
+    const footerGets = async (shown, command = "folders.new") => {
       host.layout = { id: "root", children: [{ id: "sidebar-lists", active: shown }] };
-      host.commands.push("folders.new");
+      host.commands.push(command);
       new Spaces().init({}, gpui.context());
       await tick();
       return actions.splice(0);
     };
     expect("With the Spaces list shown, the footer leaves New space to it", await footerGets("lists"), []);
     expect("With the inbox shown, the footer makes the new space in the front space's folder", await footerGets("inbox"), [["space.new", { machine: "", folder: `${HOME}/Projects/web` }]]);
+    expect("and leaves the folders mod's other commands to the Spaces list", await footerGets("inbox", "folders.next"), []);
+    sharedState.set("space-folders.drawn", { s1: "f2" });
+    expect("A front space the list draws in another folder than its own, as a worktree under its checkout's, gets the new space in the folder it is drawn in",
+      await footerGets("inbox"), [["space.new", { machine: "", folder: `${HOME}/Projects/api` }]]);
   },
 
   async "path-variables"() {
@@ -2099,6 +2103,8 @@ const CASES = {
     bar.view(t);
     expect("The Spaces list shares its folders in drawn order, a housed machine's inside the folder taking it in, and each space's folder, a folded worktree's included",
       sharedState.get("space.folders"), { order: ["work", "lab", "home", "dock"], of: { s1: "work", w1: "work", s2: "home", s3: "", "vm/r1": "lab", "box/r1": "dock" } });
+    expect("and, for the footer, the id of the folder each space is drawn in on its own machine", sharedState.get("space-folders.drawn"),
+      { s1: "f1", w1: "f1", s2: "f2", s3: null, "vm/r1": "v1", "box/r1": "b1" });
     const written = sharedState.get("space.folders");
     bar.view(t);
     expect("An unchanged list is not shared again", sharedState.get("space.folders") === written, true);
