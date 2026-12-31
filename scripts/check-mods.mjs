@@ -2168,6 +2168,18 @@ const CASES = {
     gpui.byId(list.draw(cx), "ag-list").handlers.on_mouse_down_out({}, cx);
     expect("A press outside the list ends a drag whose release fell outside", [list.dragPin, sharedState.get("agents.pins")], [null, ["t2", "t1", "t3"]]);
 
+    actions.splice(0);
+    /** @param {number} y */
+    const pressAndRelease = (y) => {
+      gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({ position: { x: 20, y: 10 } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 20, y } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 20, y: 10 } }, cx);
+      gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_up:left"]({}, cx);
+      gpui.byId(list.draw(cx), "ag-t1").handlers.on_click({}, cx);
+      return actions.splice(0).length;
+    };
+    expect("A drag dropped back on its own row focuses nothing, while a click that barely moves focuses the agent", [pressAndRelease(70), pressAndRelease(13)], [0, 1]);
+
     // A press goes from the element under the pointer out to the list, until a handler stops it.
     /**
      * @param {any} root

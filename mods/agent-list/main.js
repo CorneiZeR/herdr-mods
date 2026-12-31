@@ -90,6 +90,9 @@ export default class Agents extends View {
     this.dragPin = null;
     /** @type {string | null} */
     this.overPin = null;
+    // Where the last press on a row started, and whether it then moved more than 6px, as the inbox's drag counts it.
+    /** @type {{ at: { x: number, y: number } | undefined, moved: boolean } | null} */
+    this.press = null;
     if (props()?.sortMenu) return;
     /** @type {Record<string, string>} */
     this.background = {};
@@ -554,10 +557,12 @@ export default class Agents extends View {
         .when(Boolean(aimed), (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
           .when(down, (line) => line.bottom(0)).when(!down, (line) => line.top(0))))
         // Pinned rows drag to reorder the Pinned group; any other row is no place to drop one.
-        .when(isPinned, (el) => el.on_mouse_down("left", () => {
+        .on_mouse_down("left", (e) => {
+          this.press = { at: e.position, moved: false };
+          if (!isPinned) return;
           this.dragPin = a.address;
           this.overPin = a.address;
-        }))
+        })
         .on_mouse_move((_e, cx) => {
           const over = isPinned ? a.address : null;
           if (this.dragPin && this.overPin !== over) {
@@ -572,7 +577,8 @@ export default class Agents extends View {
           cx.notify();
         })
         // agent.focus, not pane.focus: in tabs it focuses the pane, and it picks what the agent view shows.
-        .on_click(() => run("agent.focus", { terminal: a.address }))
+        // A press that moved, as in a drag dropped back on its own row, is no click.
+        .on_click(() => { if (!this.press?.moved) run("agent.focus", { terminal: a.address }); })
         .child(h_flex().id(`agent-fold-${a.address}`).size(18).flex_none().items_center().justify_center()
           .when(subs.length > 0, el => el.accessibility_label(this.isFolded(a.address) ? "Expand sub-agents" : "Collapse sub-agents").on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click((_e, cx) => {
             cx.stop_propagation();
@@ -680,6 +686,8 @@ export default class Agents extends View {
         // A release outside the list reaches no handler here, so the next move without the button ends the drag,
         //  as Herdr's own tab strip does.
         .on_window_mouse_move((e, cx) => {
+          const press = this.press;
+          if (press && !press.moved && e.pressed_button === "left" && e.position && press.at) press.moved = Math.hypot(e.position.x - press.at.x, e.position.y - press.at.y) > 6;
           if (!this.dragPin || e.pressed_button === "left") return;
 
           this.endPinDrag();
