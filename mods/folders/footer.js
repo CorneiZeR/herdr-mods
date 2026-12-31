@@ -25,7 +25,7 @@ function find(node, id) {
 
 // Herdr hands `folders.new` only to the copies of this mod on screen, and with the inbox shown the Spaces list is not one,
 //  so the footer, always shown under both, makes the space in the front space's folder then, worked out at the press as
-//  the list does: a worktree's is its checkout's, the checkout being the one the list last drew it under.
+//  the list does: a worktree's is its checkout's, the checkout being the one the list orders it under.
 /** @param {import("gpui-kit").AsyncContext} cx */
 export function newSpaceWhileInbox(cx) {
   cx.spawn(async () => {

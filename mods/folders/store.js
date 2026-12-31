@@ -304,7 +304,7 @@ export async function isFolder(machine, folder) {
 }
 
 export const JOB = "folders.job";
-// Each worktree's checkout space as the Spaces list last drew it, for the footer's New space.
+// Each worktree's checkout space in the Spaces list's order, drawn or not, for the footer's New space.
 export const CHECKOUTS = "space-folders.checkouts";
 
 // Hands a menu's action to the sidebar (see `job` in `sidebar.js`).
