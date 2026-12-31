@@ -9,7 +9,7 @@ import { agents, terminals, panes, spaces, focused, run, hc, notify, theme, shar
 import { namer } from "./name.js";
 import { MARK } from "./colors.js";
 import { inside } from "./hover.js";
-import { animatePrivacy, mask, maskInitial } from "./privacy.js";
+import { animatePrivacy, hidden, mask, maskInitial } from "./privacy.js";
 import { kidStatus, descendants, ownStatus, subAgents, treeStatus } from "./tree.js";
 
 /** @typedef {import("gpui-kit").Context} Context */
@@ -775,7 +775,7 @@ export default class Inbox extends View {
     const top = h_flex().id("inbox-top").h(32).pl(8).pr(10).gap(2).flex_none().items_center()
       .child(h_flex().id("inbox-search").flex_1().h(26).px(10).gap(8).items_center().rounded(6)
         .text_color(lit("inbox-search", t.dim)).hover((s) => s.bg(t.hover)).on_hover(glow("inbox-search")).when(this.hot === "inbox-search", unlit("inbox-search"))
-        .role("button").accessibility_label("Search").on_click(() => run("mod.open", { name: "picker" }))
+        .role("button").accessibility_label("Search").on_click(() => (hidden() ? null : run("mod.open", { name: "picker" })))
         .child(svg("mods/workspace-chrome/search.svg").size(14).flex_none().text_color(lit("inbox-search", t.dim)))
         .child(div().child("Search")))
       .child(filter)

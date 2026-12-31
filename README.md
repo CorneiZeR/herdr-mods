@@ -150,6 +150,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - The terminal gives way to a Privacy mode screen with the agents' counts by status and Show everything. Nothing stops: terminals and agents run on.
 - Turning it on, a sweep covers each name with cipher glyphs, then they are retyped as dots. Turning it off, the dots grow back into glyphs and a sweep uncovers the letters, in place in the tab bar and pane headers too.
 - Hold the eye to peek: names and the terminal show while it is held.
+- Search in the inbox does nothing while names are hidden, since Herdr's own picker would list them. An Edit dialog shows the name it edits, and Herdr's picker opened by its own key lists every name.
 - It stays on across restarts.
 - Keys still reach the focused terminal under the cover.
 

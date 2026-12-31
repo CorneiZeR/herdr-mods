@@ -466,3 +466,12 @@ test("privacy mode masks every card's name, space and avatar letter, and keeps i
   f.render();
   assert.ok(texts(f.tree).some((s) => /Agent-A/.test(s)));
 });
+
+test("Search opens nothing while names are hidden, since Herdr's picker would list them", () => {
+  const f = fixture(); f.add("A");
+  const shared = f.env.shared;
+  f.env.shared = (k) => k === "privacy" ? { on: true, at: 0 } : shared(k);
+  f.render();
+  f.event("inbox-search", "on_click");
+  assert.deepEqual(f.calls.filter(([name]) => name === "mod.open"), []);
+});
