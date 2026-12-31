@@ -596,6 +596,8 @@ const CASES = {
     const mix = async (working) => arcs(gpui.byId((await agentList([agent(0, "blocked"), agent(1, "done"), agent(2, "idle"), ...Array.from({ length: working }, (_, i) => agent(i + 3, "working"))])).root, "ag-stats")).map(([, sweep]) => sweep);
     expect("Sections over a tenth of the ring take their share by count, less the gaps", await mix(5), [35, 35, 215, 35]);
     expect("Sections under a tenth take a tenth, and the rest go to the others", await mix(96), [26, 26, 242, 26]);
+    const lifted = arcs(gpui.byId((await agentList([agent(0, "blocked"), ...Array.from({ length: 10 }, (_, i) => agent(i + 1, "done")), ...Array.from({ length: 89 }, (_, i) => agent(i + 11, "working"))])).root, "ag-stats")).map(([, sweep]) => sweep);
+    expect("A section a lift pushed under a tenth is lifted too, never drawn smaller than a lifted one", lifted, [26, 26, 278]);
     const whole = [...gpui.walk((await agentList([agent(0, "working")])).root)].filter((el) => el.kind === "path");
     expect("One section draws a whole ring as two half arcs", whole.map((el) => el.props.path.arcs.length), [2]);
     click(root, "ag-stats");
