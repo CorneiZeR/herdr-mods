@@ -2369,6 +2369,10 @@ const CASES = {
     const bar = new TabBar();
     bar.init({}, gpui.context());
     hides("The tab bar", bar.render(gpui.context()), ["!"]);
+    host.layout = { id: "root", children: [{ id: "view", active: "main" }] };
+    const noEye = bar.render(gpui.context()).props.pr;
+    host.layout = { id: "root", children: [{ id: "view", active: "main" }, { id: "privacy" }] };
+    expect("The tab bar keeps the eye 4px off its last button, as its buttons are spaced, and no gap without the eye", [bar.render(gpui.context()).props.pr, noEye], [4, undefined]);
     host.agents = [{ address: "t2", tab: "b", status: "working", space_name: "acme-api", title: "Draft the release post", program: { key: "claude", name: "acme" }, focused: true }];
     host.layout = { id: "root", children: [{ id: "view", active: "agent" }, { id: "privacy" }] };
     host.focused = { agent: "t2" };
@@ -2377,12 +2381,23 @@ const CASES = {
     expect("The agent view's bar draws the shown agent", Boolean(gpui.byId(agentBar, "agent-bar")) && !gpui.text(agentBar).includes("No agent"), true);
     hides("The agent view's bar", agentBar);
     host.layout = { id: "root", children: [{ id: "view", active: "main" }, { id: "privacy" }] };
+    const { FRAME_MS } = await import("../mods/tab-bar/privacy.js");
+    /** @param {string} where @param {(cx: any) => unknown} draw */
+    const animates = (where, draw) => {
+      sharedState.set("privacy", { on: true, at: Date.now() });
+      const cx = gpui.context();
+      draw(cx);
+      sharedState.set("privacy", { on: true, at: 0 });
+      expect(`${where} asks for the next frame while names scramble`, cx.timers.filter((timer) => timer.ms === FRAME_MS).length, 1);
+    };
+    animates("The tab bar", (cx) => bar.render(cx));
 
     const { default: PaneHead } = await import("../mods/pane-head/main.js");
     host.props = { pane: "p1" };
     const head = new PaneHead();
     head.init();
     hides("A pane header", head.render(gpui.context()));
+    animates("A pane header", (cx) => head.render(cx));
 
     const { default: NewTab } = await import("../mods/new-tab/main.js");
     host.spaces = [{ id: "s1", name: "acme-api", folder: "/w/blog", machine: "vps", active: true, tabs: [] }];
@@ -2390,11 +2405,13 @@ const CASES = {
     const menu = new NewTab();
     menu.init();
     hides("The new tab menu", menu.render(gpui.context()), ["New space"]);
+    animates("The new tab menu", (cx) => menu.render(cx));
     expect("The new tab menu's space avatar shows a dot for its initial", gpui.text(gpui.byId(menu.render(), "space-s1")).split(" | ")[0], "•");
 
     const { default: Toast } = await import("../mods/toast-filter/main.js");
     host.props = { overlay: "o", level: "warning", title: "acme-api", body: "Draft the release post" };
     hides("A toast", new Toast().draw(gpui.context()));
+    animates("A toast", (cx) => new Toast().render(cx));
     host.props = { overlay: "o", level: "warning", title: "vps", body: "vps needs login; run hc machine login vps" };
     const copied = [];
     const cx = gpui.context();
@@ -2429,6 +2446,19 @@ const CASES = {
       sharedState.set("space.folders", { order: ["acme"], of: { s1: "acme" } });
       hides(`The agents list by ${sort}`, list.draw(gpui.context()), sort === "priority" ? ["Needs you", "Working", "2/5"] : ["2/5"]);
     }
+    animates("The agents list", (cx) => list.render(cx));
+    const { default: Spaces } = await import(FOLDERS + "main.js");
+    const { Sidebar } = await import(FOLDERS + "sidebar.js");
+    const spaces = Object.create(Spaces.prototype);
+    spaces.screen = Object.assign(Object.create(Sidebar.prototype), { view: () => gpui.div() });
+    animates("The spaces sidebar", (cx) => spaces.render(cx));
+    const folderMenu = Object.create(Spaces.prototype);
+    folderMenu.screen = { view: () => gpui.div() };
+    const menuCx = gpui.context();
+    sharedState.set("privacy", { on: true, at: Date.now() });
+    folderMenu.render(menuCx);
+    sharedState.set("privacy", { on: true, at: 0 });
+    expect("A folders menu, which shows no names, asks for no frame while names scramble", menuCx.timers.length, 0);
     const sub = list.subRow(t, { k: { address: "t9", name: "acme-review", program: { key: "claude", name: "Claude Code" } }, depth: 0, lines: [] }, null);
     hides("A sub-agent row", sub);
     expect("A sub-agent row's screen reader label is masked", secret.test(gpui.byId(sub, "sub-t9")?.props.accessibility_label ?? "acme"), false);
@@ -2455,7 +2485,7 @@ const CASES = {
   },
 
   async "privacy-frames"() {
-    const { mask, animatePrivacy, ANIMATE_MS, FRAME_MS } = await import("../mods/tab-bar/privacy.js");
+    const { mask, maskInitial, animatePrivacy, ANIMATE_MS, FRAME_MS } = await import("../mods/tab-bar/privacy.js");
     const name = "Header mods: paths";
     const at = realNow();
     Date.now = () => at + shift;
@@ -2477,6 +2507,10 @@ const CASES = {
       offSweep.length === name.length && offSweep.startsWith("Header") && glyph.test(offSweep.at(-1) ?? ""),
       offEnd,
     ], [true, true, dots, true, true, name]);
+    frame(false, 0.5);
+    const offInitial = maskInitial("H");
+    frame(false, 1);
+    expect("An avatar tile shows a dot while the names scramble back, and the letter once they are back", [offInitial, maskInitial("H")], ["•", "H"]);
 
     const view = {}, cx = gpui.context();
     frame(true, 0.5);

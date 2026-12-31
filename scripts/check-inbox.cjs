@@ -483,6 +483,18 @@ test("privacy mode masks a card's branch and machine and the space filter, its s
   assert.ok(["feat/login-limit", "vps", "Filter by space: One"].every((x) => shown.includes(x)), shown);
 });
 
+test("the inbox asks for the next frame while names scramble, and for none once they are hidden", () => {
+  const f = fixture(); f.add("Agent-A", "blocked");
+  const shared = f.env.shared;
+  f.env.shared = (k) => k === "privacy" ? { on: true, at: f.now } : shared(k);
+  f.render();
+  assert.equal(f.timers.filter((t) => !t.cancelled && t.at === f.now + 40).length, 1);
+  f.timers.splice(0);
+  f.env.shared = (k) => k === "privacy" ? { on: true, at: 0 } : shared(k);
+  f.render();
+  assert.equal(f.timers.filter((t) => !t.cancelled && t.at === f.now + 40).length, 0);
+});
+
 test("Search opens nothing while names are hidden, since Herdr's picker would list them", () => {
   const f = fixture(); f.add("A");
   const shared = f.env.shared;

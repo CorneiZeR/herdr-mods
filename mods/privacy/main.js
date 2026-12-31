@@ -12,7 +12,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, layout, nextCommand, props, run, setShared, theme } from "herdr";
-import { PRIVACY, animatePrivacy, privacy } from "./privacy.js";
+import { PRIVACY, privacy } from "./privacy.js";
 import { shortcut } from "./keys.js";
 
 /** @typedef {{ id?: string, type?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
@@ -126,12 +126,10 @@ export default class Privacy extends View {
 
   /** @param {Context} cx */
   render(cx) {
-    return props()?.cover ? this.cover() : this.eye(cx);
+    return props()?.cover ? this.cover() : this.eye();
   }
 
-  /** @param {Context} cx */
-  eye(cx) {
-    animatePrivacy(this, cx);
+  eye() {
     const t = /** @type {Theme} */ (theme());
     const on = Boolean(privacy().on);
     const label = on ? "Show names (hold to peek)" : "Hide names";
