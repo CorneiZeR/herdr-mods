@@ -1,19 +1,20 @@
 // The mods' Settings dialog: a list of sections at the left. Each section of `SETTINGS` shows its
 //  settings, a number or a folder one typed freely and a choice one picked, written to `SETTINGS_FILE`. Agent commands: every
 //  agent the mod knows with the commands that start, resume and continue its chats, and the user's changes and
-//  aliases, written to the user's `agents.json` over the stock one; a `find` lookup is a shell script, so it is
-//  edited in the file itself, whose folder Open the folder shows.
+//  aliases, written to the user's `agents.json` over the stock one. Path variables: each machine's `path_vars`, written to
+//  its folders file.
 
 import { div, svg } from "gpui-kit";
-import { v_flex, h_flex, Input, InputState, Popup } from "gpui-base";
-import { closeOverlay, exec, home, knownAgents, notify, readTextFile, window } from "herdr";
-import { CUSTOM, PROVIDERS_DIR, aliasOf, mergeAgent, rereadAgents } from "./agents.js";
+import { v_flex, h_flex, Input, InputState, Popup, Textarea, TextareaState } from "gpui-base";
+import { closeOverlay, exec, home, knownAgents, notify, pickFolder, readTextFile, window } from "herdr";
+import { CUSTOM, PROVIDERS_DIR, aliasOf, aliasWith, mergeAgent, rereadAgents } from "./agents.js";
 import { STOCK } from "./providers/index.js";
-import { object, valid } from "./agent-shape.js";
-import { dialogParts } from "./dialogs.js";
+import { FIND_KEYS, object, valid } from "./agent-shape.js";
+import { dialogParts, dirHints, varHints } from "./dialogs.js";
 import { menuItem as menuRow } from "./menus.js";
 import { SETTINGS, SETTINGS_FILE, readSettings, setting, settingTakes, settingsProblem } from "./handoff.js";
 import { parsed, unusable, writeJson } from "./migrations.js";
+import { FILE, NAME, folders, foldersProblem, machines, pathVars, replaceVar, saveFolders, unknownVar } from "./store.js";
 
 /** @typedef {import("./types.js").Theme} Theme */
 /** @typedef {import("gpui-kit").Context} Context */
@@ -32,12 +33,53 @@ const COMMANDS = [
   ["resume", "Resume a chat", "e.g. claude --resume {session}"],
   ["continue", "Continue the folder's latest chat", "e.g. claude --continue"],
 ];
+// The agent's other lists, under the commands, one line of words each.
+/** @type {["match" | "env", string, string, string][]} */
+const NAMES = [
+  ["match", "Other names", "e.g. cursor-agent", "Other names it runs or reports under."],
+  ["env", "Account variables", "e.g. CLAUDE_CONFIG_DIR", "The variables that pick where it keeps its login and chats."],
+];
 
 const SAFE = /^[\w@%+=:,./{}-]+$/;
 /** @param {string} word */
 const quote = (word) => (SAFE.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
-/** @param {string[] | null | undefined} argv */
-const commandLine = (argv) => argv?.map(quote).join(" ") ?? "";
+// A list written by hand as text is shown as it is, and Save splits it into words.
+/** @param {unknown} argv */
+const commandLine = (argv) => (Array.isArray(argv) ? argv.filter((word) => typeof word === "string").map(quote).join(" ") : typeof argv === "string" ? argv : "");
+
+// The lookup fields typed in the form as an object, or the note saying what is wrong with them.
+/**
+ * @param {string} text
+ * @returns {Entries | string}
+ */
+function readLookup(text) {
+  /** @type {unknown} */
+  let fields;
+  try {
+    fields = text ? JSON.parse(text) : {};
+  } catch (error) {
+    return `Lookup fields are not JSON: ${error instanceof Error ? error.message : String(error)}.`;
+  }
+
+  if (!object(fields)) return 'Lookup fields are one JSON object, like { "session": "id" }.';
+  if (Object.hasOwn(fields, "run")) return "The script goes in Lookup script, not in Lookup fields.";
+  const strange = Object.keys(fields).find((key) => !FIND_KEYS.includes(key));
+  if (strange !== undefined) return `${strange} is not a lookup field; they are ${FIND_KEYS.slice(1).join(", ")}.`;
+  if (fields.session === "") return 'Lookup fields need "session", the field holding the chat\'s id; it is empty.';
+  if (object(fields.where) && Object.values(fields.where).includes(null)) return 'A value in "where" is null, which would match every chat; give the value to match.';
+
+  return fields;
+}
+
+// The user's entries a question about agent `id` describes, its own and its aliases', as text to compare.
+/**
+ * @param {Entries | undefined} custom
+ * @param {string} id
+ */
+const described = (custom, id) => JSON.stringify(Object.entries(custom ?? {}).filter(([key, value]) => key === id || (object(value) && value.type === id)));
+
+/** @param {string} id */
+const changedUnder = (id) => `"${id}" or an alias of it changed in agents.json while the question was open, so nothing was changed; look at it again first.`;
 
 // The words of a command line as `sh` splits it, quotes and backslashes included; null when a quote is left open.
 /** @param {string} text */
@@ -97,13 +139,31 @@ const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(ri
 const unitName = { s: "seconds", h: "hours" };
 
 const AGENT_COMMANDS = "Agent commands";
+const PATH_VARIABLES = "Path variables";
 // How long typing in a number field pauses before the number is saved.
 const TYPING_PAUSE = 500;
 // An agent change the file as read just before the write does not allow; its message is shown in the form.
 class Refused extends Error {}
 
+// What a delete question showed of a variable: its folder as written and the folders and variables that use it.
+/** @typedef {{ value: unknown, users: string[] }} Asked */
+/**
+ * @param {import("./types.js").Folders} data
+ * @param {string} name
+ */
+const usersIn = (data, name) => {
+  const named = `{${name}}`;
+  return [
+    ...data.list.filter((f) => f.path?.includes(named) || f.match?.includes(named)).map((f) => `the folder "${f.name}"`),
+    ...Object.entries(data.path_vars ?? {}).filter(([other, value]) => other !== name && typeof value === "string" && value.includes(named)).map(([other]) => `{${other}}`),
+  ];
+};
+// This computer, or a machine that is connected now.
+/** @param {string | null} machine */
+const connected = (machine) => !machine || machines().some((each) => each.name === machine && each.layout === "ready");
+
 /** @param {string} path */
-const shown = (path) => (path.startsWith(`${home()}/`) ? `~${path.slice(home().length)}` : path);
+const shown = (path) => (path === home() ? "~" : path.startsWith(`${home()}/`) ? `~${path.slice(home().length)}` : path);
 /**
  * @param {string} path
  * @param {string} failure
@@ -142,7 +202,31 @@ export class SettingsDialog {
     this.menuFor = null;
     /** @type {string | null} */
     this.deleting = null;
+    // A stock agent whose Delete is being asked about.
+    /** @type {string | null} */
+    this.hiding = null;
+    // Enter in a lookup box starts a new line there, so it saves the form only from the other fields.
+    /** @type {object | null} */
+    this.lookupFocus = null;
     this.showNotInstalled = false;
+    // The machine whose variables Path variables shows, "" for this computer.
+    this.variableMachine = "";
+    // The open form or delete question, with the machine it was opened for, so a disconnect never moves it to another file.
+    /** @type {{ name: string | null, machine: string | null, opened: unknown } | null} */
+    this.variableEditing = null;
+    /** @type {Asked & { name: string, machine: string | null } | null} */
+    this.variableDeleting = null;
+    /** @type {string | null} */
+    this.variableProblem = null;
+    this.variableName = InputState.new({ value: "", placeholder: "e.g. PROJECTS_DIR" });
+    this.variableFolder = InputState.new({ value: "", placeholder: "e.g. ~/Projects" });
+    // The Folder field's hints, as a folder dialog's; a slower answer to an older value is dropped.
+    /** @type {string[]} */
+    this.variableHints = [];
+    this.variableHintAt = 0;
+    this.variableHintSeq = 0;
+    this.variableFolder.on("change", (_e, cx) => this.suggestVariable(cx));
+    this.variableName.on("focus", (_e, cx) => { this.dropVariableHints(); cx.notify(); });
     /** @type {Record<string, { name: string, installed: boolean }>} */
     this.names = {};
     /** @type {Record<string, string>} */
@@ -179,7 +263,7 @@ export class SettingsDialog {
     });
     // A hand edit of either file shows within a few seconds (the sidebar reads `settings.json` every 3 s).
     cx.timer.every(3000, (cx) => this.showNumbers(cx));
-    cx.timer.every(5000, (cx) => { if (!this.editing && !this.deleting) this.load(cx); });
+    cx.timer.every(5000, (cx) => { if (!this.editing && !this.deleting && !this.hiding) this.load(cx); });
     cx.spawn(async (cx) => {
       const known = await knownAgents().catch(() => []);
       this.names = Object.fromEntries(known.map((program) => [program.key, { name: program.name, installed: program.installed }]));
@@ -259,13 +343,14 @@ export class SettingsDialog {
     this.saveSetting(spec, spec.text ? text : text === "" ? NaN : Number(text), cx, typing);
   }
 
-  // The agent `id` as the user's file and the stock one make it, an alias not yet filled in from its base.
+  // The agent `id` as the user's file `custom` and the stock one make it, an alias not yet filled in from its base.
   /**
    * @param {string} id
+   * @param {Entries | undefined} [custom]
    * @returns {Entries | undefined | null}
    */
-  plain(id) {
-    const own = this.custom?.[id];
+  plain(id, custom = this.custom) {
+    const own = custom?.[id];
     if (own === null) return null;
 
     return object(own) ? mergeAgent(this.stock?.[id], own) : this.stock?.[id];
@@ -285,7 +370,7 @@ export class SettingsDialog {
       const own = this.custom?.[id];
       let agent = this.plain(id);
       const base = typeof agent?.type === "string" ? this.plain(agent.type) : null;
-      if (base && !base.type) agent = { ...aliasOf(base, id), ...agent };
+      if (base && !base.type) agent = aliasWith(base, id, own);
       const state = own === undefined ? "stock" : typeof agent?.type === "string" ? "alias" : !Object.hasOwn(this.stock ?? {}, id) ? "added" : own === null ? "hidden" : "changed";
       return { id, agent, state, name: this.names[id]?.name ?? id, installed: this.names[id]?.installed === true };
     });
@@ -299,16 +384,64 @@ export class SettingsDialog {
    * @param {Context} cx
    */
   edit(id, cx, alias = false) {
-    const agent = id ? this.agents().find((row) => row.id === id)?.agent ?? {} : {};
+    const row = id ? this.agents().find((agent) => agent.id === id) : undefined;
+    // A Deleted agent opens as its stock one, the agent Save would bring back.
+    const agent = row?.state === "hidden" ? this.stock?.[row.id] ?? {} : row?.agent ?? {};
     this.editing = { id, alias: alias || typeof agent.type === "string" };
     /** @type {string | null} */
     this.worksLike = agent.type ?? this.bases()[0]?.id ?? null;
+    this.openedWorksLike = this.worksLike;
     this.problem = null;
     /** @type {TextState} */
     this.name = InputState.new({ value: "", placeholder: this.editing.alias ? "e.g. claudew" : "e.g. my-agent" });
     /** @type {Record<string, TextState>} */
-    this.inputs = Object.fromEntries(COMMANDS.map(([key, , example]) => [key, InputState.new({ value: commandLine(agent[key]), placeholder: example })]));
+    this.inputs = Object.fromEntries([...COMMANDS, ...NAMES].map(([key, , example]) => [key, InputState.new({ value: "", placeholder: example })]));
+    /** @type {import("gpui-base").TextareaState} */
+    this.script = TextareaState.new({ value: "", placeholder: 'e.g. cat -- "$HOME/.my-agent/$PID.json"' });
+    this.script.set_auto_grow(2, 10);
+    /** @type {import("gpui-base").TextareaState} */
+    this.lookupFields = TextareaState.new({ value: "", placeholder: '{ "session": "id", "folder": "cwd" }' });
+    this.lookupFields.set_auto_grow(2, 8);
+    /** @type {Record<string, string>} */
+    this.opened = {};
+    this.fill(agent);
+    // A blur clears only its own box, so moving between the two boxes works whichever event Herdr sends first.
+    this.lookupFocus = null;
+    for (const box of [this.script, this.lookupFields]) {
+      box.on("focus", () => { this.lookupFocus = box; });
+      box.on("blur", () => { if (this.lookupFocus === box) this.lookupFocus = null; });
+    }
+
     cx.notify();
+  }
+
+  // Shows `agent` in every field of the form that still holds what it opened with, so a field the person typed in keeps
+  //  their text. Every field then counts as opened with `agent`'s value, so text typed back to it is left alone.
+  /** @param {Entries} agent */
+  fill(agent) {
+    const { run, ...fields } = object(agent.find) ? agent.find : {};
+    /** @type {[string, TextState | import("gpui-base").TextareaState, string][]} */
+    const boxes = [
+      ...[...COMMANDS, ...NAMES].map(([key]) => /** @type {[string, TextState, string]} */ ([key, this.inputs[key], commandLine(agent[key])])),
+      ["script", this.script, Array.isArray(run) ? run.join("\n") : run === undefined ? "" : String(run)],
+      ["lookupFields", this.lookupFields, Object.keys(fields).length ? JSON.stringify(fields, null, 2) : ""],
+    ];
+    for (const [key, box, value] of boxes) {
+      if (box.value() === (this.opened[key] ?? "")) box.set_value(value);
+      this.opened[key] = value;
+    }
+  }
+
+  // Works like for alias `id` set to `picked`, the fields the person left alone showing the new agent's values.
+  /**
+   * @param {string} id
+   * @param {string} picked
+   */
+  worksLikeChanged(id, picked) {
+    this.worksLike = picked;
+    const base = this.plain(picked);
+    const own = this.custom?.[id];
+    if (base) this.fill(aliasWith(base, id, object(own) ? own : {}));
   }
 
   // Leaves the edit form, and the note it showed with it.
@@ -357,59 +490,108 @@ export class SettingsDialog {
     if (id === "version") return fail("version is the file's own key; pick another name.");
     if (!editing.id && (Object.hasOwn(this.stock ?? {}, id) || Object.hasOwn(this.custom ?? {}, id))) return fail(`${id} is already in the list; pick it there.`);
 
-    const base = editing.alias && this.worksLike ? this.plain(this.worksLike) : null;
-    if (editing.alias && !base) return fail("Pick the agent it works like.");
+    if (editing.alias && !this.worksLike) return fail("Pick the agent it works like.");
 
-    // A new alias takes its base's commands; they are changed after it is saved.
+    const worksLike = this.worksLike;
+    const worksLikePicked = worksLike !== this.openedWorksLike;
+    /** @type {Set<string>} */
+    const asOpened = new Set();
     /** @type {Record<string, string[] | null>} */
     const typed = {};
-    for (const [key] of editing.alias && !editing.id ? [] : COMMANDS) {
+    for (const [key] of [...COMMANDS, ...NAMES]) {
       const line = this.inputs[key].value().trim();
-      const argv = words(line);
-      if (argv === null) return fail(`A quote is left open in ${line}.`);
+      if (line === (this.opened[key] ?? "").trim()) asOpened.add(key);
+
+      const argv = words(line)?.filter((word) => word);
+      if (argv === undefined) return fail(`A quote is left open in ${line}.`);
       typed[key] = argv.length ? argv : null;
     }
 
-    const stock = base ? aliasOf(base, id) : this.stock?.[id];
-    const worksLike = this.worksLike;
-    // The entry as the user's file `custom` would keep it, built on what that file holds for the agent.
+    const script = this.script.value().trim();
+    const fieldsText = this.lookupFields.value().trim();
+    // A lookup box left as it opened stays as the file has it, a hand edit made meanwhile included.
+    const scriptTouched = script !== (this.opened.script ?? "").trim();
+    const fieldsTouched = fieldsText !== (this.opened.lookupFields ?? "").trim();
+    const touched = scriptTouched || fieldsTouched;
+    const fields = fieldsTouched ? readLookup(fieldsText) : {};
+    if (typeof fields === "string") return fail(fields);
+
+    // Left as it opened, a list stays as the file holds it at Save, a hand edit made meanwhile included, unless that
+    //  is a shape no agent can use, which is stored as the field shows it.
+    /** @param {string} key @param {Entries} entry */
+    const keeps = (key, entry) => asOpened.has(key) && (entry[key] == null || (Array.isArray(entry[key]) && entry[key].length > 0 && entry[key].every((/** @type {unknown} */ word) => typeof word === "string" && word && (key !== "env" || /^[A-Za-z_]\w*$/.test(word)))));
+    // The lookup as the form shows it, a script of several lines as one text, so a stock list compares equal.
+    /** @param {Entries | undefined} find @returns {Entries} */
+    const shownFind = (find) => (object(find) ? { ...find, run: [find.run].flat().join("\n").trim() } : {});
+    // The entry as the user's file `custom` would keep it, built and checked on what that file holds at Save: the
+    //  agent's own entry, and for an alias its base.
     /** @param {Entries} custom */
     const entry = (custom) => {
-      const kept = object(custom[id]) ? custom[id] : {};
+      const kept = editing.id && object(custom[id]) ? custom[id] : {};
+      // Works like left as it opened stays as the file has it, a hand edit made meanwhile included.
+      const type = !worksLikePicked && typeof kept.type === "string" ? kept.type : worksLike;
+      const base = editing.alias ? this.plain(type ?? "", custom) : null;
+      if (editing.alias && !base) throw new Refused("Pick the agent it works like.");
+      if (base?.type) throw new Refused(`${type} works like another agent itself now; pick the agent it works like again.`);
+
+      const stock = base ? aliasOf(base, id) : this.stock?.[id];
+      const badName = keeps("env", kept) ? undefined : typed.env?.find((name) => !/^[A-Za-z_]\w*$/.test(name));
+      if (badName !== undefined) throw new Refused(`${badName} is not a variable name: letters, digits and underscores, not starting with a digit.`);
+
       /** @type {Entries} */
-      const own = base ? { ...kept, type: worksLike } : { ...kept };
-      for (const [key] of COMMANDS) {
-        if (!(key in typed)) continue;
+      const own = base ? { ...kept, type } : { ...kept };
+      for (const [key] of [...COMMANDS, ...NAMES]) {
+        if (keeps(key, kept)) continue;
 
         delete own[key];
         if (stock && same(typed[key], stock[key])) continue;
         if (typed[key] || stock?.[key]) own[key] = typed[key];
       }
 
-      const merged = stock ? mergeAgent(stock, own) : JSON.parse(JSON.stringify(own, (_key, value) => (value === null ? undefined : value)));
-      return { own, merged };
-    };
-    // What is wrong with the agent as it would be stored: the typed commands, or a `find` kept in the file.
-    /** @param {Entries} merged */
-    const problem = (merged) => {
-      if (valid(merged)) return null;
-      if (valid({ ...merged, find: undefined })) return `The lookup (find) stored for ${id} in agents.json is not valid; fix it in the file, which Open the folder shows.`;
-      return "A new chat command is needed, and Resume a chat needs {session} where the chat's id goes.";
-    };
+      if (touched) {
+        const { run: storedRun = "", ...storedFields } = shownFind((base ? aliasWith(base, id, kept) : stock ? mergeAgent(stock, kept) : kept).find);
+        const run = scriptTouched ? script : storedRun;
+        if (fieldsTouched && !run && Object.keys(fields).length) throw new Refused("Lookup fields need a lookup script that prints the chats.");
 
-    const wrong = problem(entry(this.custom ?? {}).merged);
-    if (wrong) return fail(wrong);
+        delete own.find;
+        /** @type {Entries | null} */
+        const lookup = run ? { run, ...(fieldsTouched ? fields : storedFields) } : null;
+        const before = shownFind(stock?.find);
+        if (base) {
+          // An alias stores its whole lookup, which replaces its base's, or none while it matches the base's.
+          const shown = lookup ?? {};
+          const keys = new Set([...Object.keys(shown), ...Object.keys(before)]);
+          if ([...keys].some((key) => !same(shown[key], before[key]))) own.find = lookup;
+        } else if (!lookup) {
+          if (stock?.find) own.find = null;
+        } else {
+          // Only the keys that differ from the stock lookup, and null for a stock key taken out.
+          const changed = Object.fromEntries([...new Set([...Object.keys(before), ...Object.keys(lookup)])]
+            .filter((key) => !same(lookup[key], before[key]))
+            .map((key) => [key, lookup[key] ?? null]));
+          if (Object.keys(changed).length) own.find = changed;
+        }
+      }
+
+      const merged = base ? aliasWith(base, id, own) : stock ? mergeAgent(stock, own) : JSON.parse(JSON.stringify(own, (_key, value) => (value === null ? undefined : value)));
+      if (valid(merged)) return { own, merged, stock, base };
+
+      if (base && !valid(base)) throw new Refused(`${type}, the agent it works like, is not valid in agents.json; open it and save it first.`);
+      if (valid({ ...merged, find: undefined }) && !touched) throw new Refused(`The lookup (find) stored for ${id} in agents.json is not valid; type a new one in Lookup script and Lookup fields.`);
+      if (valid({ ...merged, find: undefined })) {
+        throw new Refused('Lookup fields need "session", the field holding the chat\'s id; "folder", "title" and "title_prefix" are text, "pick" is "title" with a "title", and "where" is an object.');
+      }
+
+      throw new Refused("A new chat command is needed, and Resume a chat needs {session} where the chat's id goes.");
+    };
 
     cx.spawn((cx) => this.save((custom) => {
-      const { own, merged } = entry(editing.id ? custom : {});
+      const { own, merged, stock, base } = entry(custom);
       // A second Save of the same new agent finds it written by the first.
       if (!editing.id && Object.hasOwn(custom, id)) {
         if (JSON.stringify(custom[id]) === JSON.stringify(stock ? own : merged)) return custom;
         throw new Refused(`${id} is already in the list; pick it there.`);
       }
-
-      const refused = problem(merged);
-      if (refused) throw new Refused(refused);
 
       if (!base && stock && Object.keys(own).length === 0) delete custom[id];
       else custom[id] = stock ? own : merged;
@@ -423,10 +605,40 @@ export class SettingsDialog {
    * @param {Context} cx
    */
   forget(id, cx) {
+    const asked = described(this.custom, id);
     cx.spawn((cx) => this.save((custom) => {
+      if (described(custom, id) !== asked) throw new Refused(changedUnder(id));
+
       delete custom[id];
       return custom;
     }, cx));
+  }
+
+  // Hides stock agent `id`: the user's file keeps it as null, so Restore leaves it out until Back to stock.
+  /**
+   * @param {string} id
+   * @param {Context} cx
+   */
+  hide(id, cx) {
+    const asked = described(this.custom, id);
+    cx.spawn((cx) => this.save((custom) => {
+      if (described(custom, id) !== asked) throw new Refused(changedUnder(id));
+
+      custom[id] = null;
+      return custom;
+    }, cx));
+  }
+
+  // Delete for a stock agent, from its menu or its edit form; asks first as the `folder_delete` setting says.
+  /**
+   * @param {string} id
+   * @param {Context} cx
+   */
+  askHide(id, cx) {
+    this.closeEdit();
+    if (setting("folder_delete") === "ask") this.hiding = id;
+    else this.hide(id, cx);
+    cx.notify();
   }
 
   // Drops the user's entry for agent `id` (Delete or Back to stock), from its menu or its edit form; asks first as the
@@ -457,10 +669,14 @@ export class SettingsDialog {
   /** @param {Theme} t */
   view(t) {
     if (this.deleting) return this.deleteView(t, this.deleting);
+    if (this.hiding) return this.hideView(t, this.hiding);
     if (this.editing) return this.editView(t, this.editing);
+    if (this.variableDeleting) return this.variableDeleteView(t, this.variableDeleting);
+    if (this.variableEditing) return this.variableEditView(t, this.variableEditing);
 
     const { button } = dialogParts(t);
     const agents = this.section === AGENT_COMMANDS;
+    const variables = this.section === PATH_VARIABLES;
     /** @param {string} label */
     const item = (label) => h_flex().id(`section-${label}`).h(30).px(10).gap(6).items_center().rounded(8).cursor_pointer()
       .text_size(13).text_color(this.section === label ? t.foreground : t.muted).when(this.section === label, (el) => el.bg(t.selected).font_medium())
@@ -484,10 +700,12 @@ export class SettingsDialog {
         closeOverlay(this.overlay);
       })
       .child(v_flex().id("settings-sections").w(180).flex_none().h_full().p(10).gap(1).border_r_1().border_color(t.border).bg(t.chrome)
-        .children([...new Set(SETTINGS.map((spec) => spec.section)), AGENT_COMMANDS].map(item)))
+        .children([...new Set(SETTINGS.map((spec) => spec.section)), AGENT_COMMANDS, PATH_VARIABLES].map(item)))
       .child(v_flex().flex_1().min_w(0).h_full().p(20).gap(12)
         .child(div().text_size(15).font_semibold().child(this.section))
-        .children(agents ? this.agentsTab(t) : this.settingsTab(t))
+        .children(agents ? this.agentsTab(t) : variables ? this.variablesTab(t) : this.settingsTab(t))
+        .when(variables, (el) => el.child(h_flex().gap(8).justify_end()
+          .child(button("variable-add", "Add variable", false, (_e, cx) => this.editVariable(null, cx)))))
         .when(agents, (el) => el.child(h_flex().gap(8).justify_end()
           .child(button("agents-folder", "Open the folder", false, (_e, cx) => this.openFolder(cx)))
           .child(button("agents-alias", "Add alias", false, (_e, cx) => this.edit(null, cx, true)))
@@ -530,6 +748,7 @@ export class SettingsDialog {
       .on_mouse_down_out((_e, cx) => { this.menuFor = null; cx.notify(); })
       .child(menuItem("agent-menu-edit", "Edit…", "mods/workspace-chrome/square-pen.svg", (cx) => this.edit(id, cx)))
       .when(state === "changed" || state === "hidden", (el) => el.child(menuItem("agent-menu-stock", `Back to stock${asks}`, "mods/folders/archive-restore.svg", (cx) => this.askDelete(id, cx))))
+      .when(state === "stock" || state === "changed", (el) => el.child(menuItem("agent-menu-hide", `Delete${asks}`, "mods/folders/trash.svg", (cx) => this.askHide(id, cx), t.ansi1)))
       .when(state === "added" || state === "alias", (el) => el.child(menuItem("agent-menu-delete", `Delete${asks}`, "mods/folders/trash.svg", (cx) => this.askDelete(id, cx), t.ansi1)));
     /** @param {Row} agentRow */
     const row = (agentRow) => Popup.new(`agent-popup-${agentRow.id}`, rowView(agentRow)).anchor("top_right")
@@ -593,13 +812,41 @@ export class SettingsDialog {
     const row = this.agents().find((agent) => agent.id === id);
     const name = row?.name ?? id;
     const stock = row?.state === "changed" || row?.state === "hidden";
-    const body = !stock ? `Its commands go from ${shown(CUSTOM)}, and Restore no longer starts or resumes it.`
+    const body = !stock ? `Its entry goes from ${shown(CUSTOM)}, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. ${this.stoppingAliases(id)}`.trim()
       : row?.state === "hidden" ? "It goes back among the built-in agents, and Restore runs its built-in commands again."
-      : `Your own commands for it go from ${shown(CUSTOM)}, and Restore runs the built-in ones again.`;
+      : `Your own commands, names and lookup for it go from ${shown(CUSTOM)}, and Restore runs the built-in ones again.`;
     return dialogParts(t).question("agent-delete-ask", "agent-delete", {
       title: stock ? `Put "${name}" back to stock?` : `Delete the agent "${name}"?`, body,
-      keep: stock ? "Keep my changes" : "Keep the agent", confirm: stock ? "Back to stock" : "Delete agent",
+      keep: row?.state === "hidden" ? "Keep it deleted" : stock ? "Keep my changes" : "Keep the agent", confirm: stock ? "Back to stock" : "Delete agent",
     }, (cx) => { this.deleting = null; cx.notify(); }, (cx) => { this.deleting = null; this.forget(id, cx); });
+  }
+
+  // The sentence naming the aliases of `id` that stop when it goes: those whose own entry is no agent without it.
+  /** @param {string} id */
+  stoppingAliases(id) {
+    const aliases = this.agents().filter((agent) => agent.state === "alias" && agent.agent?.type === id && !valid(mergeAgent(undefined, this.custom?.[agent.id] ?? {}))).map((agent) => `"${agent.name}"`);
+    if (aliases.length === 1) return `Its alias ${aliases[0]} stops too, since it runs this agent's commands.`;
+    return aliases.length ? `Its aliases ${aliases.join(", ")} stop too, since they run this agent's commands.` : "";
+  }
+
+  // The question before deleting a stock agent.
+  /**
+   * @param {Theme} t
+   * @param {string} id
+   */
+  hideView(t, id) {
+    const row = this.agents().find((agent) => agent.id === id);
+    const changed = row?.state === "changed";
+    const body = [
+      changed ? `Your own commands, names and lookup for it go from ${shown(CUSTOM)}, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive.` : "Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive.",
+      this.stoppingAliases(id),
+      changed ? "It stays in the list as Deleted, and Back to stock brings back only the built-in one." : "It stays in the list as Deleted, and Back to stock brings it back.",
+    ].filter(Boolean).join(" ");
+    return dialogParts(t).question("agent-hide-ask", "agent-hide", {
+      title: `Delete the agent "${row?.name ?? id}"?`,
+      body,
+      keep: "Keep the agent", confirm: "Delete agent",
+    }, (cx) => { this.hiding = null; cx.notify(); }, (cx) => { this.hiding = null; this.hide(id, cx); });
   }
 
   /**
@@ -613,23 +860,285 @@ export class SettingsDialog {
     const asks = setting("folder_delete") === "ask" ? "…" : "";
     /** @type {[string, string][]} */
     const bases = this.bases().map((base) => [base.id, base.name]);
-    return v_flex().id("agent-edit").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
+    /**
+     * @param {string} key
+     * @param {string} label
+     * @param {import("gpui-base").TextareaState} state
+     * @param {string} hint
+     */
+    const box = (key, label, state, hint) => v_flex().id(key).gap(6)
+      .child(div().text_size(12).font_medium().text_color(t.muted).child(label))
+      .child(div().px(10).py(6).rounded(8).border_1().border_color(t.input).bg(t.background)
+        .child(Textarea.new(state).w_full().text_size(12.5).text_color(t.foreground)))
+      .child(div().text_size(11.5).text_color(t.dim).child(hint));
+    const full = !alias || Boolean(id);
+    return v_flex().id("agent-edit").size_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => {
         if (e.key === "escape") { this.closeEdit(); cx.notify(); }
-        if (e.key === "enter") this.saveEdit(cx);
+        if (e.key === "enter" && !this.lookupFocus) this.saveEdit(cx);
       })
       .child(div().text_size(15).font_semibold().child(id ? row?.name ?? id : alias ? "Add alias" : "Add agent"))
-      .when(!id, (el) => el.child(field("Name", this.name, alias
-        ? "The alias's name, e.g. claudew. Herdr tells it apart when it is a symlink or a script that runs the agent without exec; a shell alias shows as the agent itself."
-        : "The program's name, as Herdr shows it.")))
-      .when(alias, (el) => el.child(choice("works-like", "Works like", bases, this.worksLike, (picked) => { this.worksLike = picked; })))
-      .when(!alias || Boolean(id), (el) => el.children(COMMANDS.map(([key, label]) => field(label, this.inputs[key], key === "resume" ? "{session} is where the chat's id goes." : null))))
+      .child(v_flex().id("agent-edit-fields").flex_1().min_h(0).overflow_y_scroll().gap(14)
+        .when(!id, (el) => el.child(field("Name", this.name, alias
+          ? "The alias's name, e.g. claudew. Herdr tells it apart when it is a symlink or a script that runs the agent without exec; a shell alias shows as the agent itself."
+          : "The program's name, as Herdr shows it.")))
+        .when(alias, (el) => el.child(choice("works-like", "Works like", bases, this.worksLike, (picked) => picked && this.worksLikeChanged(editing.id ?? "", picked))))
+        .when(full, (el) => el.children(COMMANDS.map(([key, label]) => field(label, this.inputs[key], key === "resume" ? "{session} is where the chat's id goes." : null))))
+        .when(full, (el) => el.children(NAMES.map(([key, label, , hint]) => field(label, this.inputs[key], hint))))
+        .when(full, (el) => el.child(box("agent-script", "Lookup script", this.script,
+          "A shell script that prints the agent's chats as JSON, one per line or a list; $PID, $FOLDER and $TITLE hold the running agent's.")))
+        .when(full, (el) => el.child(box("agent-fields", "Lookup fields", this.lookupFields,
+          'Which field of a printed chat holds what, as JSON: "session" (its id, needed), "folder", "title", "title_prefix", "pick", "where".'))))
       .children(this.problem ? [div().text_size(12).text_color(t.ansi1).child(this.problem)] : [])
       .child(h_flex().pt(4).gap(8)
         .when(row?.state === "changed" || row?.state === "hidden", (el) => el.child(button("agent-stock", `Back to stock${asks}`, false, (_e, cx) => row && this.askDelete(row.id, cx))))
+        .when(row?.state === "stock" || row?.state === "changed", (el) => el.child(button("agent-hide", `Delete${asks}`, false, (_e, cx) => row && this.askHide(row.id, cx)).text_color(t.ansi1)))
         .when(row?.state === "added" || row?.state === "alias", (el) => el.child(button("agent-delete", `Delete${asks}`, false, (_e, cx) => row && this.askDelete(row.id, cx)).text_color(t.ansi1)))
         .child(div().flex_1())
         .child(button("agent-cancel", "Cancel", false, (_e, cx) => { this.closeEdit(); cx.notify(); }))
         .child(button("agent-save", "Save", true, (_e, cx) => this.saveEdit(cx))));
+  }
+
+  // The machine Path variables lists: the picked one while it is still connected, else `null` for this computer.
+  variableMachineOf() {
+    return this.variableMachine && connected(this.variableMachine) ? this.variableMachine : null;
+  }
+
+  /**
+   * @param {string | null} name
+   * @param {Context} cx
+   */
+  editVariable(name, cx) {
+    const machine = this.variableMachineOf();
+    const opened = name ? folders(machine).path_vars?.[name] : undefined;
+    this.variableEditing = { name, machine, opened };
+    this.variableProblem = null;
+    this.variableName.set_value(name ?? "");
+    this.variableFolder.set_value(typeof opened === "string" ? opened : "");
+    this.dropVariableHints();
+    cx.notify();
+  }
+
+  closeVariable() {
+    this.variableEditing = null;
+    this.dropVariableHints();
+  }
+
+  // Closes the Folder field's hints, and a folder list still on its way stays closed.
+  dropVariableHints() {
+    this.variableHintSeq++;
+    this.variableHints = [];
+  }
+
+  // On "{" the other variables, never the one edited, which would loop; on a path the folders under it on the form's machine.
+  /** @param {Context} cx */
+  suggestVariable(cx) {
+    const editing = this.variableEditing;
+    if (!editing) return;
+
+    const seq = ++this.variableHintSeq, part = this.variableFolder.value().trim();
+    /**
+     * @param {string[]} hints
+     * @param {Context} cx
+     */
+    const show = (hints, cx) => { this.variableHints = hints; this.variableHintAt = 0; cx.notify(); };
+    const vars = varHints(editing.machine, part, editing.name);
+    if (vars) return show(vars, cx);
+    if (!/[\\/~{]/.test(part)) return show([], cx);
+    show(this.variableHints.filter((h) => h !== part && h.startsWith(part)), cx);
+    cx.spawn(async (cx) => {
+      const found = await dirHints(editing.machine, part);
+      if (seq === this.variableHintSeq) show(found, cx);
+    });
+  }
+
+  /**
+   * @param {string} hint
+   * @param {Context} cx
+   */
+  takeVariableHint(hint, cx) {
+    this.variableFolder.set_value(hint);
+    this.variableFolder.set_selected_range({ start: hint.length, end: hint.length });
+    this.variableFolder.focus();
+    this.suggestVariable(cx);
+  }
+
+  // Saves the edited variable; a rename writes the new name wherever a folder or another variable used the old one.
+  /** @param {Context} cx */
+  saveVariable(cx) {
+    const editing = this.variableEditing;
+    if (!editing) return;
+
+    const { machine } = editing;
+    /** @param {string} problem */
+    const fail = (problem) => { this.variableProblem = problem; cx.notify(); };
+    if (!connected(machine)) return fail(`${machine} is no longer connected, so nothing was saved.`);
+    const broken = foldersProblem(machine);
+    if (broken) return fail(broken);
+    const name = this.variableName.value().trim().replace(/^\{(.*)\}$/, "$1");
+    const value = this.variableFolder.value().trim().replace(/\/{2,}/g, "/").replace(/(.)\/$/, "$1");
+    if (!new RegExp(`^${NAME}$`).test(name)) return fail("Give the variable a name: letters, digits and _, not starting with a digit.");
+    if (name === "HOME_DIR") return fail("{HOME_DIR} is always your home; pick another name.");
+    if (name !== editing.name && Object.hasOwn(pathVars(folders(machine)), name)) return fail(`{${name}} is already a variable; pick it in the list.`);
+    if (!value) return fail("Give the variable its folder, e.g. ~/Projects.");
+    const start = new RegExp(`^(~(?=/|$)|/(?!$)|\\{${NAME}\\}(?=/|$))`);
+    if (!start.test(value) || /[*]/.test(value) || /[{}]/.test(value.replace(new RegExp(`\\{${NAME}\\}`, "g"), ""))) return fail("Start the folder with ~/, / and a name, or another variable, with no * or stray brace, e.g. ~/Projects.");
+    if (value.indexOf("{", 1) !== -1) return fail("Use a variable only at the start of the folder, e.g. {CODE}/web.");
+
+    const old = editing.name, file = `${FILE}${machine ? ` on ${machine}` : ""}`;
+    /** @type {string | null} */
+    let kept = null;
+    // Checked again on the file as `saveFolders` reads it: a hand edit after the list was read wins, as every hand
+    //  edit of the file does, and a variable changed there may make this one loop.
+    /** @param {import("./types.js").Folders} data */
+    const change = (data) => {
+      kept = null;
+      // A retried write whose first answer was lost finds its own change there, not a hand edit.
+      const stored = data.path_vars?.[name] === value && (name === old || !Object.hasOwn(data.path_vars ?? {}, old ?? ""));
+      if (old && !stored && data.path_vars?.[old] !== editing.opened) kept = `{${old}} changed in ${file} since you opened it, so it was kept as it is there.`;
+      else if (name !== old && Object.hasOwn(pathVars(data), name) && data.path_vars?.[name] !== value) kept = `{${name}} is already in ${file}, so it was kept as it is there.`;
+      if (kept) return data;
+
+      const renamed = old && old !== name ? replaceVar(data, old, `{${name}}`) : data;
+      const { [old ?? name]: _, ...others } = renamed.path_vars ?? {};
+      const next = { ...renamed, path_vars: { ...others, [name]: value } };
+      const vars = pathVars(next), was = pathVars(data);
+      // A variable that had a folder keeps it: a deeper folder here can push one built on it past the limit.
+      const lost = Object.keys(vars).find((other) => !unknownVar(`{${other}}`, machine, was) && unknownVar(`{${other}}`, machine, vars));
+      kept = unknownVar(`{${name}}`, machine, vars) ?? (lost ? `With {${name}} as ${value}, ${unknownVar(`{${lost}}`, machine, vars)}` : null);
+      return kept ? data : next;
+    };
+    change(folders(machine));
+    if (kept) return fail(kept);
+
+    saveFolders(machine, change).then(() => {
+      if (kept) notify({ title: "Variable not saved", body: kept, level: "error" });
+    });
+    this.closeVariable();
+    cx.notify();
+  }
+
+  // Drops a variable from `machine`'s file, writing its folder wherever a folder or another variable used it; kept when
+  //  its folder or its uses changed since `asked` showed them, or when a comma in its folder would split a rule.
+  /** @param {string} name @param {string | null} machine @param {Asked} [asked] */
+  dropVariable(name, machine, asked) {
+    const refused = connected(machine) ? foldersProblem(machine) : `${machine} is no longer connected, so {${name}} was kept.`;
+    if (refused) {
+      notify({ title: "Variable not deleted", body: refused, level: "error" });
+      return;
+    }
+
+    /** @type {string | null} */
+    let kept = null;
+    saveFolders(machine, (data) => {
+      kept = null;
+      if (typeof data.path_vars?.[name] !== "string") return data;
+
+      const value = pathVars(data)[name];
+      const ruled = data.list.filter((f) => f.match?.includes(`{${name}}`)).map((f) => `the folder "${f.name}"`);
+      if (asked && (data.path_vars[name] !== asked.value || usersIn(data, name).join() !== asked.users.join())) kept = `{${name}} changed in ${FILE}${machine ? ` on ${machine}` : ""} since you were asked, so it was kept; delete it again.`;
+      else if (value.includes(",") && ruled.length) kept = `{${name}} is kept: its folder, ${value}, holds a comma, and written into the rules of ${ruled.join(", ")} it would split them in two. Take it out of those rules first.`;
+      if (kept) return data;
+
+      const filled = replaceVar(data, name, value);
+      const { [name]: _, ...others } = filled.path_vars ?? {};
+      return { ...filled, path_vars: others };
+    }).then(() => {
+      if (kept) notify({ title: "Variable not deleted", body: kept, level: "error" });
+    });
+  }
+
+  /**
+   * @param {string} name
+   * @param {Context} cx
+   */
+  askDropVariable(name, cx) {
+    const machine = this.variableEditing?.machine ?? null;
+    const broken = foldersProblem(machine);
+    if (broken) {
+      this.variableProblem = broken;
+      cx.notify();
+      return;
+    }
+
+    this.closeVariable();
+    const data = folders(machine);
+    if (setting("folder_delete") === "ask") this.variableDeleting = { name, machine, value: data.path_vars?.[name], users: usersIn(data, name) };
+    else this.dropVariable(name, machine);
+    cx.notify();
+  }
+
+  /** @param {Theme} t */
+  variablesTab(t) {
+    const { choice } = dialogParts(t);
+    const machine = this.variableMachineOf();
+    const loaded = ["", ...machines().flatMap((each) => each.name && each.layout === "ready" ? [each.name] : [])];
+    const problem = foldersProblem(machine);
+    const vars = Object.entries(pathVars(folders(machine))).filter(([name]) => name !== "HOME_DIR").sort(([left], [right]) => left.localeCompare(right));
+    /** @param {string} name @param {string} value @param {boolean} fixed */
+    const row = (name, value, fixed) => h_flex().id(`variable-${name}`).h(34).px(10).gap(8).items_center().rounded(8)
+      .when(!fixed, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.editVariable(name, cx)))
+      .child(div().text_size(13).font_medium().child(`{${name}}`))
+      .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(t.muted).child(value))
+      .child(fixed ? div().text_size(11.5).text_color(t.dim).child("always your home") : svg("mods/workspace-chrome/square-pen.svg").size(13).flex_none().text_color(t.dim));
+    return [
+      div().text_size(11.5).text_color(t.dim).child("Folders a start folder or a rule names as {NAME}, so a path is typed from there and changed in one place."),
+      ...loaded.length > 1 ? [choice("variable-machine", "Machine", loaded.map((each) => [each, each || "This computer"]), machine ?? "", (picked) => { this.variableMachine = picked; })] : [],
+      v_flex().id("variables-list").flex_1().min_h(0).overflow_y_scroll().gap(1)
+        .children([...vars.map(([name, value]) => row(name, value, false)), row("HOME_DIR", "~", true)]),
+      problem
+        ? div().text_size(11.5).text_color(t.ansi1).child(problem)
+        : div().text_size(11.5).text_color(t.dim).child(`Saved to ${FILE}${machine ? ` on ${machine}` : ""}.`),
+    ];
+  }
+
+  /**
+   * @param {Theme} t
+   * @param {{ name: string | null, machine: string | null }} editing
+   */
+  variableEditView(t, editing) {
+    const { button, field, hints } = dialogParts(t);
+    const { machine } = editing, listed = this.variableHints;
+    const asks = setting("folder_delete") === "ask" ? "…" : "";
+    const choose = machine ? null : button("variable-choose", "Choose…", false, (_e, cx) => cx.spawn(async (cx) => {
+      const picked = await pickFolder({ prompt: "The variable's folder" });
+      if (!picked || this.variableEditing !== editing) return;
+      this.variableFolder.set_value(shown(picked));
+      this.dropVariableHints();
+      cx.notify();
+    }));
+    return v_flex().id("variable-edit").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape" && listed.length) this.dropVariableHints();
+        else if (e.key === "escape") { this.closeVariable(); return cx.notify(); }
+        else if ((e.key === "down" || e.key === "up") && listed.length) this.variableHintAt = (this.variableHintAt + (e.key === "down" ? 1 : listed.length - 1)) % listed.length;
+        else if (e.key === "tab" && !e.modifiers.shift && listed.length) this.takeVariableHint(listed[this.variableHintAt], cx);
+        else if (e.key === "enter") return this.saveVariable(cx);
+        else return;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(div().text_size(15).font_semibold().child(editing.name ? `{${editing.name}}` : "Add variable"))
+      .child(field("Name", this.variableName, "Letters, digits and _, not starting with a digit. A new name is written wherever the old one was used."))
+      .child(field("Folder", this.variableFolder, `From ~ or /, or from another variable, e.g. {HOME_DIR}/code${machine ? `, on ${machine}` : ""}. Type { for one.`, choose))
+      .when(listed.length > 0, (el) => el.child(hints("variable-hints", listed, this.variableHintAt, (h, cx) => this.takeVariableHint(h, cx))))
+      .children(this.variableProblem ? [div().text_size(12).text_color(t.ansi1).child(this.variableProblem)] : [])
+      .child(h_flex().pt(4).gap(8)
+        .when(Boolean(editing.name), (el) => el.child(button("variable-delete", `Delete${asks}`, false, (_e, cx) => editing.name && this.askDropVariable(editing.name, cx)).text_color(t.ansi1)))
+        .child(div().flex_1())
+        .child(button("variable-cancel", "Cancel", false, (_e, cx) => { this.closeVariable(); cx.notify(); }))
+        .child(button("variable-save", "Save", true, (_e, cx) => this.saveVariable(cx))));
+  }
+
+  /**
+   * @param {Theme} t
+   * @param {Asked & { name: string, machine: string | null }} deleting
+   */
+  variableDeleteView(t, deleting) {
+    const { name, machine, value, users } = deleting;
+    const body = users.length ? `Its folder, ${value ?? ""}, is written in its place in ${users.join(", ")}.` : "No folder or variable uses it.";
+    return dialogParts(t).question("variable-delete-ask", "variable-delete", {
+      title: `Delete the variable {${name}}${machine ? ` on ${machine}` : ""}?`, body, keep: "Keep the variable", confirm: "Delete variable",
+    }, (cx) => { this.variableDeleting = null; cx.notify(); }, (cx) => { this.variableDeleting = null; this.dropVariable(name, machine, deleting); cx.notify(); });
   }
 }

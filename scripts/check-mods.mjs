@@ -482,7 +482,7 @@ const CASES = {
     const ask = dialog.view(t);
     expect("Back to stock asks first and names the agent", [dialog.deleting !== null, json(CUSTOM), gpui.byId(ask, "agent-delete-ask").kids.slice(0, 2).map((/** @type {any} */ kid) => kid.kids?.[0])], [
       true, { version: 2, mine: { fresh: ["mine"] }, claude: { fresh: ["claude", "--model", "opus", "--verbose"] } },
-      ['Put "claude" back to stock?', "Your own commands for it go from ~/.config/herdr-kai/agents.json, and Restore runs the built-in ones again."],
+      ['Put "claude" back to stock?', "Your own commands, names and lookup for it go from ~/.config/herdr-kai/agents.json, and Restore runs the built-in ones again."],
     ]);
 
     click(ask, "agent-delete-confirm", cx);
@@ -681,6 +681,13 @@ const CASES = {
     await cx.settle();
     expect("folder_delete now deletes an agent at once", [dialog.view(t).props.id, json(CUSTOM)], ["settings", { version: 2 }]);
 
+    dialog.showNotInstalled = true;
+    dialog.menuFor = "claude";
+    gpui.byId(dialog.view(t), "agent-menu-hide").handlers.on_click({}, cx);
+    await cx.settle();
+    await cx.settle();
+    expect("folder_delete now deletes a stock agent at once", [dialog.view(t).props.id, json(CUSTOM)], ["settings", { version: 2, claude: null }]);
+
     const store = await import(FOLDERS + "store.js");
     const data = { list: [], folder_by_space: {}, archive: [{ id: "a1", name: null, label: "api", folder: null, archived_at: 1, tabs: [] }], colors: {}, version: 4 };
     sharedState.set("space-folders", { [store.key(null)]: data });
@@ -773,7 +780,7 @@ const CASES = {
       dialog.inputs.fresh.set_value("mine --fast");
       click(dialog.view(t), "agent-save", cx);
       await cx.settle();
-      expect(`A find broken by hand ${when} the form opened is named, and nothing saved`, [dialog.problem, json(CUSTOM)], ["The lookup (find) stored for mine in agents.json is not valid; fix it in the file, which Open the folder shows.", broken]);
+      expect(`A find broken by hand ${when} the form opened is named, and nothing saved`, [dialog.problem, json(CUSTOM)], ["The lookup (find) stored for mine in agents.json is not valid; type a new one in Lookup script and Lookup fields.", broken]);
     }
   },
 
@@ -799,7 +806,7 @@ const CASES = {
     const list = dialog.view(t);
     const row = gpui.byId(list, "agent-claude");
     dialog.askDelete("claude", cx);
-    expect("A deleted stock agent shows tagged, and Back to stock says what it brings back", [row && gpui.text(row), row?.props.tooltip, gpui.text(dialog.view(t))], ["claude | Deleted", "Not used by Restore", 'Put "claude" back to stock? | It goes back among the built-in agents, and Restore runs its built-in commands again. | Keep my changes | Back to stock']);
+    expect("A deleted stock agent shows tagged, and Back to stock says what it brings back", [row && gpui.text(row), row?.props.tooltip, gpui.text(dialog.view(t))], ["claude | Deleted", "Not used by Restore", 'Put "claude" back to stock? | It goes back among the built-in agents, and Restore runs its built-in commands again. | Keep it deleted | Back to stock']);
   },
 
   async "section-problem"() {
@@ -1193,6 +1200,485 @@ const CASES = {
     expect("Delete from the agent form, confirmed, goes back to the list, which no longer shows it", [dialog.view(t).props.id, json(CUSTOM), dialog.agents().some((/** @type {any} */ agent) => agent.id === "mine")], ["settings", { version: 2 }, false]);
   },
 
+  async "agent-names"() {
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    await stock({ claude: { match: ["claude-code"], fresh: ["claude"], env: ["CLAUDE_CONFIG_DIR"], find: { run: ["cat a", "cat b"], session: "sessionId", folder: "cwd" } } });
+    dialog.load(cx);
+    await cx.settle();
+    dialog.section = "Agent commands";
+    dialog.edit("claude", cx);
+    const form = dialog.view(t);
+    const shown = [dialog.inputs.match.value(), dialog.inputs.env.value(), dialog.script.value(), JSON.parse(dialog.lookupFields.value())];
+    expect("The agent form shows the other names, the account variables and the lookup", [shown, Boolean(gpui.byId(form, "agent-script")), Boolean(gpui.byId(form, "agent-fields"))],
+      [["claude-code", "CLAUDE_CONFIG_DIR", "cat a\ncat b", { session: "sessionId", folder: "cwd" }], true, true]);
+
+    click(form, "agent-save", cx);
+    await cx.settle();
+    expect("A stock agent saved untouched writes nothing", [dialog.problem, json(CUSTOM)], [null, { version: 2 }]);
+
+    dialog.edit("claude", cx);
+    dialog.inputs.env.set_value("1BAD");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    expect("A word that is no variable name is refused, and nothing saved", [dialog.problem, json(CUSTOM)], ["1BAD is not a variable name: letters, digits and underscores, not starting with a digit.", { version: 2 }]);
+
+    dialog.inputs.match.set_value("claude-code cc");
+    dialog.inputs.env.set_value("");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    expect("Other names are stored as typed, and emptied account variables as null over the stock ones", [dialog.problem, json(CUSTOM)], [null, { version: 2, claude: { match: ["claude-code", "cc"], env: null } }]);
+  },
+
+  async "agent-lookup"() {
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    await stock({ claude: { fresh: ["claude"], find: { run: ["cat a", "cat b"], session: "sessionId", folder: "cwd" } } });
+    dialog.load(cx);
+    await cx.settle();
+    dialog.section = "Agent commands";
+    /** @param {string} script @param {string} fields */
+    const save = async (script, fields) => {
+      dialog.edit("claude", cx);
+      dialog.script.set_value(script);
+      dialog.lookupFields.set_value(fields);
+      click(dialog.view(t), "agent-save", cx);
+      await cx.settle();
+      return [dialog.problem, json(CUSTOM)];
+    };
+    const nothing = { version: 2 };
+    expect("Lookup fields as they opened, spaced another way, write nothing, the stock script of several lines included", await save("cat a\ncat b", '{"session":"sessionId","folder":"cwd"}'), [null, { version: 2 }]);
+    expect("An empty session is refused", await save("cat a", '{ "session": "" }'), ['Lookup fields need "session", the field holding the chat\'s id; it is empty.', { version: 2 }]);
+    expect("A misspelt lookup key is refused, naming it", await save("cat a", '{ "session": "id", "titel": "x" }'), ["titel is not a lookup field; they are session, folder, title, title_prefix, pick, where.", { version: 2 }]);
+    expect("A null in where is refused", await save("cat a", '{ "session": "id", "where": { "kind": null } }'), ['A value in "where" is null, which would match every chat; give the value to match.', { version: 2 }]);
+    const [notJson, kept] = await save("cat a", "{ session");
+    expect("Lookup fields that are not JSON are refused, with the parser's reason", [String(notJson).startsWith("Lookup fields are not JSON: "), kept], [true, nothing]);
+    expect("Lookup fields that are no object are refused", await save("cat a", "[1]"), ['Lookup fields are one JSON object, like { "session": "id" }.', nothing]);
+    expect("A run in the lookup fields is refused", await save("cat a", '{ "run": "x", "session": "id" }'), ["The script goes in Lookup script, not in Lookup fields.", nothing]);
+    expect("Lookup fields with no script are refused", await save("", '{ "session": "id" }'), ["Lookup fields need a lookup script that prints the chats.", nothing]);
+    expect("A lookup with no session is refused", await save("cat a", '{ "folder": "cwd" }'), ['Lookup fields need "session", the field holding the chat\'s id; "folder", "title" and "title_prefix" are text, "pick" is "title" with a "title", and "where" is an object.', nothing]);
+    expect("A changed lookup of a stock agent stores only what differs, and null for a field taken out", await save("cat c", '{ "session": "sessionId" }'), [null, { version: 2, claude: { find: { run: "cat c", folder: null } } }]);
+    expect("An emptied lookup of a stock agent is stored as null", await save("", ""), [null, { version: 2, claude: { find: null } }]);
+
+    dialog.edit(null, cx);
+    dialog.name.set_value("mine");
+    dialog.inputs.fresh.set_value("mine");
+    dialog.script.set_value("cat x\ncat y");
+    dialog.lookupFields.set_value('{ "session": "id" }');
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    expect("A new agent stores its whole lookup", [dialog.problem, json(CUSTOM).mine], [null, { fresh: ["mine"], find: { run: "cat x\ncat y", session: "id" } }]);
+  },
+
+  async "alias-lookup"() {
+    const { dialog, cx } = await settingsDialog({ version: 2, cw: { type: "claude" }, cv: { type: "claude", find: { run: "cat b", session: "id" } } });
+    const { agentTable, rereadAgents } = await import(FOLDERS + "agents.js");
+    await stock({
+      claude: { fresh: ["claude"], env: ["CLAUDE_CONFIG_DIR"], find: { run: "cat a", session: "sessionId", folder: "cwd" } },
+      codex: { fresh: ["codex"], env: ["CODEX_HOME"] },
+    });
+    rereadAgents();
+    dialog.load(cx);
+    await cx.settle();
+    dialog.section = "Agent commands";
+    rereadAgents();
+    expect("An alias's own lookup replaces its base's whole, as stored aliases expect", (await agentTable()).cv?.find, { run: "cat b", session: "id" });
+
+    dialog.edit("cw", cx);
+    dialog.inputs.fresh.set_value("cw --mine");
+    click(dialog.view(t), "works-like-codex", cx);
+    expect("Works like refills the fields still as they opened from the new agent, and keeps what was typed", [dialog.inputs.env.value(), dialog.script.value(), dialog.inputs.fresh.value()], ["CODEX_HOME", "", "cw --mine"]);
+
+    dialog.edit("cw", cx);
+    dialog.script.set_value("cat /my/chats.json");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    rereadAgents();
+    const table = await agentTable();
+    const shownFields = () => { dialog.edit("cw", cx); return JSON.parse(dialog.lookupFields.value() || "{}"); };
+    expect("An alias whose lookup script alone changed stores its whole lookup, and keeps its base's fields in the table and the form", [json(CUSTOM).cw, table.cw?.find?.session, shownFields().session], [{ type: "claude", find: { run: "cat /my/chats.json", session: "sessionId", folder: "cwd" } }, "sessionId", "sessionId"]);
+
+    dialog.edit("cw", cx);
+    dialog.script.set_value("cat a");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    expect("An alias's lookup put back to its base's stores none", json(CUSTOM).cw, { type: "claude" });
+
+    dialog.edit("cw", cx);
+    dialog.inputs.env.set_value("");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    rereadAgents();
+    expect("An alias's emptied account variables stay empty in the table", [json(CUSTOM).cw.env, (await agentTable()).cw?.env], [null, undefined]);
+
+    dialog.edit("cv", cx);
+    dialog.script.set_value("");
+    dialog.lookupFields.set_value("");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    rereadAgents();
+    expect("An alias's emptied lookup is stored as none, so it does not take its base's", [json(CUSTOM).cv, (await agentTable()).cv?.find], [{ type: "claude", find: null }, undefined]);
+
+    files.set(CUSTOM, JSON.stringify({ ...json(CUSTOM), cw: { type: "claude", env: ["MINE"] } }));
+    dialog.load(cx);
+    await cx.settle();
+    dialog.edit("cw", cx);
+    click(dialog.view(t), "works-like-codex", cx);
+    expect("Works like keeps showing the alias's own stored values", dialog.inputs.env.value(), "MINE");
+  },
+
+  async "hidden-form"() {
+    const { dialog, cx } = await settingsDialog({ version: 2, claude: null });
+    await stock({ claude: { fresh: ["claude"], env: ["CLAUDE_CONFIG_DIR"], find: { run: "cat a", session: "sessionId" } } });
+    dialog.load(cx);
+    await cx.settle();
+    dialog.section = "Agent commands";
+    dialog.showNotInstalled = true;
+    dialog.edit("claude", cx);
+    expect("A Deleted agent opens with its stock values", [dialog.inputs.fresh.value(), dialog.inputs.env.value(), Boolean(dialog.script.value())], ["claude", "CLAUDE_CONFIG_DIR", true]);
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    expect("Saving it as it opened brings it back", json(CUSTOM), { version: 2 });
+  },
+
+  async "agent-lookup-enter"() {
+    const { dialog, cx } = await settingsDialog({ version: 2, mine: { fresh: ["mine"] } });
+    dialog.section = "Agent commands";
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --x");
+    dialog.script.emit("focus", cx);
+    press(dialog.view(t), "enter", cx);
+    await cx.settle();
+    const inside = [dialog.editing !== null, json(CUSTOM)];
+    dialog.script.emit("blur", cx);
+    press(dialog.view(t), "enter", cx);
+    await cx.settle();
+    expect("Enter in a lookup area does not save the form, and in another field it does", [inside, dialog.editing, json(CUSTOM)], [[true, { version: 2, mine: { fresh: ["mine"] } }], null, { version: 2, mine: { fresh: ["mine", "--x"] } }]);
+
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --y");
+    dialog.lookupFields.emit("focus", cx);
+    dialog.script.emit("focus", cx);
+    dialog.lookupFields.emit("blur", cx);
+    press(dialog.view(t), "enter", cx);
+    await cx.settle();
+    expect("Going back from Lookup fields to Lookup script, where Herdr sends the script's focus before the fields' blur, Enter still does not save",
+      [dialog.editing !== null, json(CUSTOM).mine.fresh], [true, ["mine", "--x"]]);
+  },
+
+  async "agent-text-lists"() {
+    const { dialog, cx } = await settingsDialog({ version: 2, mine: { fresh: ["mine"], match: "my-cli" } });
+    dialog.section = "Agent commands";
+    dialog.edit("mine", cx);
+    expect("An agent whose other names were written by hand as text opens, showing the text", dialog.inputs.match.value(), "my-cli");
+    dialog.inputs.match.set_value("my-cli other");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    expect("Saving it stores the names as a list", json(CUSTOM).mine.match, ["my-cli", "other"]);
+
+    dialog.edit("mine", cx);
+    files.set(CUSTOM, JSON.stringify({ ...json(CUSTOM), mine: { ...json(CUSTOM).mine, env: ["NEW_HOME"] } }));
+    dialog.inputs.fresh.set_value("mine --x");
+    click(dialog.view(t), "agent-save", cx);
+    await cx.settle();
+    expect("A list the form left alone keeps a hand edit made while it was open", json(CUSTOM).mine, { fresh: ["mine", "--x"], match: ["my-cli", "other"], env: ["NEW_HOME"] });
+  },
+
+  async "agent-form-edges"() {
+    /** @param {Record<string, unknown>} custom @param {Record<string, any>} [table] */
+    const open = async (custom, table) => {
+      const made = await settingsDialog(custom);
+      if (table) {
+        await stock(table);
+        const { rereadAgents } = await import(FOLDERS + "agents.js");
+        rereadAgents();
+        made.dialog.load(made.cx);
+        await made.cx.settle();
+      }
+
+      made.dialog.section = "Agent commands";
+      made.dialog.showNotInstalled = true;
+      return made;
+    };
+    /** @param {any} dialog @param {any} cx */
+    const save = async (dialog, cx) => { click(dialog.view(t), "agent-save", cx); await cx.settle(); return [dialog.problem, json(CUSTOM)]; };
+
+    let { dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find: { run: "cat a", session: "id", note: "x" } } });
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --fast");
+    expect("A key of its own in a stored lookup left alone does not block saving another field", await save(dialog, cx), [null, { version: 2, mine: { fresh: ["mine", "--fast"], find: { run: "cat a", session: "id", note: "x" } } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find: { session: "" } } }));
+    dialog.edit(null, cx, true);
+    dialog.name.set_value("mw");
+    click(dialog.view(t), "works-like-mine", cx);
+    const baseNote = "mine, the agent it works like, is not valid in agents.json; open it and save it first.";
+    expect("Add alias of an agent whose lookup is broken is refused with a note naming that agent", await save(dialog, cx), [baseNote, { version: 2, mine: { fresh: ["mine"], find: { session: "" } } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], env: "MY_HOME" } }));
+    dialog.edit(null, cx, true);
+    dialog.name.set_value("mw");
+    click(dialog.view(t), "works-like-mine", cx);
+    expect("Add alias of an agent whose env is broken names that agent", await save(dialog, cx), [baseNote, { version: 2, mine: { fresh: ["mine"], env: "MY_HOME" } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find: { session: "" } }, mw: { type: "mine" } }));
+    dialog.edit("mw", cx);
+    dialog.inputs.fresh.set_value("mine --x");
+    expect("Saving an alias of an agent whose lookup is broken names that agent", await save(dialog, cx), [baseNote, { version: 2, mine: { fresh: ["mine"], find: { session: "" } }, mw: { type: "mine" } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], match: "a b" } }));
+    dialog.edit("mine", cx);
+    files.set(CUSTOM, JSON.stringify({ version: 2, mine: { fresh: ["mine"], match: ["c", "d"] } }));
+    dialog.inputs.fresh.set_value("mine --x");
+    expect("A hand fix of an unusable list made while the form is open is kept", await save(dialog, cx), [null, { version: 2, mine: { fresh: ["mine", "--x"], match: ["c", "d"] } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find: { run: "cat a", session: "id", note: "x" } } }));
+    dialog.edit(null, cx, true);
+    dialog.name.set_value("mw");
+    click(dialog.view(t), "works-like-mine", cx);
+    expect("Add alias of that agent shows no lists or lookup, and saves", [Boolean(gpui.byId(dialog.view(t), "agent-script")), Boolean(gpui.byId(dialog.view(t), "agent-fields")), (await save(dialog, cx))[0], json(CUSTOM).mw], [false, false, null, { type: "mine" }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], match: "my-cli", env: "MY_HOME" } }));
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --fast");
+    expect("Lists written as text and left alone are stored as lists when another field is saved", await save(dialog, cx), [null, { version: 2, mine: { fresh: ["mine", "--fast"], match: ["my-cli"], env: ["MY_HOME"] } }]);
+
+    const table = { claude: { fresh: ["claude"], env: ["CLAUDE_CONFIG_DIR"], find: { run: "cat a\n", session: "sessionId" } }, codex: { fresh: ["codex"], env: ["CODEX_HOME"] } };
+    ({ dialog, cx } = await open({ version: 2, cw: { type: "claude" } }, table));
+    dialog.edit("cw", cx);
+    dialog.inputs.env.set_value("OTHER");
+    click(dialog.view(t), "works-like-codex", cx);
+    dialog.inputs.env.set_value("CLAUDE_CONFIG_DIR");
+    expect("After Works like changes, a field typed back to the old agent's value is stored, since it differs from the new one", (await save(dialog, cx))[1].cw, { type: "codex", env: ["CLAUDE_CONFIG_DIR"] });
+
+    ({ dialog, cx } = await open({ version: 2, claude: { fresh: ["claude", "--x"] } }, table));
+    dialog.edit("claude", cx);
+    dialog.inputs.fresh.set_value("claude");
+    expect("A list typed back to its stock value drops the entry", (await save(dialog, cx))[1], { version: 2 });
+
+    dialog.edit("claude", cx);
+    dialog.lookupFields.set_value('{ "session": "id" }');
+    expect("A changed lookup field of a stock script ending in a newline stores that field alone", (await save(dialog, cx))[1], { version: 2, claude: { find: { session: "id" } } });
+
+    ({ dialog, cx } = await open({ version: 2, codex: { find: { run: "cat c", session: "id" } } }, table));
+    dialog.edit("codex", cx);
+    dialog.script.set_value("");
+    dialog.lookupFields.set_value("");
+    expect("Emptying the lookup added to a stock agent that has none drops the entry", (await save(dialog, cx))[1], { version: 2 });
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find: { run: "cat a", session: "id" } } }));
+    dialog.edit("mine", cx);
+    dialog.script.set_value("");
+    dialog.lookupFields.set_value("");
+    expect("Emptying an added agent's lookup drops it", (await save(dialog, cx))[1].mine, { fresh: ["mine"] });
+
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --y");
+    dialog.lookupFields.emit("focus", cx);
+    press(dialog.view(t), "enter", cx);
+    await cx.settle();
+    const inFields = [dialog.editing !== null, json(CUSTOM).mine.fresh];
+    press(dialog.view(t), "escape", cx);
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --z");
+    press(dialog.view(t), "enter", cx);
+    await cx.settle();
+    expect("Enter in Lookup fields does not save, and after the form closed from there Enter in the next form does", [inFields, json(CUSTOM).mine.fresh], [[true, ["mine"]], ["mine", "--z"]]);
+
+    dialog.menuFor = "mine";
+    const menu = dialog.view(t);
+    dialog.edit("mine", cx);
+    expect("An added agent has one Delete, in its menu and its form", [Boolean(gpui.byId(menu, "agent-menu-hide")), Boolean(gpui.byId(menu, "agent-menu-delete")), Boolean(gpui.byId(dialog.view(t), "agent-hide")), Boolean(gpui.byId(dialog.view(t), "agent-delete"))], [false, true, false, true]);
+
+    /** @type {[string, Record<string, unknown>, unknown][]} */
+    const shapes = [
+      ["an empty continue", { continue: [] }, { fresh: ["mine", "--fast"] }],
+      ["an empty resume", { resume: [] }, { fresh: ["mine", "--fast"] }],
+      ["empty account variables", { env: [] }, { fresh: ["mine", "--fast"] }],
+      ["account variables as an object", { env: { A: 1 } }, { fresh: ["mine", "--fast"] }],
+      ["other names as a number", { match: 5 }, { fresh: ["mine", "--fast"] }],
+      ["other names holding an object", { match: [{}, "my-cli"] }, { fresh: ["mine", "--fast"], match: ["my-cli"] }],
+    ];
+    for (const [what, extra, stored] of shapes) {
+      ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], ...extra } }));
+      dialog.edit("mine", cx);
+      dialog.inputs.fresh.set_value("mine --fast");
+      expect(`A list stored as ${what} and left alone is stored as the form shows it`, await save(dialog, cx), [null, { version: 2, mine: stored }]);
+    }
+
+    const unusable = "The lookup (find) stored for {id} in agents.json is not valid; type a new one in Lookup script and Lookup fields.";
+    for (const find of [{}, [], "cat a"]) {
+      ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find } }));
+      dialog.edit("mine", cx);
+      dialog.inputs.fresh.set_value("mine --fast");
+      expect(`A lookup stored as ${JSON.stringify(find)} and left alone is refused, and the file kept`, await save(dialog, cx), [unusable.replace("{id}", "mine"), { version: 2, mine: { fresh: ["mine"], find } }]);
+    }
+
+    ({ dialog, cx } = await open({ version: 2, claude: { find: "cat ~/chats.json" } }, table));
+    dialog.edit("claude", cx);
+    dialog.inputs.fresh.set_value("claude --fast");
+    expect("A stock agent's lookup stored as text and left alone is refused, so the built-in lookup is not turned off", await save(dialog, cx), [unusable.replace("{id}", "claude"), { version: 2, claude: { find: "cat ~/chats.json" } }]);
+
+    const handFind = { version: 2, mine: { fresh: ["mine"], find: { run: "cat /old", session: "id", folder: "cwd" } } };
+    ({ dialog, cx } = await open(handFind));
+    dialog.edit("mine", cx);
+    files.set(CUSTOM, JSON.stringify({ version: 2, mine: { fresh: ["mine"], find: { run: "cat /hand", session: "id", folder: "cwd" } } }));
+    dialog.lookupFields.set_value('{ "session": "id" }');
+    expect("A hand edit of the lookup script made while only Lookup fields changed is kept", (await save(dialog, cx))[1].mine.find, { run: "cat /hand", session: "id" });
+
+    ({ dialog, cx } = await open(handFind));
+    dialog.edit("mine", cx);
+    files.set(CUSTOM, JSON.stringify({ version: 2, mine: { fresh: ["mine"], find: { run: "cat /old", session: "sid", folder: "cwd" } } }));
+    dialog.script.set_value("cat /new");
+    expect("A hand edit of the lookup fields made while only Lookup script changed is kept", (await save(dialog, cx))[1].mine.find, { run: "cat /new", session: "sid", folder: "cwd" });
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"] } }));
+    dialog.edit("mine", cx);
+    files.set(CUSTOM, JSON.stringify({ version: 2, mine: { fresh: ["mine"], find: { run: "cat /hand", session: "id" } } }));
+    dialog.lookupFields.set_value('{ "session": "sid" }');
+    expect("Lookup fields typed for a lookup script added by hand while the form is open are saved with it", await save(dialog, cx), [null, { version: 2, mine: { fresh: ["mine"], find: { run: "cat /hand", session: "sid" } } }]);
+
+    ({ dialog, cx } = await open(handFind));
+    dialog.edit("mine", cx);
+    const noFind = { version: 2, mine: { fresh: ["mine"] } };
+    files.set(CUSTOM, JSON.stringify(noFind));
+    dialog.lookupFields.set_value('{ "session": "sid" }');
+    expect("Lookup fields typed after the lookup script was removed by hand are refused, with the file kept", await save(dialog, cx), ["Lookup fields need a lookup script that prints the chats.", noFind]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find: { run: "cat a", session: "id" } }, mw: { type: "mine" } }));
+    dialog.edit("mw", cx);
+    files.set(CUSTOM, JSON.stringify({ version: 2, mine: { fresh: ["mine"], find: { run: "cat a", session: "sid" } }, mw: { type: "mine" } }));
+    dialog.script.set_value("cat b");
+    expect("An alias's lookup script saved after its base's fields changed by hand takes the base's fields as the file has them", (await save(dialog, cx))[1].mw, { type: "mine", find: { run: "cat b", session: "sid" } });
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], env: ["1BAD"] } }));
+    dialog.edit("mine", cx);
+    files.set(CUSTOM, JSON.stringify({ version: 2, mine: { fresh: ["mine"], env: ["GOOD"] } }));
+    dialog.inputs.fresh.set_value("mine --fast");
+    expect("Account variables fixed by hand while the form is open are kept when another field is saved", await save(dialog, cx), [null, { version: 2, mine: { fresh: ["mine", "--fast"], env: ["GOOD"] } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"] }, other: { fresh: ["other"] }, mw: { type: "mine" } }));
+    dialog.edit("mw", cx);
+    const baseMadeAlias = { version: 2, mine: { fresh: ["mine"], type: "other" }, other: { fresh: ["other"] }, mw: { type: "mine" } };
+    files.set(CUSTOM, JSON.stringify(baseMadeAlias));
+    dialog.inputs.fresh.set_value("mw --x");
+    expect("An alias whose base was made an alias by hand while the form is open is refused, with the file kept", await save(dialog, cx), ["mine works like another agent itself now; pick the agent it works like again.", baseMadeAlias]);
+
+    const twoBases = { mine: { fresh: ["mine"], find: { run: "cat a", session: "id" } }, other: { fresh: ["other"], find: { run: "cat o", session: "sid" } } };
+    ({ dialog, cx } = await open({ version: 2, ...twoBases, mw: { type: "mine" } }));
+    dialog.edit("mw", cx);
+    files.set(CUSTOM, JSON.stringify({ version: 2, ...twoBases, mw: { type: "other" } }));
+    dialog.script.set_value("cat b");
+    expect("Works like left alone keeps the agent an alias was set to work like by hand while the form is open", (await save(dialog, cx))[1].mw, { type: "other", find: { run: "cat b", session: "sid" } });
+
+    files.set(CUSTOM, JSON.stringify({ version: 2, mine: { fresh: ["mine"], find: { run: "cat a", session: "" } } }));
+    const { agentTable, rereadAgents } = await import(FOLDERS + "agents.js");
+    rereadAgents();
+    expect("A stored lookup with an empty session keeps its agent", (await agentTable()).mine?.fresh, ["mine"]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], match: [""] } }));
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --fast");
+    expect("Other names stored as one empty word are dropped when another field is saved", await save(dialog, cx), [null, { version: 2, mine: { fresh: ["mine", "--fast"] } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"] } }));
+    dialog.edit("mine", cx);
+    dialog.inputs.match.set_value("''");
+    expect("Other names typed as an empty word store none", await save(dialog, cx), [null, { version: 2, mine: { fresh: ["mine"] } }]);
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], resume: ["mine"], find: { run: "cat a", session: "id", note: "x" } } }));
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --fast");
+    expect("Stored commands that no agent can use get the note about the commands, not the lookup", (await save(dialog, cx))[0], "A new chat command is needed, and Resume a chat needs {session} where the chat's id goes.");
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], env: ["MY-HOME"] } }));
+    dialog.edit("mine", cx);
+    dialog.inputs.fresh.set_value("mine --fast");
+    expect("A stored account variable that is no variable name is named in the note", (await save(dialog, cx))[0], "MY-HOME is not a variable name: letters, digits and underscores, not starting with a digit.");
+
+    ({ dialog, cx } = await open({ version: 2, mine: { fresh: ["mine"], find: { run: 5, session: "id" } } }));
+    dialog.edit("mine", cx);
+    expect("A lookup script stored as a number opens as its text", dialog.script.value(), "5");
+  },
+
+  async "stock-delete"() {
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    dialog.section = "Agent commands";
+    dialog.showNotInstalled = true;
+    dialog.menuFor = "claude";
+    const menu = dialog.view(t);
+    expect("A stock agent's menu offers Delete, and no Back to stock", [Boolean(gpui.byId(menu, "agent-menu-hide")), gpui.byId(menu, "agent-menu-stock")], [true, null]);
+
+    click(menu, "agent-menu-hide", cx);
+    const ask = dialog.view(t);
+    expect("Delete on a stock agent asks, and says Back to stock brings it back", [ask.props.id, gpui.text(ask)], ["agent-hide-ask", 'Delete the agent "claude"? | Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent']);
+
+    click(ask, "agent-hide-keep", cx);
+    expect("Keep goes back to the list and writes nothing", [dialog.view(t).props.id, json(CUSTOM)], ["settings", { version: 2 }]);
+
+    dialog.edit("claude", cx);
+    click(dialog.view(t), "agent-hide", cx);
+    click(dialog.view(t), "agent-hide-keep", cx);
+    expect("Keep after Delete from the form goes back to the list", dialog.view(t).props.id, "settings");
+
+    dialog.edit("claude", cx);
+    click(dialog.view(t), "agent-hide", cx);
+    click(dialog.view(t), "agent-hide-confirm", cx);
+    await cx.settle();
+    await cx.settle();
+    const row = dialog.agents().find((/** @type {any} */ agent) => agent.id === "claude");
+    expect("Delete from the stock agent's form stores it as null, and the list shows it Deleted", [json(CUSTOM), row?.state], [{ version: 2, claude: null }, "hidden"]);
+    expect("The question closes after Delete agent", dialog.view(t).props.id, "settings");
+
+    const late = await settingsDialog({ version: 2 });
+    late.dialog.section = "Agent commands";
+    late.dialog.askHide("claude", late.cx);
+    const changedMeanwhile = { version: 2, cw: { type: "claude" } };
+    files.set(CUSTOM, JSON.stringify(changedMeanwhile));
+    click(late.dialog.view(t), "agent-hide-confirm", late.cx);
+    await late.cx.settle();
+    expect("An alias added while the Delete question is open stops the delete, with a note", [late.dialog.problem, json(CUSTOM)], ['"claude" or an alias of it changed in agents.json while the question was open, so nothing was changed; look at it again first.', changedMeanwhile]);
+  },
+
+  async "stock-delete-changed"() {
+    const { dialog, cx } = await settingsDialog({ version: 2, claude: { match: ["cc"] }, cw: { type: "claude" } });
+    dialog.section = "Agent commands";
+    dialog.menuFor = "claude";
+    expect("A changed stock agent's menu offers Delete too", Boolean(gpui.byId(dialog.view(t), "agent-menu-hide")), true);
+
+    dialog.edit("claude", cx);
+    click(dialog.view(t), "agent-hide", cx);
+    expect("Delete on a changed stock agent says the changes go for good and names the aliases that stop with it", gpui.text(dialog.view(t)), 'Delete the agent "claude"? | Your own commands, names and lookup for it go from ~/.config/herdr-kai/agents.json, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its alias "cw" stops too, since it runs this agent\'s commands. It stays in the list as Deleted, and Back to stock brings back only the built-in one. | Keep the agent | Delete agent');
+
+    const two = await settingsDialog({ version: 2, cw: { type: "claude" }, cx: { type: "claude" } });
+    two.dialog.section = "Agent commands";
+    two.dialog.askHide("claude", two.cx);
+    expect("Two aliases are both named", gpui.text(two.dialog.view(t)), 'Delete the agent "claude"? | Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its aliases "cw", "cx" stop too, since they run this agent\'s commands. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent');
+
+    const own = await settingsDialog({ version: 2, cw: { type: "claude", fresh: ["cw", "--mine"], env: null }, cx: { type: "claude" } });
+    own.dialog.section = "Agent commands";
+    own.dialog.askHide("claude", own.cx);
+    expect("An alias with a new chat command of its own keeps working, so it is not named", gpui.text(own.dialog.view(t)), 'Delete the agent "claude"? | Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its alias "cx" stops too, since it runs this agent\'s commands. It stays in the list as Deleted, and Back to stock brings it back. | Keep the agent | Delete agent');
+
+    const added = await settingsDialog({ version: 2, mine: { fresh: ["mine"] }, mw: { type: "mine" } });
+    added.dialog.section = "Agent commands";
+    added.dialog.deleting = "mine";
+    expect("Deleting an added agent names its aliases that stop with it", gpui.text(added.dialog.view(t)), 'Delete the agent "mine"? | Its entry goes from ~/.config/herdr-kai/agents.json, and Restore no longer starts or resumes it: an archived space restored meanwhile opens its tabs as a shell, and their chats leave the archive. Its alias "mw" stops too, since it runs this agent\'s commands. | Keep the agent | Delete agent');
+
+    /** @type {[string, Record<string, unknown>, Record<string, unknown>, string][]} */
+    const lateCases = [
+      ["Delete of an added agent", { version: 2, mine: { fresh: ["mine"] } }, { version: 2, mine: { fresh: ["mine", "--hand"] } }, "mine"],
+      ["Back to stock", { version: 2, claude: { match: ["cc"] } }, { version: 2, claude: { match: ["dd"] } }, "claude"],
+    ];
+    for (const [what, before, meanwhile, id] of lateCases) {
+      const late = await settingsDialog(before);
+      late.dialog.section = "Agent commands";
+      late.dialog.askDelete(id, late.cx);
+      files.set(CUSTOM, JSON.stringify(meanwhile));
+      click(late.dialog.view(t), "agent-delete-confirm", late.cx);
+      await late.cx.settle();
+      expect(`${what} after the entry changed while the question was open changes nothing, with a note`, [late.dialog.problem, json(CUSTOM)], [`"${id}" or an alias of it changed in agents.json while the question was open, so nothing was changed; look at it again first.`, meanwhile]);
+    }
+  },
+
   async "alias-form"() {
     const { dialog, cx } = await settingsDialog({ version: 2, cw: { type: "claude" } });
     dialog.section = "Agent commands";
@@ -1323,8 +1809,18 @@ const CASES = {
       [rule("{CLIENTS}/a-*", pathVars({ path_vars: vars }))?.test("/home/me/Projects/clients/a-1/src"), rule("{HOME_DIR}/x", pathVars({}))?.test("/Users/me/x")], [true, true]);
     expect("A key that is no variable name, or whose value is no text, is not offered",
       Object.keys(pathVars({ path_vars: /** @type {any} */ ({ "PROJECTS-DIR": "~/Projects", OK: "/srv", N: 1 }) })), ["OK", "HOME_DIR"]);
-    expect("A variable another machine lacks is named with that machine's file", unknownVar("{PROJECTS_DIR}/x", "box"),
-      '{PROJECTS_DIR} is not a path variable: name its folder under "path_vars" in ~/.config/herdr-kai/folders.json on box.');
+    expect("A variable another machine lacks is named with that machine and where to add it", unknownVar("{PROJECTS_DIR}/x", "box"),
+      '{PROJECTS_DIR} is not a path variable on box: add it in Mod settings, Path variables.');
+    const long = "/" + "a".repeat(4094);
+    expect("A path longer than a path can be once filled in is named as too long, a variable on its own or with more after it",
+      [unknownVar("{A}", null, { A: "/a".repeat(2050) }), unknownVar("{A}/x", null, { A: long })],
+      ["{A} is longer than 4096 characters with its variables filled in, so it has no folder.", "{A}/x is longer than 4096 characters with its variables filled in, so it has no folder."]);
+    const edge = "/" + "a".repeat(4095), half = "/" + "a".repeat(2999);
+    const chain = Object.fromEntries([...Array(8)].map((_, i) => [`D${i}`, `{D${i + 1}}`]));
+    const deep = "{D0} goes through more than 8 variables, so it has no folder.";
+    expect("Two variables that fit alone but not together are too long, a path of exactly 4096 fills in, and a chain of 9 ending in one stays a chain, named without the space before it in a list",
+      [unknownVar("{A}{A}", null, { A: half }), unknownVar("{A}", null, { A: edge }), unknownVar("{D0}", null, { ...chain, D8: edge }), unknownVar(" {D0}", null, { ...chain, D8: "/x" })],
+      ["{A}{A} is longer than 4096 characters with its variables filled in, so it has no folder.", null, deep, deep]);
     expect("A value ending in / fills in without a doubled slash", rule("{P}/web", pathVars({ path_vars: { P: "~/Projects/" } }))?.test("/home/me/Projects/web"), true);
 
     hooks.exec = (command, args) => {
@@ -1350,6 +1846,104 @@ const CASES = {
     expect("A new folder started in a variable is named after the variable's folder", fresh.name.value(), "clients");
     expect("The help names the variables on a machine that has some", gpui.text(dialog.view(t)).includes("open a space there. Type { for a path variable."), true);
 
+    /** @type {{ args: string[], on: string | null, answer: (value: unknown) => void }[]} */
+    const held = [];
+    const quick = hooks.exec;
+    hooks.exec = (command, args, options) => command === "sh" && args[1].startsWith("ls -d")
+      ? new Promise((resolve) => { held.push({ args, on: options?.on ?? null, answer: resolve }); })
+      : quick(command, args, options);
+    const lsOf = (dir) => ({ code: 0, stdout: dir ? `${dir}/\n` : "", stderr: "" });
+    dialog.path.type("{", cx);
+    dialog.path.type("~/Projects/w", cx);
+    await tick();
+    const waiting = dialog.hints;
+    dialog.path.type("~/Projects/x", cx);
+    await tick();
+    held[1].answer(lsOf(""));
+    held[0].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    const older = dialog.hints;
+    dialog.path.type("~/Projects/w", cx);
+    await tick();
+    held[2].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    dialog.path.type("~/Projects/we", cx);
+    await tick();
+    const fitting = dialog.hints;
+    held[3].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    dialog.focused = "match";
+    press(dialog.view(t), "tab", cx);
+    const otherField = dialog.path.value();
+    dialog.path.emit("focus", cx);
+    dialog.path.type("/srv/a", cx);
+    await tick();
+    press(dialog.view(t), "tab", cx);
+    held[4].answer(lsOf("/srv/abc"));
+    await cx.settle();
+    const leftByTab = dialog.hints;
+    dialog.path.emit("focus", cx);
+    dialog.path.type("~/Projects/w", cx);
+    await tick();
+    held[5].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    dialog.name.emit("focus", cx);
+    const leftByFocus = dialog.hints;
+    dialog.path.emit("focus", cx);
+    dialog.path.type("~/Projects/w", cx);
+    await tick();
+    herdr.host.pick = async () => `${HOME}/Music`;
+    click(dialog.view(t), "folder-choose", cx);
+    await tick();
+    delete herdr.host.pick;
+    held[6].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    const picked = [dialog.path.value(), dialog.hints];
+    dialog.path.type("{", cx);
+    const listOpen = dialog.hints.length > 0;
+    herdr.host.pick = async () => `${HOME}/Music`;
+    click(dialog.view(t), "folder-choose", cx);
+    await cx.settle();
+    delete herdr.host.pick;
+    const choseOpen = [listOpen, dialog.hints];
+    sharedState.get("space-folders").box = sharedState.get("space-folders")[""];
+    herdr.host.machines = [{ name: null, layout: "ready" }, { name: "box", layout: "ready" }];
+    const remote = new EditDialog({ edit: "f1", machine: "box", fresh: false, overlay: "b" }, cx);
+    remote.path.emit("focus", cx);
+    remote.path.type("/srv/w", cx);
+    await tick();
+    held[7].answer(lsOf(""));
+    await cx.settle();
+    herdr.host.machines = [];
+    delete sharedState.get("space-folders").box;
+    dialog.path.type("~/Projects/w", cx);
+    await tick();
+    held[8].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    dialog.path.type("~/Projects/we", cx);
+    await tick();
+    press(dialog.view(t), "escape", cx);
+    held[9].answer(lsOf(`${HOME}/Projects/web`));
+    await cx.settle();
+    const escapedLate = dialog.hints;
+    hooks.exec = quick;
+    expect("A folder's dialog drops its hints while a path's folders are looked up, keeps the hints that still fit meanwhile and an older lookup's answer out, takes no hint by Tab from another field, closes them for good on Tab, on Escape, on another field's focus and after Choose…, an open list included, and asks the dialog's own machine",
+      [waiting, older, fitting, otherField, leftByTab, leftByFocus, picked, choseOpen, escapedLate, held.map((h) => h.on)],
+      [[], [], ["~/Projects/web"], "~/Projects/we", [], [], ["~/Music", []], [true, []], [], [null, null, null, null, null, null, null, "box", null, null]]);
+    dialog.path.type("~/Projects/w", cx);
+    await cx.settle();
+    dialog.path.emit("focus", cx);
+    const refocused = dialog.hints;
+    dialog.path.type("~/Projects/web", cx);
+    const whole = dialog.hints;
+    await cx.settle();
+    dialog.path.type("{", cx);
+    dialog.hex.emit("focus", cx);
+    const leftToHex = dialog.hints;
+    dialog.path.emit("focus", cx);
+    expect("Hints stay when their own field takes the focus again, leave out the path typed in full, and close when the colour field takes the focus",
+      [refocused, whole, leftToHex], [["~/Projects/web"], [], []]);
+
     dialog.path.type("{NOPE}/x", cx);
     dialog.saveFolder(cx);
     await cx.settle();
@@ -1358,8 +1952,8 @@ const CASES = {
     dialog.saveFolder(cx);
     await cx.settle();
     expect("Save refuses a variable that is not named, or that uses itself, and says which", [unknown, dialog.problem, closed], [
-      '{NOPE} is not a path variable: name its folder under "path_vars" in ~/.config/herdr-kai/folders.json.',
-      '{LOOP} uses itself in "path_vars" of ~/.config/herdr-kai/folders.json, so it has no folder.',
+      '{NOPE} is not a path variable: add it in Mod settings, Path variables.',
+      '{LOOP} leads back to itself, so it has no folder.',
       [],
     ]);
 
@@ -1367,7 +1961,19 @@ const CASES = {
     dialog.match.type("{NOPE}/web", cx);
     dialog.saveFolder(cx);
     expect("Rules of their own are refused at once when they name an unknown variable", [dialog.problem, closed],
-      ['{NOPE} is not a path variable: name its folder under "path_vars" in ~/.config/herdr-kai/folders.json.', []]);
+      ['{NOPE} is not a path variable: add it in Mod settings, Path variables.', []]);
+    dialog.path.type("~/nowhere", cx);
+    dialog.match.type(Array.from({ length: 80 }, (_, i) => `{PROJECTS_DIR}/${"d".repeat(60)}-${i}`).join(", "), cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    expect("Eighty rules on a variable are checked one by one, however long the whole list grows", dialog.problem, "~/nowhere is not a folder.");
+    sharedState.get("space-folders")[""].path_vars.LONG = "/" + "l".repeat(4094);
+    dialog.match.type("{PROJECTS_DIR}/x,  {LONG}", cx);
+    dialog.saveFolder(cx);
+    await cx.settle();
+    expect("A rule's spaces count toward its length, as matching fills them in before it trims", dialog.problem, "{LONG} is longer than 4096 characters with its variables filled in, so it has no folder.");
+    delete sharedState.get("space-folders")[""].path_vars.LONG;
+    dialog.path.type("~/Projects", cx);
     dialog.match.type("", cx);
 
     const template = `${HOME}/tpl/{{name}}`;
@@ -1766,10 +2372,550 @@ const CASES = {
     expect("OpenCode's chat is found by the title after its title_prefix", (await agentSession(null, "t1"))?.session, "ses-1");
   },
 
+  async "path-variables-dialog"() {
+    const { FOLDERS_FILE, remoteFiles } = herdr;
+    const start = {
+      version: 4, folder_by_space: {}, archive: [],
+      list: [{ id: "f1", name: "web", folded: false, path: "{PROJECTS_DIR}/web", match: "{PROJECTS_DIR}/web, api" }],
+      path_vars: { PROJECTS_DIR: "~/Projects", CLIENTS_DIR: "{PROJECTS_DIR}/clients" },
+    };
+    files.set(FOLDERS_FILE, JSON.stringify(start));
+    sharedState.set("space-folders", { "": start });
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    const written = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const { list, path_vars: vars } = json(FOLDERS_FILE);
+      return { path: list[0].path, match: list[0].match, vars };
+    };
+    dialog.section = "Path variables";
+    expect("With no machine picked, the section is this computer's, null", dialog.variableMachineOf(), null);
+    expect("Path variables lists each variable, {HOME_DIR} last, and which file it is saved to", gpui.text(dialog.view(t)).includes("{CLIENTS_DIR} | {PROJECTS_DIR}/clients | {PROJECTS_DIR} | ~/Projects | {HOME_DIR} | ~ | always your home | Saved to ~/.config/herdr-kai/folders.json."), true);
+
+    click(dialog.view(t), "variable-add", cx);
+    dialog.variableName.set_value("{WORK}");
+    dialog.variableFolder.set_value("{HOME_DIR}/work/");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A new variable is saved without its braces and its trailing /, and the form closes", [(await written()).vars.WORK, dialog.variableEditing], ["{HOME_DIR}/work", null]);
+
+    click(dialog.view(t), "variable-PROJECTS_DIR", cx);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A rename is written into the folder's start folder and rules and into the variable that used it", await written(), {
+      path: "{CODE}/web", match: "{CODE}/web, api", vars: { CLIENTS_DIR: "{CODE}/clients", WORK: "{HOME_DIR}/work", CODE: "~/Projects" },
+    });
+
+    const before = files.get(FOLDERS_FILE);
+    /** @param {string} name @param {string} folder */
+    const refused = (name, folder) => {
+      dialog.editVariable(name, cx);
+      dialog.variableFolder.set_value(folder);
+      click(dialog.view(t), "variable-save", cx);
+      return dialog.variableProblem;
+    };
+    expect("A folder that uses its own variable, one that loops through another, or an unknown variable is refused, and nothing is saved", [
+      refused("CODE", "{CODE}/x"), refused("CODE", "{CLIENTS_DIR}/x"), refused("WORK", "{NOPE}/x"), refused("WORK", " "), (await written(), files.get(FOLDERS_FILE) === before),
+    ], ["{CODE} leads back to itself, so it has no folder.", "{CODE} leads back to itself, so it has no folder.",
+      "{NOPE} is not a path variable: add it in Mod settings, Path variables.", "Give the variable its folder, e.g. ~/Projects.", true]);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A name already in the list is refused", dialog.variableProblem, "{CODE} is already a variable; pick it in the list.");
+
+    dialog.editVariable("CODE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    expect("Delete asks first, naming the folders and variables that use it", gpui.text(dialog.view(t)),
+      'Delete the variable {CODE}? | Its folder, ~/Projects, is written in its place in the folder "web", {CLIENTS_DIR}. | Keep the variable | Delete variable');
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A deleted variable's folder is written where it was used", await written(), {
+      path: "~/Projects/web", match: "~/Projects/web, api", vars: { CLIENTS_DIR: "~/Projects/clients", WORK: "{HOME_DIR}/work" },
+    });
+
+    const typed = json(FOLDERS_FILE);
+    files.set(FOLDERS_FILE, JSON.stringify({ ...typed, path_vars: { ...typed.path_vars, SLASHED: "/srv/", BUILD: "{SLASHED}/build" } }));
+    sharedState.set("space-folders", { "": json(FOLDERS_FILE) });
+    dialog.editVariable("SLASHED", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A deleted variable written by hand with a trailing / leaves no // where it was used", (await written()).vars.BUILD, "/srv/build");
+
+    /** @param {string} name */
+    const named = (name) => {
+      dialog.editVariable(null, cx);
+      dialog.variableName.set_value(name);
+      dialog.variableFolder.set_value("/x");
+      click(dialog.view(t), "variable-save", cx);
+      return dialog.variableProblem;
+    };
+    const kept = files.get(FOLDERS_FILE);
+    const form = "Start the folder with ~/, / and a name, or another variable, with no * or stray brace, e.g. ~/Projects.";
+    expect("A name that is not one, {HOME_DIR}, a relative folder, $HOME or a * is refused, and nothing is saved", [
+      named("1BAD"), named("{HOME_DIR}"), refused("WORK", "work"), refused("WORK", "$HOME/work"), refused("WORK", "~/w*"),
+      refused("WORK", "~work"), refused("WORK", "{my-dir}/x"), refused("WORK", "{"), refused("WORK", "/"), refused("WORK", "{HOME_DIR}x"), refused("WORK", "/a/{b"),
+      (await written(), files.get(FOLDERS_FILE) === kept),
+    ], ["Give the variable a name: letters, digits and _, not starting with a digit.", "{HOME_DIR} is always your home; pick another name.", ...Array(9).fill(form), true]);
+    const middle = "Use a variable only at the start of the folder, e.g. {CODE}/web.";
+    expect("A variable past the start of a folder is refused, glued or not, and a name only JavaScript objects carry is unknown", [
+      refused("WORK", "/srv/{CLIENTS_DIR}"), refused("WORK", "/srv{HOME_DIR}"), refused("WORK", "{CODE}/x{HOME_DIR}"), refused("WORK", "{constructor}/x"), (await written(), files.get(FOLDERS_FILE) === kept),
+    ], [middle, middle, middle,
+      "{constructor} is not a path variable: add it in Mod settings, Path variables.", true]);
+    const plain = [];
+    for (const folder of ["~/~backup", "/srv/~old", "/srv//web//"]) {
+      plain.push(refused("WORK", folder), (await written()).vars.WORK);
+    }
+    expect("A plain folder with ~ inside a name or a doubled / is saved, the / made single", plain, [null, "~/~backup", null, "/srv/~old", null, "/srv/web"]);
+
+    /** @param {(data: any) => any} edit */
+    const handEdit = (edit) => {
+      files.set(FOLDERS_FILE, JSON.stringify(edit(json(FOLDERS_FILE))));
+      sharedState.set("space-folders", { "": json(FOLDERS_FILE) });
+    };
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], match: "{WORK}/a, {WORK}/b" }] }));
+    dialog.editVariable("WORK", cx);
+    dialog.variableName.set_value("JOB");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A rename reaches every use of the variable in one rule", (await written()).match, "{JOB}/a, {JOB}/b");
+
+    dialog.editVariable(null, cx);
+    dialog.variableName.set_value("KEYED");
+    dialog.variableFolder.set_value("/keyed");
+    press(gpui.byId(dialog.view(t), "variable-edit"), "enter", cx);
+    const entered = (await written()).vars.KEYED;
+    dialog.editVariable(null, cx);
+    dialog.variableName.set_value("ESCAPED");
+    dialog.variableFolder.set_value("/escaped");
+    press(gpui.byId(dialog.view(t), "variable-edit"), "escape", cx);
+    expect("Enter in the form saves it, and Escape closes it with nothing saved", [entered, dialog.variableEditing, Object.hasOwn((await written()).vars, "ESCAPED")], ["/keyed", null, false]);
+
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], path: "{KEYED}/a", match: "api" }] }));
+    dialog.editVariable("KEYED", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    expect("The delete question names a folder that uses the variable only in its start folder", gpui.text(dialog.view(t)).includes('the folder "web"'), true);
+    dialog.variableDeleting = null;
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], path: "/elsewhere", match: "{KEYED}/a" }] }));
+    dialog.editVariable("KEYED", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    expect("The delete question names a folder that uses the variable only in its rules", gpui.text(dialog.view(t)).includes('the folder "web"'), true);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    await written();
+
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, LOOP: "{LOOP}/x" } }));
+    dialog.editVariable("LOOP", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    const loopQuestion = gpui.text(dialog.view(t));
+    dialog.variableDeleting = null;
+    handEdit(({ path_vars: { LOOP: _loop, ...others }, ...data }) => ({ ...data, path_vars: others }));
+    expect("A variable written by hand to name itself is not listed as its own user", loopQuestion.includes("{LOOP}."), false);
+
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], path: "{GHOST}/a" }], path_vars: { ...data.path_vars, GHOST: "/ghost" } }));
+    const { GHOST: _, ...withoutGhost } = json(FOLDERS_FILE).path_vars;
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: withoutGhost }));
+    dialog.editVariable("GHOST", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("Deleting a variable already removed from the file by hand leaves its uses as they are", (await written()).path, "{GHOST}/a");
+
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, HAND: "/hand" } }));
+    dialog.editVariable(null, cx);
+    dialog.variableName.set_value("HAND");
+    dialog.variableFolder.set_value("/mine");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A variable of the same name written by hand after the list was read is kept, and a toast says the typed one was not saved",
+      [(await written()).vars.HAND, notified.at(-1)?.title, notified.at(-1)?.body], ["/hand", "Variable not saved", "{HAND} is already in ~/.config/herdr-kai/folders.json, so it was kept as it is there."]);
+
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, SAME: "/same" } }));
+    const toasts = notified.length;
+    dialog.editVariable(null, cx);
+    dialog.variableName.set_value("SAME");
+    dialog.variableFolder.set_value("/same");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A variable already in the file with the very value typed, as a retried save leaves it, is saved with no toast", [(await written()).vars.SAME, notified.length], ["/same", toasts]);
+
+    dialog.editVariable("SAME", cx);
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, SAME: "/edited" } }));
+    dialog.variableFolder.set_value("/edited");
+    click(dialog.view(t), "variable-save", cx);
+    expect("An edit the file already holds, as a retried save leaves it, is saved with no toast", [(await written()).vars.SAME, notified.length], ["/edited", toasts]);
+
+    dialog.editVariable("SAME", cx);
+    const { SAME: _same, ...withoutSame } = json(FOLDERS_FILE).path_vars;
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...withoutSame, RENAMED: "/edited" } }));
+    dialog.variableName.set_value("RENAMED");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A rename the file already holds, as a retried save leaves it, is saved with no toast", [(await written()).vars.RENAMED, Object.hasOwn((await written()).vars, "SAME"), notified.length], ["/edited", false, toasts]);
+
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, NUMBER: 1 } }));
+    sharedState.set("space-folders", { "": json(FOLDERS_FILE) });
+    dialog.editVariable(null, cx);
+    dialog.variableName.set_value("NUMBER");
+    dialog.variableFolder.set_value("/number");
+    click(dialog.view(t), "variable-save", cx);
+    expect("A name whose hand-written value is not text can be added, and the text replaces it", [dialog.variableProblem, (await written()).vars.NUMBER], [null, "/number"]);
+
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], match: "{COMMA}/web" }], path_vars: { ...data.path_vars, COMMA: "/srv/a,b" } }));
+    dialog.editVariable("COMMA", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A variable whose folder holds a comma is kept when a rule uses it, since the comma would split that rule in two", [(await written()).match, notified.at(-1)?.body],
+      ["{COMMA}/web", '{COMMA} is kept: its folder, /srv/a,b, holds a comma, and written into the rules of the folder "web" it would split them in two. Take it out of those rules first.']);
+
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], match: "api" }], path_vars: { ...data.path_vars, FIRST: "/first", SECOND: "/second" } }));
+    dialog.editVariable("FIRST", cx);
+    dialog.variableFolder.set_value("{SECOND}/x");
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, SECOND: "{FIRST}/y" } }));
+    click(dialog.view(t), "variable-save", cx);
+    expect("A save that a variable changed in the file since would make loop is not stored, and a toast says why", [(await written()).vars.FIRST, notified.at(-1)?.title, notified.at(-1)?.body],
+      ["/first", "Variable not saved", "{FIRST} leads back to itself, so it has no folder."]);
+
+    sharedState.set("space-folders", { "": json(FOLDERS_FILE) });
+    dialog.editVariable("FIRST", cx);
+    dialog.variableFolder.set_value("/mine");
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, FIRST: "/theirs" } }));
+    click(dialog.view(t), "variable-save", cx);
+    expect("An edit of a variable changed in the file since the form opened keeps the file's value, and a toast says so", [(await written()).vars.FIRST, notified.at(-1)?.body],
+      ["/theirs", "{FIRST} changed in ~/.config/herdr-kai/folders.json since you opened it, so it was kept as it is there."]);
+
+    sharedState.set("space-folders", { "": json(FOLDERS_FILE) });
+    dialog.editVariable("FIRST", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), list: [{ ...json(FOLDERS_FILE).list[0], path: "{FIRST}/new" }] }));
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A delete confirmed after the variable's uses changed in the file is not done, and a toast says so", [(await written()).vars.FIRST, notified.at(-1)?.title, notified.at(-1)?.body],
+      ["/theirs", "Variable not deleted", "{FIRST} changed in ~/.config/herdr-kai/folders.json since you were asked, so it was kept; delete it again."]);
+
+    handEdit((data) => ({ ...data, list: [{ ...data.list[0], path: "/elsewhere" }] }));
+    dialog.editVariable("FIRST", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, FIRST: "/moved" } }));
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A delete confirmed after the variable's folder changed in the file is not done, and a toast says so", [(await written()).vars.FIRST, notified.at(-1)?.body],
+      ["/moved", "{FIRST} changed in ~/.config/herdr-kai/folders.json since you were asked, so it was kept; delete it again."]);
+
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, LONE: "/srv/c,d" } }));
+    dialog.editVariable("LONE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A variable whose folder holds a comma is deleted when no rule uses it", Object.hasOwn((await written()).vars, "LONE"), false);
+
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`DEEP${i}`, i ? `{DEEP${i - 1}}/d` : "/d"])) } }));
+    expect("A variable nested past the limit is refused as too deep, not as a loop", refused("JOB", "{DEEP8}/x"), "{JOB} goes through more than 8 variables, so it has no folder.");
+    expect("A folder that pushes a variable built on it past the limit is refused, and one already past it is not counted", refused("DEEP0", "{FIRST}/d"),
+      "With {DEEP0} as {FIRST}/d, {DEEP7} goes through more than 8 variables, so it has no folder.");
+
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, ...Object.fromEntries(Array.from({ length: 29 }, (_, i) => [`TWICE${i}`, i < 28 ? `{TWICE${i + 1}}{TWICE${i + 1}}` : "/end"])) } }));
+    const timed = Date.now();
+    expect("A variable naming the next one twice, 28 deep, is refused at once", [refused("JOB", "{TWICE0}/x"), Date.now() - timed < 1000],
+      ["{JOB} goes through more than 8 variables, so it has no folder.", true]);
+
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, BAD: "{BAD}".repeat(10) } }));
+    const repeated = Date.now();
+    expect("A hand-written variable naming itself ten times slows no other save", [refused("JOB", "/job"), (await written()).vars.JOB, Date.now() - repeated < 1000], [null, "/job", true]);
+    handEdit((data) => { const { BAD: _bad, ...rest } = data.path_vars ?? {}; return { ...data, path_vars: rest }; });
+
+    /** @type {(path: string) => void} */
+    let answer = () => {};
+    herdr.host.pick = () => new Promise((resolve) => { answer = resolve; });
+    dialog.editVariable("JOB", cx);
+    click(dialog.view(t), "variable-choose", cx);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    answer(`${herdr.HOME}`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const homeShown = dialog.variableFolder.value();
+    click(dialog.view(t), "variable-choose", cx);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    dialog.editVariable("HAND", cx);
+    answer("/late");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect("Choose… shows your home as ~, and an answer that comes after the form changed is dropped", [homeShown, dialog.variableFolder.value()], ["~", "/hand"]);
+    herdr.host.pick = null;
+    dialog.closeVariable();
+
+    files.set(SETTINGS, JSON.stringify({ version: 2, folder_delete: "now" }));
+    await (await import(FOLDERS + "handoff.js")).readSettings();
+    dialog.editVariable("HAND", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    expect("With deleting set to not ask, Delete deletes at once", [dialog.variableDeleting ?? null, Object.hasOwn((await written()).vars, "HAND")], [null, false]);
+    files.set(SETTINGS, JSON.stringify({ version: 2 }));
+    await (await import(FOLDERS + "handoff.js")).readSettings();
+
+    const box = { version: 4, list: [{ name: "shop", path: "{SITES}/shop", match: "" }], folder_by_space: {}, archive: [], path_vars: { SITES: "/srv/sites" } };
+    remoteFiles.set("box", JSON.stringify(box));
+    herdr.host.machines = [{ name: null, layout: "ready" }, { name: "box", layout: "ready" }];
+    sharedState.set("space-folders", { ...sharedState.get("space-folders"), box });
+    handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, SITES: "/local/sites" } }));
+    sharedState.set("space-folders", { ...sharedState.get("space-folders"), box });
+    const local = files.get(FOLDERS_FILE);
+    click(dialog.view(t), "variable-machine-box", cx);
+    dialog.editVariable("SITES", cx);
+    const boxForm = dialog.variableFolder.value();
+    dialog.closeVariable();
+    expect("With another machine picked, its list and its form show that machine's variable, not this computer's of the same name",
+      [boxForm, gpui.text(dialog.view(t)).includes("/srv/sites"), gpui.text(dialog.view(t)).includes("/local/sites")], ["/srv/sites", true, false]);
+    click(dialog.view(t), "variable-add", cx);
+    dialog.variableName.set_value("SHOP");
+    dialog.variableFolder.set_value("{SITES}/shop");
+    click(dialog.view(t), "variable-save", cx);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect("Another machine's variable is checked against that machine's variables and saved to its file alone",
+      [JSON.parse(remoteFiles.get("box") ?? "null")?.path_vars, files.get(FOLDERS_FILE) === local, gpui.text(dialog.view(t)).includes("Saved to ~/.config/herdr-kai/folders.json on box.")],
+      [{ SITES: "/srv/sites", SHOP: "{SITES}/shop" }, true, true]);
+    dialog.editVariable(null, cx);
+    dialog.variableName.set_value("NOPE_HERE");
+    dialog.variableFolder.set_value("{NOPE}/x");
+    click(dialog.view(t), "variable-save", cx);
+    expect("An unknown variable on another machine is named with that machine", dialog.variableProblem, "{NOPE} is not a path variable on box: add it in Mod settings, Path variables.");
+    dialog.closeVariable();
+
+    click(dialog.view(t), "variable-add", cx);
+    const remoteForm = gpui.text(dialog.view(t)).includes("Choose…");
+    dialog.closeVariable();
+    dialog.editVariable("SITES", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    const boxQuestion = gpui.text(dialog.view(t)).startsWith('Delete the variable {SITES} on box? | Its folder, /srv/sites, is written in its place in the folder "shop", {SHOP}.');
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect("Another machine's form has no Choose…, its delete question names the machine, and deleting there changes that machine's file alone",
+      [remoteForm, boxQuestion, JSON.parse(remoteFiles.get("box") ?? "null")?.path_vars, files.get(FOLDERS_FILE) === local], [false, true, { SHOP: "/srv/sites/shop" }, true]);
+
+    const boxFile = remoteFiles.get("box");
+    dialog.editVariable("SHOP", cx);
+    herdr.host.machines = [{ name: null, layout: "ready" }, { name: "box", layout: "unavailable" }];
+    dialog.variableFolder.set_value("/elsewhere");
+    click(dialog.view(t), "variable-save", cx);
+    const gone = dialog.variableProblem;
+    click(dialog.view(t), "variable-delete", cx);
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect("A form or delete question opened for a machine that then disconnects saves and deletes nothing, on that machine or here",
+      [gone, notified.at(-1)?.body, remoteFiles.get("box") === boxFile, files.get(FOLDERS_FILE) === local],
+      ["box is no longer connected, so nothing was saved.", "box is no longer connected, so {SHOP} was kept.", true, true]);
+
+    herdr.host.machines = [{ name: null, layout: "ready" }, { name: "box", layout: "unavailable" }];
+    expect("A machine that is no longer connected is not offered, and the section goes back to this computer",
+      [gpui.text(dialog.view(t)).includes("Machine"), gpui.text(dialog.view(t)).includes("Saved to ~/.config/herdr-kai/folders.json.")], [false, true]);
+
+    files.set(FOLDERS_FILE, "{ broken");
+    await (await import(FOLDERS + "store.js")).readFolders(null).catch(() => null);
+    click(dialog.view(t), "variable-add", cx);
+    dialog.variableName.set_value("LOST");
+    dialog.variableFolder.set_value("/lost");
+    click(dialog.view(t), "variable-save", cx);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const refusal = dialog.variableProblem;
+    dialog.closeVariable();
+    const brokenText = gpui.text(dialog.view(t));
+    expect("A folders file that does not parse is not written over, Save says why, and the section says it instead of where it saves",
+      [files.get(FOLDERS_FILE), refusal?.endsWith("Until it is fixed, changes made here are not saved."), brokenText.includes("Saved to"), brokenText.includes(refusal ?? "?"), brokenText.includes("{LOST}")], ["{ broken", true, false, true, false]);
+
+    dialog.editVariable("JOB", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    const deleteRefusal = [dialog.variableProblem === refusal, dialog.variableDeleting];
+    dialog.dropVariable("JOB", null);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect("While the folders file does not parse, Delete is refused with the same note, and a delete already asked says so in a toast",
+      [...deleteRefusal, notified.at(-1)?.title, notified.at(-1)?.body === refusal, files.get(FOLDERS_FILE)], [true, null, "Variable not deleted", true, "{ broken"]);
+    dialog.closeVariable();
+
+    const { readFolders, foldersProblem } = await import(FOLDERS + "store.js");
+    sharedState.set("space-folders.problems", { "": "Broken in the sidebar." });
+    dialog.editVariable("JOB", cx);
+    click(dialog.view(t), "variable-save", cx);
+    const elsewhere = [dialog.variableProblem, gpui.text(dialog.view(t)).includes("Saved to")];
+    dialog.closeVariable();
+    sharedState.set("space-folders.problems", {});
+    expect("A broken file another window's copy of the mod read refuses Save here, and the section says so", elsewhere, ["Broken in the sidebar.", false]);
+    const good = JSON.stringify(sharedState.get("space-folders")[""]);
+    files.set(FOLDERS_FILE, good);
+    await readFolders(null);
+    const mended = [foldersProblem(null), gpui.text(dialog.view(t)).includes("Saved to ~/.config/herdr-kai/folders.json.")];
+    files.set(FOLDERS_FILE, "{ broken");
+    await readFolders(null).catch(() => null);
+    files.delete(FOLDERS_FILE);
+    await readFolders(null);
+    const removed = foldersProblem(null);
+    hooks.exec = (command, args) => (command === "sh" && /cat \S+folders\.json$/.test(args[1]) ? { code: 1, stdout: "", stderr: "Permission denied" } : null);
+    await readFolders(null).catch(() => null);
+    hooks.exec = null;
+    const unreadable = foldersProblem(null);
+    files.set(FOLDERS_FILE, good);
+    await readFolders(null);
+    expect("The broken note goes once the file is mended or deleted, and a file that cannot be read gets one too",
+      [...mended, removed, unreadable], [null, true, null, "~/.config/herdr-kai/folders.json: it could not be read: Permission denied. Until it is fixed, changes made here are not saved."]);
+    hooks.exec = (command, args) => {
+      if (command !== "sh" || !/cat \S+folders\.json$/.test(args[1])) return null;
+
+      hooks.exec = null;
+      return new Promise((resolve) => setTimeout(() => resolve({ code: 1, stdout: "", stderr: "Permission denied" }), 30));
+    };
+    const late = readFolders(null).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await readFolders(null);
+    await late;
+    expect("A failed read that ends after a newer read succeeded leaves no broken note", foldersProblem(null), null);
+
+    const vars = Object.keys(JSON.parse(good).path_vars ?? {});
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "sh" && args[1].startsWith("ls -d")) return { code: 0, stdout: args[3] === `${HOME}/Projects/w` ? `${HOME}/Projects/web/\n` : "", stderr: "" };
+      return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
+    };
+    dialog.editVariable(vars[0], cx);
+    dialog.variableFolder.type("{", cx);
+    const others = dialog.variableHints;
+    press(dialog.view(t), "down", cx);
+    const moved = dialog.variableHintAt;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    const folders = dialog.variableHints;
+    dialog.view(t).handlers.on_key_down({ key: "tab", modifiers: { shift: true } }, cx);
+    const backTab = dialog.variableFolder.value();
+    press(dialog.view(t), "tab", cx);
+    await cx.settle();
+    const taken = dialog.variableFolder.value();
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    click(dialog.view(t), "variable-hints-0", cx);
+    const clicked = dialog.variableFolder.value();
+    dialog.variableFolder.type("{", cx);
+    press(dialog.view(t), "escape", cx);
+    const escaped = [dialog.variableHints, Boolean(dialog.variableEditing)];
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    dialog.variableName.emit("focus", cx);
+    const leftFolder = dialog.variableHints;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    await cx.settle();
+    herdr.host.pick = async () => `${HOME}/Music`;
+    click(dialog.view(t), "variable-choose", cx);
+    await cx.settle();
+    delete herdr.host.pick;
+    const chosen = [dialog.variableFolder.value(), dialog.variableHints];
+    /** @type {(value: unknown) => void} */
+    let lsReply = () => {};
+    let lsAsked = false;
+    const slow = hooks.exec;
+    hooks.exec = (command, args, options) => command === "sh" && args[1].startsWith("ls -d") ? new Promise((resolve) => { lsAsked = true; lsReply = resolve; }) : slow(command, args, options);
+    dialog.variableFolder.type("{", cx);
+    dialog.variableFolder.type("~/Projects/w", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    const pending = dialog.variableHints;
+    dialog.closeVariable();
+    dialog.editVariable(vars[0], cx);
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    const lateLs = dialog.variableHints;
+    lsAsked = false;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    lsAsked = false;
+    dialog.variableFolder.type("~/Projects/we", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    const stillFit = dialog.variableHints;
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    lsAsked = false;
+    dialog.variableFolder.type("~/Projects/w", cx);
+    while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+    press(dialog.view(t), "escape", cx);
+    lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+    await cx.settle();
+    const escapedLate = [dialog.variableHints, Boolean(dialog.variableEditing)];
+    const cleared = [];
+    for (const blank of ["", "  "]) {
+      lsAsked = false;
+      dialog.variableFolder.type("~/Projects/w", cx);
+      while (!lsAsked) await new Promise((resolve) => setTimeout(resolve, 0));
+      lsReply({ code: 0, stdout: `${HOME}/Projects/web/\n`, stderr: "" });
+      await cx.settle();
+      dialog.variableFolder.type(blank, cx);
+      cleared.push(dialog.variableHints);
+    }
+    hooks.exec = slow;
+    dialog.closeVariable();
+    hooks.exec = null;
+    expect("The variable form's Folder lists the other variables on {, never the one edited, and Down moves along them; it lists folders under a typed path, takes one with Tab or a click but not Shift+Tab, Escape closes the list first and for good, and the list closes when Name takes the focus, after Choose…, and while a path waits for its folders, but for the hints that still fit, and once the field is emptied, and for a folder list answering a form since closed",
+      [others, moved, folders, backTab, taken, clicked, escaped, leftFolder, chosen, pending, stillFit, escapedLate, cleared, lateLs],
+      [[...vars.slice(1), "HOME_DIR"].map((n) => `{${n}}`), 1, ["~/Projects/web"], "~/Projects/w", "~/Projects/web", "~/Projects/web", [[], true], [], ["~/Music", []], [], ["~/Projects/web"], [[], true], [[], []], []]);
+
+    herdr.host.machines = [{ name: null, layout: "ready" }, { name: "fresh", layout: "ready" }, { name: "asleep", layout: "unavailable" }, { name: "booting", layout: "loading" }];
+    click(dialog.view(t), "variable-machine-fresh", cx);
+    click(dialog.view(t), "variable-add", cx);
+    dialog.variableName.set_value("CODE");
+    dialog.variableFolder.set_value("~/code");
+    click(dialog.view(t), "variable-save", cx);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect("A connected machine with no folders file yet is offered under Machine, an unavailable or loading one is not, and its first variable makes its file",
+      [JSON.parse(remoteFiles.get("fresh") ?? "null")?.path_vars, gpui.text(dialog.view(t)).includes("asleep"), gpui.text(dialog.view(t)).includes("booting")], [{ CODE: "~/code" }, false, false]);
+    /** @type {(string | null)[]} */
+    const asked = [];
+    hooks.exec = (command, args, options) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
+      if (command === "sh" && args[1].startsWith("ls -d")) asked.push(options?.on ?? null);
+      return command === "sh" && args[1].startsWith("ls -d") ? { code: 0, stdout: "", stderr: "" } : null;
+    };
+    dialog.editVariable("CODE", cx);
+    dialog.variableFolder.type("{", cx);
+    const remoteVars = dialog.variableHints;
+    dialog.variableFolder.type("~/w", cx);
+    await cx.settle();
+    dialog.closeVariable();
+    hooks.exec = null;
+    expect("A variable of another machine lists that machine's variables and asks that machine for its folders", [remoteVars, asked], [["{HOME_DIR}"], ["fresh"]]);
+    herdr.host.machines = [];
+  },
+
   async "newline-value"() {
     // Another variable whose value holds a line starting with `CLAUDE_CONFIG_DIR=`, placed before the real one.
     const { found, home } = await agentUnder((home) => `bash -c 'f() ( exec env -i PATH="$PATH" NOTE="$(printf "x\\nCLAUDE_CONFIG_DIR=/spoof")" CLAUDE_CONFIG_DIR="$0/acct" sleep 30 ); f' '${home}'`, "acct");
     expect("The agent's own CLAUDE_CONFIG_DIR is read, not a line inside another value", [found?.session, found?.env], ["chat-1", { CLAUDE_CONFIG_DIR: `${home}/acct` }]);
+  },
+
+  async "sort-inner"() {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    /**
+     * @param {string} address
+     * @param {string} space
+     * @param {string} status
+     * @param {number} seq
+     */
+    const agent = (address, space, status, seq) => ({ address, space, space_name: space, tab: address, status, seq, app: "x", program: { key: "x", name: "X" }, title: "", focused: false });
+    host.agents = [agent("a1", "s1", "idle", 1), agent("a2", "s1", "working", 2), agent("a3", "s1", "blocked", 3), agent("a4", "s1", "idle", 4), agent("b1", "s2", "idle", 5), agent("b2", "s2", "done", 6)];
+    host.terminals = host.agents.map((a) => ({ address: a.address, state: "live", labels: {} }));
+    const list = Object.create(Agents.prototype);
+    // a4 changed state after a1, so it comes first among the idle ones.
+    const changed = Object.fromEntries(host.agents.map((a) => [a.address, { s: a.status, at: a.address === "a4" ? 2000 : 1000 }]));
+    Object.assign(list, { listed: new Map(), hot: null, hovered: null, background: {}, workflows: {}, folded: {}, changed });
+    const order = () => [...gpui.walk(list.draw(gpui.context()))].map((el) => el.props?.id ?? "").filter((id) => /^(ag-[ab][0-9]$|sp-|fo-)/.test(id)).map((id) => id.replace(/^ag-/, "")).join(" ");
+    sharedState.set("agents.sort", "grouped");
+    const off = order();
+    sharedState.set("agents.sort.inner", "priority");
+    expect("Grouped by space keeps each space's section and orders its agents by priority only with the switch on", [off, order()], ["sp-s1 a1 a2 a3 a4 sp-s2 b1 b2", "sp-s1 a3 a2 a4 a1 sp-s2 b2 b1"]);
+    sharedState.set("agents.sort", "folder");
+    sharedState.set("space.folders", { order: ["work"], of: { s1: "work", s2: "work" } });
+    const folderOn = order();
+    const walked = host.order.join(" ");
+    sharedState.set("agents.sort.inner", null);
+    expect("Grouped by folder orders a folder's agents across its spaces by priority only with the switch on", [order(), folderOn], ["fo-work a1 a2 a3 a4 b1 b2", "fo-work a3 b2 a2 a4 b1 a1"]);
+    expect("The next and previous agent keys walk the folder view in the order it draws", walked, "a3 b2 a2 a4 b1 a1");
+
+    host.props = { sortMenu: true, overlay: "o" };
+    const row = () => gpui.byId(list.draw(gpui.context()), "sort-inner");
+    const marked = () => [...gpui.walk(row())].some((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
+    sharedState.set("agents.sort.inner", null);
+    click(list.draw(gpui.context()), "sort-inner");
+    const on = sharedState.get("agents.sort.inner");
+    const said = row().props.accessibility_label;
+    const markedOn = marked();
+    click(list.draw(gpui.context()), "sort-inner");
+    const markedOff = marked();
+    sharedState.set("agents.sort", "priority");
+    expect("The switch shows its check mark only while it is on", [markedOn, markedOff], [true, false]);
+    expect("The switch turns on and off and keeps the popup open; under Priority it is dim and does nothing", [on, sharedState.get("agents.sort.inner"), closed, row().props.text_color, Boolean(row().handlers.on_click)], ["priority", null, [], "theme.dim", false]);
+    expect("A screen reader hears whether the switch is on, and under Priority that it is unavailable", [said, row().props.accessibility_label], ["Priority inside groups: on", "Priority inside groups: off, unavailable while sorting by Priority"]);
+    sharedState.set("agents.sort.inner", "priority");
+    const mark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
+    expect("Under Priority the check mark is dim too", mark?.props.text_color, "theme.dim");
   },
 };
 
