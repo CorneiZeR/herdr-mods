@@ -2511,6 +2511,33 @@ const CASES = {
     await tick();
     cx.fireTimers();
     expect("A short press toggles instead", /** @type {any} */ (sharedState.get("privacy")).on, false);
+
+    // Sliding off the eye during a peek ends it, and a press that slid off toggles nothing.
+    sharedState.set("privacy", { on: true, at: 0, back: "view" });
+    actions.splice(0);
+    button().handlers["on_mouse_down:left"]({}, cx);
+    cx.fireTimers();
+    button().handlers.on_hover(false, cx);
+    expect("Sliding off the eye ends the peek with the cover back", [/** @type {any} */ (sharedState.get("privacy")).peek, actions.splice(0).at(-1)], [false, ["layout.select", { stack: "privacy-view", child: COVER }]]);
+    button().handlers["on_mouse_down:left"]({}, cx);
+    button().handlers.on_hover(false, cx);
+    button().handlers["on_mouse_up:left"]({}, cx);
+    cx.fireTimers();
+    expect("A press that slid off toggles nothing", [/** @type {any} */ (sharedState.get("privacy")).on, actions.splice(0)], [true, []]);
+
+    // The key turns it off during a hold: letting go leaves the terminal showing.
+    button().handlers["on_mouse_down:left"]({}, cx);
+    cx.fireTimers();
+    actions.splice(0);
+    sharedState.set("privacy", { ...(/** @type {any} */ (sharedState.get("privacy"))), on: false });
+    button().handlers["on_mouse_up:left"]({}, cx);
+    expect("A peek ending after the key turned privacy off leaves the terminal", [/** @type {any} */ (sharedState.get("privacy")).peek, actions.splice(0)], [false, []]);
+
+    // A quit during a peek: the next start hides the names again.
+    sharedState.set("privacy", { on: true, at: 0, peek: true, back: "view" });
+    stack.active = "view";
+    new Privacy().init({}, gpui.context());
+    expect("A start after a quit mid-peek hides the names and puts the cover back", [mask("acme-api") === "acme-api", actions.splice(0)], [false, [["layout.select", { stack: "privacy-view", child: COVER }]]]);
   },
 
   async "path-variables-dialog"() {

@@ -67,10 +67,11 @@ function toggle() {
   cover(on);
 }
 
+// A peek ends with the cover back only while privacy is still on: the key may have turned it off during the hold.
 /** @param {boolean} on */
 function peek(on) {
   setShared(PRIVACY, { ...privacy(), at: 0, peek: on });
-  cover(!on);
+  if (on || privacy().on) cover(!on);
 }
 
 export default class Privacy extends View {
@@ -82,8 +83,10 @@ export default class Privacy extends View {
     this.pressed = 0;
     this.peeking = false;
     if (props()?.cover) return;
+    // A quit during a peek leaves `peek` set, which would show the names on the next start.
+    if (privacy().peek) setShared(PRIVACY, { ...privacy(), peek: false });
     // On after a restart: the layout may have come back without the cover.
-    if (privacy().on && !privacy().peek && stackOf(COVER)?.active !== COVER) cover(true);
+    if (privacy().on && stackOf(COVER)?.active !== COVER) cover(true);
     cx.spawn(async (/** @type {Context} */ cx) => {
       for (;;) {
         if (await nextCommand() === "toggle") toggle();
@@ -111,6 +114,14 @@ export default class Privacy extends View {
       this.peeking = false;
       peek(false);
     } else toggle();
+  }
+
+  // Sliding off the eye cancels a press, as with any button; a running peek ends.
+  leave() {
+    this.pressed = 0;
+    if (!this.peeking) return;
+    this.peeking = false;
+    peek(false);
   }
 
   /** @param {Context} cx */
@@ -146,7 +157,7 @@ export default class Privacy extends View {
         .hover((s) => s.bg(t.hover).text_color(on ? t.accent : t.foreground))
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.press(cx); })
         .on_mouse_up("left", () => this.release())
-        .on_hover((over) => { if (!over) this.release(); })
+        .on_hover((over) => { if (!over) this.leave(); })
         .child(svg(`mods/privacy/${on ? "eye-off" : "eye"}.svg`).size(15)));
   }
 
