@@ -1822,7 +1822,7 @@ const CASES = {
     host.panes = [];
     hooks.exec = (command, args) => {
       if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: HOME, stderr: "" };
-      if (command === "test") return { code: [`${HOME}/Projects/web`, `${HOME}/Projects/api`].includes(args[1]) ? 0 : 1, stdout: "", stderr: "" };
+      if (command === "test") return { code: [`${HOME}/Projects/web`, `${HOME}/Projects/api`, HOME].includes(args[1]) ? 0 : 1, stdout: "", stderr: "" };
       return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
     };
     const { default: Spaces } = await import(FOLDERS + "main.js");
@@ -1838,9 +1838,18 @@ const CASES = {
     expect("With the Spaces list shown, the footer leaves New space to it", await footerGets("lists"), []);
     expect("With the inbox shown, the footer makes the new space in the front space's folder", await footerGets("inbox"), [["space.new", { machine: "", folder: `${HOME}/Projects/web` }]]);
     expect("and leaves the folders mod's other commands to the Spaces list", await footerGets("inbox", "folders.next"), []);
-    sharedState.set("space-folders.drawn", { s1: "f2" });
-    expect("A front space the list draws in another folder than its own, as a worktree under its checkout's, gets the new space in the folder it is drawn in",
+    const folders = /** @type {any} */ (sharedState.get("space-folders"))[""];
+    sharedState.set("space-folders", { "": { ...folders, folder_by_space: { s1: "f2" } } });
+    expect("The front space's folder is worked out at the press, so a change made while the inbox hid the list counts",
       await footerGets("inbox"), [["space.new", { machine: "", folder: `${HOME}/Projects/api` }]]);
+    host.spaces = [{ id: "s1", name: "web", active: false, machine: null, tabs: [] }, { id: "w1", name: "web-fix", active: true, machine: null, tabs: [] }];
+    sharedState.set("space-folders.checkouts", { w1: "s1" });
+    expect("A worktree in front gets the new space in its checkout's folder, the one the list draws it in",
+      await footerGets("inbox"), [["space.new", { machine: "", folder: `${HOME}/Projects/api` }]]);
+    sharedState.set("space-folders.checkouts", {});
+    expect("A front space in no folder gets the new space in the start folder", await footerGets("inbox"), [["space.new", { machine: "", folder: HOME }]]);
+    host.spaces = [];
+    expect("With no space at all, the footer makes one in the start folder", await footerGets("inbox"), [["space.new", { machine: "", folder: HOME }]]);
   },
 
   async "path-variables"() {
@@ -2056,11 +2065,14 @@ const CASES = {
     const row = (id, more = {}) => ({ w: { id, name: id, status: "idle", tabs: [], active: false }, i: 0, g: null, tree: null, kids: 0, ...more });
     /** @type {{ order: string[], of: Record<string, string> }} */
     const named = { order: [], of: {} };
+    /** @type {Record<string, string>} */
+    const checkouts = {};
     // s1 in home with its worktree s4 drawn under it and s5 folded away; s3 in no folder; the machine vm housed in work.
     bar.foldered([row("s1", { kids: 2, under: ["s5"] }), row("s4", { tree: "└─" }), row("s2"), row("s3")], null, t, false, {
       guests: [{ m: "vm", rows: [row("vm/r1", { w: { id: "vm/r1", machine: "vm", name: "r1", tabs: [] } }), row("vm/r2", { w: { id: "vm/r2", machine: "vm", name: "r2", tabs: [] } })], folder: "f1" }],
-      named,
+      named, checkouts,
     });
+    expect("Each worktree's checkout is shared too, folded or not", checkouts, { s5: "s1", s4: "s1" });
     expect("The sidebar shares its folders in the order it draws them, a housed machine's inside the folder taking it in, and the folder each space is drawn in: a worktree, folded or not, its checkout's, another machine's space its own folder, else the folder taking the machine in",
       named, { order: ["work", "lab", "home"], of: { s1: "home", s5: "home", s4: "home", s2: "work", s3: "", "vm/r1": "work", "vm/r2": "lab" } });
   },
@@ -2097,14 +2109,14 @@ const CASES = {
     });
     bar.view(t);
     expect("With every other machine housed, the list shares its folders", sharedState.get("space.folders")?.order, ["work", "lab", "home"]);
+    expect("and, with no machine header, each worktree's checkout for the footer", sharedState.get("space-folders.checkouts"), { w1: "s1" });
     host.spaces = [...host.spaces, space("box/r1", { machine: "box" })];
     bar.machines = [...bar.machines, { name: "box", state: "connected" }];
     bar.shown.add("box/r1");
     bar.view(t);
     expect("The Spaces list shares its folders in drawn order, a housed machine's inside the folder taking it in, and each space's folder, a folded worktree's included",
       sharedState.get("space.folders"), { order: ["work", "lab", "home", "dock"], of: { s1: "work", w1: "work", s2: "home", s3: "", "vm/r1": "lab", "box/r1": "dock" } });
-    expect("and, for the footer, the id of the folder each space is drawn in on its own machine", sharedState.get("space-folders.drawn"),
-      { s1: "f1", w1: "f1", s2: "f2", s3: null, "vm/r1": "v1", "box/r1": "b1" });
+    expect("and, for the footer, the checkout each worktree is drawn under, a folded one's included", sharedState.get("space-folders.checkouts"), { w1: "s1" });
     const written = sharedState.get("space.folders");
     bar.view(t);
     expect("An unchanged list is not shared again", sharedState.get("space.folders") === written, true);

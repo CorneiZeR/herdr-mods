@@ -4,7 +4,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { nextCommand, openOverlay, run, updates } from "herdr";
-import { DRAWN, folders, layout, panes, shared, spaces } from "./store.js";
+import { CHECKOUTS, folders, layout, panes, shared, spaces } from "./store.js";
 import { folderOf, newSpaceIn } from "./rules.js";
 
 /** @typedef {{ id?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
@@ -24,8 +24,8 @@ function find(node, id) {
 }
 
 // Herdr hands `folders.new` only to the copies of this mod on screen, and with the inbox shown the Spaces list is not one,
-//  so the footer, always shown under both, makes the space in the front space's folder then: the one the list last drew
-//  it in, or the one its rules give a space the list has not drawn yet.
+//  so the footer, always shown under both, makes the space in the front space's folder then, worked out at the press as
+//  the list does: a worktree's is its checkout's, the checkout being the one the list last drew it under.
 /** @param {import("gpui-kit").AsyncContext} cx */
 export function newSpaceWhileInbox(cx) {
   cx.spawn(async () => {
@@ -33,8 +33,9 @@ export function newSpaceWhileInbox(cx) {
       const c = String(await nextCommand()).split(".").pop();
       if (c !== "new" || find(/** @type {LayoutNode} */ (layout()), "sidebar-lists")?.active !== "inbox") continue;
       const front = spaces().find((w) => w.active), machine = front?.machine ?? null;
-      const drawn = /** @type {Record<string, string | null> | null} */ (shared(DRAWN));
-      newSpaceIn(machine, !front ? null : drawn && Object.hasOwn(drawn, front.id) ? drawn[front.id] : folderOf(front, folders(machine), panes()));
+      const checkout = /** @type {Record<string, string> | null} */ (shared(CHECKOUTS))?.[front?.id ?? ""];
+      const home = spaces().find((w) => w.id === checkout) ?? front;
+      newSpaceIn(machine, home ? folderOf(home, folders(machine), panes()) : null);
     }
   });
 }
