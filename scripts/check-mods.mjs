@@ -617,10 +617,19 @@ const CASES = {
   },
 
   async "settings-update"() {
-    const { STATE } = await import(FOLDERS + "update.js");
+    const { STATE, announceInstalled } = await import(FOLDERS + "update.js");
+    const { VERSION } = await import(FOLDERS + "version.js");
     const { dialog, cx } = await settingsDialog();
     expect("The version block shows only in the Updates section", Boolean(gpui.byId(dialog.view(t), "settings-version")), false);
     dialog.section = "Updates";
+    sharedState.set("folders.update", { latest: VERSION, url: "https://example.com/release" });
+    announceInstalled();
+    const installed = [sharedState.get("folders.update"), Boolean(gpui.byId(dialog.view(t), "settings-update"))];
+    sharedState.set("folders.update", { latest: "99.0.0", url: "https://example.com/release" });
+    announceInstalled();
+    expect("A start drops a stored release no newer than the installed one, as after an update by hand, and keeps a newer one",
+      [installed, sharedState.get("folders.update")?.latest], [[null, false], "99.0.0"]);
+    sharedState.delete("folders.update");
     /** @type {any} */
     let reply = null;
     let fetches = 0;

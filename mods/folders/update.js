@@ -93,7 +93,11 @@ export async function install(latest) {
 }
 
 export function announceInstalled() {
-  if (checking() || memo().installing !== VERSION) return;
+  if (checking()) return;
+  // An update made by hand or by an agent leaves the release it found stored.
+  const found = /** @type {{ latest: string } | null} */ (shared(UPDATE));
+  if (found && !newer(found.latest, VERSION)) setShared(UPDATE, null);
+  if (memo().installing !== VERSION) return;
 
   remember({ installing: null, checked: 0 });
   setShared(UPDATE, null);
