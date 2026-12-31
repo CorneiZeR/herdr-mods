@@ -2607,6 +2607,24 @@ const CASES = {
     expect("and keeps them, with no room for the eye, when its block is hidden", [ids(bar.render()), bar.render().props.pr], [["minimize", "maximize", "close-window"], undefined]);
   },
 
+  async "privacy-worktree"() {
+    const { spaceMenuView } = await import(FOLDERS + "menus.js");
+    host.spaces = [{ id: "s1", name: "acme-api", active: true, tabs: [{ id: "a", active: true }] }];
+    const ids = ["space-worktree-new", "space-worktree-open", "space-worktree-remove"];
+    const menu = () => spaceMenuView(t, { id: "s1", machine: null, git: "linked", folder: "/w/acme-api", overlay: "o" });
+    /** @param {object} state */
+    const opens = (state) => {
+      sharedState.set("privacy", state);
+      opened.splice(0);
+      for (const id of ids) click(menu(), id);
+      return opened.splice(0).map((o) => o.props.action);
+    };
+    expect("Herdr's worktree dialogs, which name the repository, the space and each worktree, open nothing while names are hidden, and open while shown or peeked at", [
+      opens({ on: true, at: 0 }), opens({ on: true, at: 0, peek: true }), opens({ on: false, at: 0 }),
+    ], [[], ["new", "open", "remove"], ["new", "open", "remove"]]);
+    sharedState.set("privacy", { on: false, at: 0 });
+  },
+
   async "privacy-peek"() {
     const { default: Privacy, COVER, HOLD_MS } = await import("../mods/privacy/main.js");
     const { mask } = await import("../mods/privacy/privacy.js");

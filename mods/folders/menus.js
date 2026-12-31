@@ -8,6 +8,7 @@ import { folders, localId, paintFolder, paintSpace, saveFolders, sidebarJob, spa
 import { forget } from "./archive.js";
 import { MARK } from "./colors.js";
 import { pull } from "./git.js";
+import { hidden } from "./privacy.js";
 import { setting } from "./handoff.js";
 import { MODE_NAME, RESTORE_LABEL, everyMode, otherMode, restoreMode, setRestore } from "./restore.js";
 
@@ -94,7 +95,8 @@ export function spaceMenuView(t, menu) {
    * @param {string} action
    * @param {{ width: number, height: number }} size
    */
-  const worktree = (action, size) => () => openOverlay({ mod: "worktree", kind: "dialog", ...size, props: { space: id, action } });
+  // Herdr's worktree dialogs name the repository, the space and each worktree's branch and path, so they open nothing while names are hidden.
+  const worktree = (action, size) => () => (hidden() ? null : openOverlay({ mod: "worktree", kind: "dialog", ...size, props: { space: id, action } }));
   return v_flex().id("space-menu").size_full().p(5).gap(1).bg(t.popover).text_color(t.foreground).text_size(12.5)
     .child(h_flex().px(8).pt(6).pb(8).gap(6).items_center().children([...Object.keys(MARK), null].map(swatch)))
     .child(item("space-edit", "Edit space…", "square-pen", () => openOverlay({ mod: "folders", kind: "dialog", width: 460, props: { editSpace: id, machine } })))
