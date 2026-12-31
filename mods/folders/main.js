@@ -53,8 +53,8 @@ export default class Spaces extends View {
 
   /** @param {import("gpui-kit").Context} cx */
   render(cx) {
-    // The list's names scramble frame by frame while privacy mode turns on or off.
-    if (this.screen instanceof Sidebar) animatePrivacy(this, cx);
+    // The list's names, and a delete question's, scramble frame by frame while privacy mode turns on or off.
+    animatePrivacy(this, cx);
     return readingOnce(() => recordFailures("folders", () => this.screen.view(/** @type {Theme} */ (theme()))));
   }
 }

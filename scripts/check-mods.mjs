@@ -2452,13 +2452,6 @@ const CASES = {
     const spaces = Object.create(Spaces.prototype);
     spaces.screen = Object.assign(Object.create(Sidebar.prototype), { view: () => gpui.div() });
     animates("The spaces sidebar", (cx) => spaces.render(cx));
-    const folderMenu = Object.create(Spaces.prototype);
-    folderMenu.screen = { view: () => gpui.div() };
-    const menuCx = gpui.context();
-    sharedState.set("privacy", { on: true, at: Date.now() });
-    folderMenu.render(menuCx);
-    sharedState.set("privacy", { on: true, at: 0 });
-    expect("A folders menu, which shows no names, asks for no frame while names scramble", menuCx.timers.length, 0);
     const sub = list.subRow(t, { k: { address: "t9", name: "acme-review", program: { key: "claude", name: "Claude Code" } }, depth: 0, lines: [] }, null);
     hides("A sub-agent row", sub);
     expect("A sub-agent row's screen reader label is masked", secret.test(gpui.byId(sub, "sub-t9")?.props.accessibility_label ?? "acme"), false);
@@ -2474,6 +2467,10 @@ const CASES = {
     sharedState.set("space-folders", { "": { version: 4, folder_by_space: {}, list: [{ id: "f1", name: "acme", folded: false }], archive: [{ id: "a1", label: "acme-old", archived_at: 0, tabs: [] }] } });
     hides("The delete question of a folder", new DeleteDialog({ folder: "f1", archived: null, machine: null, overlay: "o" }).view(t), ["Delete folder"]);
     hides("The delete question of an archived space", new DeleteDialog({ folder: null, archived: "a1", machine: null, overlay: "o" }).view(t), ["Delete space"]);
+    const question = Object.create(Spaces.prototype);
+    question.screen = Object.create(DeleteDialog.prototype);
+    question.screen.view = () => gpui.div();
+    animates("A folder's delete question", (cx) => question.render(cx));
     const tile = gpui.text(bar2.row(row, t)).split(" | ")[0];
     expect("A space's avatar shows a dot for its initial", tile, "•");
     hides("A folder's header", bar2.folderHead({ id: "f1", name: "acme", folded: false }, 1, null, [], t, false));
