@@ -2617,7 +2617,8 @@ const CASES = {
     const { FOLDERS_FILE, remoteFiles } = herdr;
     const start = {
       version: 4, folder_by_space: {}, archive: [],
-      list: [{ id: "f1", name: "web", folded: false, path: "{PROJECTS_DIR}/web", match: "{PROJECTS_DIR}/web, api", env: "{PROJECTS_DIR}/web.env" }],
+      list: [{ id: "f1", name: "web", folded: false, path: "{PROJECTS_DIR}/web", match: "{PROJECTS_DIR}/web, api", env: "{PROJECTS_DIR}/web.env" },
+        { id: "f2", name: "notes", folded: false, path: "~/notes", env: "{PROJECTS_DIR}/notes.env" }],
       path_vars: { PROJECTS_DIR: "~/Projects", CLIENTS_DIR: "{PROJECTS_DIR}/clients" },
     };
     files.set(FOLDERS_FILE, JSON.stringify(start));
@@ -2663,8 +2664,8 @@ const CASES = {
 
     dialog.editVariable("CODE", cx);
     click(dialog.view(t), "variable-delete", cx);
-    expect("Delete asks first, naming the folders and variables that use it", gpui.text(dialog.view(t)),
-      'Delete the variable {CODE}? | Its folder, ~/Projects, is written in its place in the folder "web", {CLIENTS_DIR}. | Keep the variable | Delete variable');
+    expect("Delete asks first, naming the folders and variables that use it, a folder using it only in its environment file too", gpui.text(dialog.view(t)),
+      'Delete the variable {CODE}? | Its folder, ~/Projects, is written in its place in the folder "web", the folder "notes", {CLIENTS_DIR}. | Keep the variable | Delete variable');
     click(dialog.view(t), "variable-delete-confirm", cx);
     expect("A deleted variable's folder is written where it was used", await written(), {
       path: "~/Projects/web", match: "~/Projects/web, api", env: "~/Projects/web.env", vars: { CLIENTS_DIR: "~/Projects/clients", WORK: "{HOME_DIR}/work" },
@@ -3120,7 +3121,7 @@ const CASES = {
      */
     const started = async (shell, env, mode) => {
       envShell = shell;
-      await restore(null, { id: "a1", name: null, label: "s", folder, at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "claude", session: "chat-1", env }] }, mode);
+      await restore(null, { id: "a1", name: null, label: "s", folder, archived_at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "claude", session: "chat-1", env }] }, mode);
       const argv = /** @type {any} */ (actions.at(-1)?.[1]).argv;
       // Herdr's `bash -ic '"$@"; exec "$0" -i' bash <argv>`, with a function of the agent's name from `~/.bashrc`, and a
       //  `claude` on the `PATH` for the shells that start it past any function.
@@ -3147,7 +3148,7 @@ const CASES = {
     writeFileSync(file, "QWEN_HOME=/file-acct\n");
     writeFileSync(`${home}/bin/qwen`, '#!/bin/sh\necho "qwen ${QWEN_HOME-unset} $*"\n', { mode: 0o755 });
     envShell = "bash";
-    await restore(null, { id: "a1", name: null, label: "s", folder, at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "qwen", session: null, env: { QWEN_HOME: null } }] }, "resume");
+    await restore(null, { id: "a1", name: null, label: "s", folder, archived_at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "qwen", session: null, env: { QWEN_HOME: null } }] }, "resume");
     const qwen = /** @type {any} */ (actions.at(-1)?.[1]).argv;
     const ran = spawnSync("bash", ["-c", '"$@"', "bash", ...qwen], { encoding: "utf8", env: { ...process.env, PATH: `${home}/bin:${process.env.PATH}` } });
     expect("A tab with no chat to go back to starts a new one, on the file's account", ran.stdout.trim(), "qwen /file-acct");
@@ -3161,7 +3162,7 @@ const CASES = {
   async "env-file-quote"() {
     const { home, file, folder } = await envFolder("KEY_A=quoted\n", "it's");
     const { restore } = await import(FOLDERS + "restore.js");
-    await restore(null, { id: "a1", name: null, label: "s", folder, at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "claude", session: "chat-1", env: {} }] }, "resume");
+    await restore(null, { id: "a1", name: null, label: "s", folder, archived_at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "claude", session: "chat-1", env: {} }] }, "resume");
     const argv = /** @type {any} */ (actions.at(-1)?.[1]).argv;
     const reply = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", env: { ...process.env, PATH: `${home}/bin:${process.env.PATH}` } });
     expect("A file whose path holds a quote is read through sh, even under bash", [argv[0], reply.stdout.trim()], ["sh", "binary unset quoted --resume chat-1"]);
@@ -3201,7 +3202,7 @@ const CASES = {
     const { restore } = await import(FOLDERS + "restore.js");
     const { newSpaceIn } = await import(FOLDERS + "rules.js");
     /** @param {string | null} agent */
-    const entry = (agent) => ({ id: "a1", name: null, label: "s", folder, at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent, session: agent && "chat-1" }] });
+    const entry = (agent) => ({ id: "a1", name: null, label: "s", folder, archived_at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent, session: agent && "chat-1" }] });
     const stopped = [await restore(null, entry("claude"), "resume"), actions.length];
     await newSpaceIn(null, folder);
     expect("A missing file stops a restore and a new space, each with a toast naming it", [...stopped, actions.length, notified.map((/** @type {any} */ toast) => toast.body)], [
