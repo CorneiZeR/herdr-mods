@@ -16,4 +16,4 @@ Closes #
 
 - [ ] `just lint` passes (Herdr version: )
 - [ ] Tried after `just deploy`:
-- [ ] README.md and RECIPE.md describe the change, if it shows or behaves differently
+- [ ] README.md, RECIPE.md and the screenshots in docs/features/ show the change, if it shows or behaves differently
