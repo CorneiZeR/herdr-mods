@@ -5,7 +5,7 @@
 //  `just _providers` makes.
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, failures } from "./gate.mjs";
 
@@ -3213,7 +3213,9 @@ const CASES = {
 
     const locked = await envFolder("KEY_A=1\n", "locked");
     chmodSync(locked.file, 0);
-    expect("A file with no read permission stops a restore too", [await restore(null, entry("claude"), "resume"), notified.at(-1)?.body], [false, "~/locked/acme.env is not a readable file. Fix it in Edit folder."]);
+    // Root reads a file whatever its mode, so there the check has nothing to deny.
+    const denied = (() => { try { accessSync(locked.file, constants.R_OK); return false; } catch { return true; } })();
+    if (denied) expect("A file with no read permission stops a restore too", [await restore(null, entry("claude"), "resume"), notified.at(-1)?.body], [false, "~/locked/acme.env is not a readable file. Fix it in Edit folder."]);
     rmSync(locked.home, { recursive: true, force: true });
   },
 
