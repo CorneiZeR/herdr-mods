@@ -49,7 +49,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 <details>
 <summary><b>Folders</b>: name, color, rules that collect spaces, a start folder</summary>
 
-<img src="docs/features/folder-menu.png" width="350" alt="The right-click menu of a folder: color swatches, New space here, New folder here, Edit folder, Delete folder">
+<img src="docs/features/folder-menu.png" width="350" alt="The right-click menu of a folder: color swatches, New space here, New folder here…, Edit folder, Delete folder">
 <img src="docs/features/folder-edit.png" width="350" alt="The Edit folder dialog with a name, a start folder, the rules it collects spaces by and the folder it sits inside">
 <img src="docs/features/folder-nested.png" width="300" alt="The frontend folder nested inside the acme folder, one step further in, with its space acme-web under it">
 
@@ -57,8 +57,8 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - A folder head shows a colored tile, the name, a `+` for a new space in it, the count of its spaces and a fold arrow. Click the head to fold it.
 - Folded, the head still shows the most urgent agent state of its spaces (a spinner or a dot).
 - Drag a head to reorder folders. Dropped on a head inside another folder, it moves into that folder.
-- Right-click a head: color swatches, New space here, New folder here, Edit folder…, Delete folder… in red. Delete asks first (Deleting a folder, archived space or agent in [Mod settings](#settings) can turn that off).
-- Folders nest three levels deep: New folder here makes one inside, and Edit folder moves one. A folder inside another sits one step further in, folds with it, and its head counts the spaces of every folder inside it.
+- Right-click a head: color swatches, New space here, New folder here…, Edit folder…, Delete folder… in red. Delete asks first (Deleting a folder, archived space or agent in [Mod settings](#settings) can turn that off).
+- Folders nest three levels deep: New folder here… makes one inside, and Edit folder moves one. A folder inside another sits one step further in, folds with it, and its head counts the spaces of every folder inside it.
 - Edit folder:
   - Name.
   - Start new spaces in: the directory its `+` and New space here open a space in, with Choose… and path completion. It may start from a path variable such as `{PROJECTS_DIR}`; typing `{` lists them. A path that is not a directory shows an error.
@@ -232,7 +232,7 @@ A space dragged into a folder by hand stays there, whatever the rules say. A fol
 
 ### Folders in folders
 
-A folder's `parent` in the folders file names the folder it sits in, three levels at most; New folder here, Edit folder… and dragging a head set it. A `parent` that names a folder no longer there, or a chain that loops back, puts the folder at the top.
+A folder's `parent` in the folders file names the folder it sits in, three levels at most; New folder here…, Edit folder… and dragging a head set it. A `parent` that names a folder no longer there, or a chain that loops back, puts the folder at the top.
 
 ### Path variables
 

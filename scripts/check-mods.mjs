@@ -2161,7 +2161,7 @@ const CASES = {
     };
     await reset(chain);
     const items = (/** @type {string} */ id) => gpui.text(folderMenuView(t, { id, machine: null, overlay: "m" }));
-    expect("New folder here shows while a folder can take one more level", ["a", "b", "c"].map((id) => items(id).includes("New folder here")), [true, true, false]);
+    expect("New folder here shows while a folder can take one more level", ["a", "b", "c"].map((id) => items(id).includes("New folder here…")), [true, true, false]);
     click(folderMenuView(t, { id: "b", machine: null, overlay: "m" }), "folder-folder");
     const asked = /** @type {any} */ (opened.at(-1)?.props);
     expect("New folder here opens a new folder's dialog inside that folder", [asked.fresh, asked.parent, asked.machine], [true, "b", null]);
