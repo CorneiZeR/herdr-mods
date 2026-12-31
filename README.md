@@ -107,17 +107,21 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 
 <img src="docs/features/agents.png" width="350" alt="Agents sorted into Needs you, Done, Working, Background and Idle">
 <img src="docs/features/agents-grouped.png" width="350" alt="Agents grouped by space">
+<img src="docs/features/agents-recent.png" width="350" alt="Agents sorted by recent activity into Active now and Last hour">
 <img src="docs/features/agents-sort.png" width="510" alt="The sort popup with Grouped by folder and Priority inside groups checked; in the acme folder the agent that needs you now comes before the working one">
 <img src="docs/features/agents-pinned.png" width="350" alt="A pinned agent in a Pinned group on top">
+<img src="docs/features/agents-menu.png" width="350" alt="The right-click menu of an agent: Waiting for a reply and Pin">
+<img src="docs/features/agents-waiting.png" width="350" alt="An agent marked as waiting for a reply in the Waiting group at the bottom, its time counted from the mark">
 
 - Sections by priority: Needs you, Done, Working, Background, Idle, each with its count. Idle starts folded.
 - Background holds idle and done agents that still run a shell, a monitor or a workflow, so a finished turn with work left behind it goes straight there.
-- The sort button switches to grouping by space or by folder. By folder, each folder of the Spaces list with agents in it gets a section in that list's order, holding the agents whose space sits in it, and agents in no folder end the list under No folder.
+- The sort button switches to grouping by space or by folder, or to Recent activity. By folder, each folder of the Spaces list with agents in it gets a section in that list's order, holding the agents whose space sits in it, and agents in no folder end the list under No folder. Recent activity puts agents by when they were last active, most recent first, in sections Active now (working, or with a sub-agent, a shell, a monitor or a workflow still running), Last hour, Today and Earlier. Earlier starts folded.
 - Priority inside groups, under the sorts in the same popup, orders the agents inside each space or folder section as the priority view does: what needs you first, then the most recent change. Off, they keep Herdr's order.
-- Each row: what the agent is on (its tab name, a telling title, else the program), its space when the section does not say it, the machine for a remote agent, the time in its state, and a state mark: a spinner, a `!` badge, a dot or a ring.
+- Each row: what the agent is on (its tab name, a telling title, else the program), its space when the section does not say it, the machine for a remote agent, the time in its state (under Recent activity, past Active now, since it was last active), and a state mark: a spinner, a `!` badge, a dot or a ring.
 - For a Claude Code agent the list reads its footer every 5 seconds and shows what still runs behind it (`1 shell, 2 monitors`) and each running workflow with its steps done (`review-round 2/5`).
 - Sub-agents sit under their parent with tree lines; the parent's fold arrow hides them and shows their count. A parent reads blocked if any sub-agent is.
-- Hover a row to pin it. Pinned agents go into a Pinned group on top, the same pins the inbox uses.
+- Hover a row to pin it. Pinned agents go into a Pinned group on top, the same pins the inbox uses. Drag a pinned row onto another to change their order; the inbox follows it.
+- Right-click a row for Waiting for a reply and Pin. An agent waiting on someone else, a client's answer say, goes into a Waiting group at the bottom, folded at first, whatever the sort, and its time counts from when you marked it. A sub-agent of a waiting agent that needs you still shows a `!` on the folded Waiting group. Waiting wins over a pin. Once the agent works again, after you pass it the answer, the mark goes by itself, and so it does when the agent quits and its terminal is left at the shell for 2 seconds, so the next agent started there is not waiting. After Herdr restarts, a chat brought back into its terminal keeps its mark. Pick Waiting for a reply again to clear it by hand.
 - Click a row to focus the agent.
 - A finish alert (toast and sound) waits 3 seconds (Finished agent wait in [Mod settings](#settings)) and is dropped if by then the agent works again, you looked at it, or, for Claude Code, its footer shows a shell, a monitor or a workflow still running: Claude Code often finishes a turn and starts the next at once. Finished agent toast in Mod settings can show the toast only while Herdr is in the background, or never; the sound always plays. Needs the Herdr version under Requirements.
 - Every notification, gone in a few seconds on screen, stays in a log file, one JSON line each (its path is under [Configuration](#configuration)), while the layout draws them with `toast-filter` (`herdr-kai` does). Each held finish alert adds a line saying whether it rang, and if not, why, and an error banner `folders`, `agent-list` or `toast-filter` flashes adds its message and stack.
@@ -147,7 +151,8 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 - When a newer one is out, a toast at the bottom right says so, at most once a day. Click it for the update dialog.
 - Update downloads that release into a cache directory (its path is under [Configuration](#configuration)) and runs its `just deploy`; it needs `curl` and `tar` besides the [requirements](#requirements). A toast says when the new version is running.
 - If that fails, or with Use an agent, the dialog shows a prompt to give an agent in a new space, with Copy and open a new space.
-- `herdr-app do folders.check-updates` checks at once, even when Update check is off.
+- The Updates section of [Mod settings](#settings) shows the installed version and what the last check found: up to date, a newer release, or why the last check failed. Check now looks at once, with no toast, even when Update check is off, and Update to … opens the update dialog when a newer release is out.
+- `herdr-app do folders.check-updates` checks at once, even when Update check is off, but starts no second check while one runs.
 
 </details>
 
@@ -211,7 +216,7 @@ Git on spaces (`acme-web` is on `login-page` with 2 commits to push, `blog` is 1
 Deleting a folder, archived space or agent set to `ask`, and the Updates section:
 
 <img src="docs/features/folder-delete.png" width="400" alt="The question Delete the folder personal?, saying its spaces go where the other folders' rules put them and its archived spaces stay, in no folder, with Keep the folder and a red Delete folder">
-<img src="docs/features/settings-updates.png" width="400" alt="Mod settings at its Updates section: Update check with 6 hours, Daily, Off and a field for any number of hours">
+<img src="docs/features/settings-updates.png" width="400" alt="Mod settings at its Updates section: Update check with 6 hours, Daily, Off and a field for any number of hours, then the installed version, what the last check found and Check now">
 
 ### Folder rules
 
