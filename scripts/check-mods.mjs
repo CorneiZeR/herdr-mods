@@ -2489,12 +2489,14 @@ const CASES = {
     host.props = { cover: true };
     const drawn = gpui.text(new Privacy().render(cx));
     expect("The cover says what is hidden and counts the agents by status, with no key named while none is bound", ["Privacy mode", "need you", "working", "Show everything", "or hold the eye to peek"].every((s) => drawn.includes(s)) && drawn.includes("2") && !drawn.includes("peek ·"), true);
-    host.keys = [{ section: "layout:other", keys: "ctrl-alt-j", action: "privacy.toggle" }, { section: "global", keys: "ctrl-alt-h", action: "privacy.toggle" }];
+    host.keys = [{ section: "layout:other", keys: "ctrl-alt-j", action: "privacy.toggle" }, { section: "global", keys: "ctrl-alt-g", action: "privacy.toggle" }, { section: "layout:herdr-kai", keys: "ctrl-alt-h", action: "privacy.toggle" }];
     const named = () => { const text = gpui.text(new Privacy().render(cx)); return text.slice(text.indexOf("or hold the eye")); };
     host.platform = "macos";
     const mac = named();
     host.platform = "linux";
-    expect("The cover names the global key bound to privacy.toggle as a menu shows it", [named(), mac], ["or hold the eye to peek · Ctrl+Alt+H", "or hold the eye to peek · ⌃⌥H"]);
+    expect("The cover names the key keys.json binds to privacy.toggle in its layout, as a menu shows it", [named(), mac], ["or hold the eye to peek · Ctrl+Alt+H", "or hold the eye to peek · ⌃⌥H"]);
+    host.keys = host.keys.filter((k) => k.section !== "layout:herdr-kai");
+    expect("and a global key when the layout binds none", named(), "or hold the eye to peek · Ctrl+Alt+G");
     host.keys = [];
 
     // Off: the same one step back.

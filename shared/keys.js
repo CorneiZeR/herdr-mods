@@ -1,9 +1,9 @@
-// A global key binding as a menu shows it: `cmd-shift-h` reads `⌘⇧H` on macOS and `Super+Shift+H` elsewhere.
+// A key binding as a menu shows it: `cmd-shift-h` reads `⌘⇧H` on macOS and `Super+Shift+H` elsewhere.
 import { keys, window } from "herdr";
 
-/** @param {string} name */
-export function shortcut(name) {
-  const k = keys().find((b) => b.section === "global" && b.action === name);
+/** @param {string} name @param {string} section the `keys.json` section the binding sits in */
+export function shortcut(name, section = "global") {
+  const k = keys().find((b) => b.section === section && b.action === name);
   if (!k?.keys.trim()) return "";
   const mac = window()?.platform === "macos";
   /** @type {Record<string, string>} */

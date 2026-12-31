@@ -165,8 +165,8 @@ export default class Privacy extends View {
   cover() {
     const t = /** @type {Theme} */ (theme());
     const all = agents();
-    // The key bound to the toggle now, so a changed binding, or none on Linux, reads right.
-    const key = shortcut("privacy.toggle");
+    // The key bound to the toggle now, so a changed binding, or none, reads right: the layout's own, as `keys.json` ships it, else a global one.
+    const key = shortcut("privacy.toggle", "layout:herdr-kai") || shortcut("privacy.toggle");
     const counts = COUNTED.map(([status, word]) => /** @type {[string, string, number]} */ ([status, word, all.filter((a) => a.status === status).length])).filter(([, , n]) => n > 0);
     const card = v_flex()
       .size_full()
