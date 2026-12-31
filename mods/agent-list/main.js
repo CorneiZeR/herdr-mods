@@ -74,12 +74,19 @@ function ring(t, sections, size, width) {
   };
   const shown = RING.filter((r) => sections[r]);
   const gap = shown.length > 1 ? 10 : 0;
-  // Each section takes `MIN_ARC` first and shares the rest by count, so one agent that needs you stays a visible arc
-  //  among twenty working ones.
-  const spare = 360 - MIN_ARC * shown.length;
+  // Each section takes its share by count, and one under `MIN_ARC` takes `MIN_ARC`, the others sharing the rest,
+  //  so one agent that needs you stays a visible arc among twenty working ones.
+  const lifted = new Set();
+  let spare = 360, count = total;
+  for (let under = shown; under.length; ) {
+    under = shown.filter((r) => !lifted.has(r) && (spare * sections[r]) / count < MIN_ARC);
+    for (const r of under) lifted.add(r);
+    spare = 360 - MIN_ARC * lifted.size;
+    count = shown.filter((r) => !lifted.has(r)).reduce((n, r) => n + sections[r], 0);
+  }
   let at = 0;
   return box.children(shown.map((r) => {
-    const sweep = MIN_ARC + (spare * sections[r]) / total, from = at + gap / 2, to = at + sweep - gap / 2;
+    const sweep = lifted.has(r) ? MIN_ARC : (spare * sections[r]) / count, from = at + gap / 2, to = at + sweep - gap / 2;
     at += sweep;
     let path = PathBuilder.stroke(width).move_to(...point(from));
     // A whole ring is two half arcs: one arc can't end where it starts.
