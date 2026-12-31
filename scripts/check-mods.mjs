@@ -2856,6 +2856,14 @@ const CASES = {
     expect("A delete confirmed after the variable's folder changed in the file is not done, and a toast says so", [(await written()).vars.FIRST, notified.at(-1)?.body],
       ["/moved", "{FIRST} changed in ~/.config/herdr-kai/folders.json since you were asked, so it was kept; delete it again."]);
 
+    handEdit((data) => ({ ...data, list: [{ id: "a", name: "A", folded: false }, { id: "ab", name: "A / B", folded: false, path: "{FIRST}/x" }, { id: "b", name: "B", folded: false, parent: "a" }] }));
+    dialog.editVariable("FIRST", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), list: [{ id: "a", name: "A", folded: false }, { id: "ab", name: "A / B", folded: false }, { id: "b", name: "B", folded: false, parent: "a", path: "{FIRST}/x" }] }));
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    expect("A delete confirmed after the variable moved to another folder of the same path is not done", [(await written()).vars.FIRST, notified.at(-1)?.body],
+      ["/moved", "{FIRST} changed in ~/.config/herdr-kai/folders.json since you were asked, so it was kept; delete it again."]);
+
     handEdit((data) => ({ ...data, path_vars: { ...data.path_vars, LONE: "/srv/c,d" } }));
     dialog.editVariable("LONE", cx);
     click(dialog.view(t), "variable-delete", cx);
