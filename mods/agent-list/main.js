@@ -130,8 +130,6 @@ export default class Agents extends View {
     // Terminals seen running an agent since the list started: see prune.
     /** @type {Set<string>} */
     this.ran = new Set();
-    /** @type {{ cancel(): void } | null} */
-    this.markCheck = null;
   }
 
   // What runs behind each agent whose provider reads it from the screen.
@@ -245,7 +243,6 @@ export default class Agents extends View {
   //  this goes by an agent running there, whichever agent it is; the grace rides out a moment when one isn't listed yet.
   //  The grace starts only in a terminal seen running an agent since the list started: after a reboot a kept chat comes
   //  back into its terminal's bare shell some seconds later, and keeps its mark.
-  //  Returns whether a mark is waiting out its grace, for the list to look again when it ends.
   /**
    * @param {Terminal[]} all
    * @param {Set<string>} running the addresses with an agent in them now
@@ -272,7 +269,6 @@ export default class Agents extends View {
     const ended = Object.keys(this.folded).filter((k) => !/^(sp-|fo-|sec-|pinned$|waiting$)/.test(k) && heard.has(machine(k)) && !live.has(k));
     for (const k of ended) delete this.folded[k];
     if (ended.length) localStorage.setItem("folded", JSON.stringify(this.folded));
-    return Object.keys(this.agentless).length > 0;
   }
 
   /** @param {Agent} a */
@@ -492,8 +488,7 @@ export default class Agents extends View {
      */
     const urgent = (x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq;
     if (byPriority) list = [...list].sort(urgent);
-    const markWait = this.prune(all, running(list, all), now);
-    if (markWait && !this.markCheck) this.markCheck = cx.timer.after(QUIT_GRACE, (cx) => { this.markCheck = null; cx.notify(); });
+    this.prune(all, running(list, all), now);
     // Waiting wins over a pin: a mark set to put the agent out of the way.
     const waits = this.waiting;
     /** @param {Agent} a */

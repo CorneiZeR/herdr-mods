@@ -2860,11 +2860,7 @@ const CASES = {
     expect("An agent back in its terminal within the moment keeps the mark, whichever agent it is", marked(), ["t1", "t2"]);
 
     after(0, null);
-    const timer = cx.timers.find((t) => !t.cancelled);
     shift += 2000;
-    const notified = cx.notified;
-    cx.fireTimers();
-    expect("The list draws again when the moment ends, with no other change to draw it", [timer?.ms, cx.notified - notified], [2000, 1]);
     list.draw(cx);
     expect("A terminal left without an agent for the moment loses its mark, the other agent's mark stays", marked(), ["t2"]);
     after(1000, "opencode");
