@@ -122,7 +122,7 @@ export async function exec(command, args, options = {}) {
  *   order: string[], panes: Record<string, any>[], layout: Record<string, any>,
  * }}
  */
-export const host = { platform: "linux", active: true, window: {}, commands: [], props: {}, agents: [], terminals: [], known: [], updates: { app: { ready: false } }, machines: [], pick: null, spaces: [], order: [], panes: [], layout: {} };
+export const host = { platform: "linux", active: true, window: {}, commands: [], props: {}, agents: [], terminals: [], known: [], updates: { app: { ready: false } }, machines: [], pick: null, spaces: [], order: [], panes: [], layout: {}, keys: [] };
 /** @type {unknown[]} */
 export const opened = [];
 /** @type {string[]} */
@@ -142,7 +142,7 @@ export const terminals = () => host.terminals;
 export const layout = () => host.layout;
 export const focused = () => null;
 export const settings = () => ({});
-export const keys = () => [];
+export const keys = () => host.keys;
 export const updates = () => host.updates;
 export const pickFolder = async () => (host.pick ? host.pick() : null);
 export const playSound = () => null;

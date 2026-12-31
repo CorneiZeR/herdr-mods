@@ -2468,7 +2468,10 @@ const CASES = {
     stack.active = COVER;
     host.props = { cover: true };
     const drawn = gpui.text(new Privacy().render(cx));
-    expect("The cover says what is hidden and counts the agents by status", ["Privacy mode", "need you", "working", "Show everything", "or hold the eye to peek · ⌘⇧H"].every((s) => drawn.includes(s)) && drawn.includes("2"), true);
+    expect("The cover says what is hidden and counts the agents by status, with no key named while none is bound", ["Privacy mode", "need you", "working", "Show everything", "or hold the eye to peek"].every((s) => drawn.includes(s)) && drawn.includes("2") && !drawn.includes("peek ·"), true);
+    host.keys = [{ section: "layout:herdr-kai", keys: "ctrl-alt-h", action: "privacy.toggle" }];
+    expect("The cover names the key bound to privacy.toggle", gpui.text(new Privacy().render(cx)).includes("or hold the eye to peek · ctrl-alt-h"), true);
+    host.keys = [];
 
     // Off: the same one step back.
     click(new Privacy().render(cx), "privacy-show", cx);

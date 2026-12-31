@@ -11,7 +11,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, layout, nextCommand, props, run, setShared, theme } from "herdr";
+import { agents, keys, layout, nextCommand, props, run, setShared, theme } from "herdr";
 import { PRIVACY, animatePrivacy, privacy } from "./privacy.js";
 
 /** @typedef {{ id?: string, type?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
@@ -165,6 +165,8 @@ export default class Privacy extends View {
   cover() {
     const t = /** @type {Theme} */ (theme());
     const all = agents();
+    // The key bound to the toggle now, as keys.json has it, so a changed binding, or none on Linux, reads right.
+    const key = keys().find((k) => k.action === "privacy.toggle")?.keys;
     const counts = COUNTED.map(([status, word]) => /** @type {[string, string, number]} */ ([status, word, all.filter((a) => a.status === status).length])).filter(([, , n]) => n > 0);
     const card = v_flex()
       .size_full()
@@ -185,7 +187,7 @@ export default class Privacy extends View {
         .child(div().id("privacy-show").px(12).py(6).rounded(6).bg(t.raised).text_size(12.5).text_color(t.foreground).cursor_pointer()
           .hover((s) => s.bg(t.hover)).role("button").accessibility_label("Show everything")
           .on_click(() => toggle()).child("Show everything"))
-        .child(div().text_size(12).text_color(t.dim).child("or hold the eye to peek · ⌘⇧H")));
+        .child(div().text_size(12).text_color(t.dim).child(key ? `or hold the eye to peek · ${key}` : "or hold the eye to peek")));
     return div().id("privacy-cover").relative().size_full().bg(t.background).text_color(t.muted).child(card);
   }
 }
