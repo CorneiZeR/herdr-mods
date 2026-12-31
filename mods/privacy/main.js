@@ -124,8 +124,7 @@ export default class Privacy extends View {
     peek(false);
   }
 
-  /** @param {Context} cx */
-  render(cx) {
+  render() {
     return props()?.cover ? this.cover() : this.eye();
   }
 

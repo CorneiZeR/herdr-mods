@@ -2518,9 +2518,13 @@ const CASES = {
     animatePrivacy(view, cx);
     const during = cx.timers.map((timer) => timer.ms);
     cx.fireTimers();
+    frame(true, 0.6);
+    animatePrivacy(view, cx);
+    const next = cx.timers.map((timer) => timer.ms);
+    cx.fireTimers();
     frame(true, 1.2);
     animatePrivacy(view, cx);
-    expect("While a scramble runs a render asks for one frame 40ms on, once; after it, none", [during, cx.notified, cx.timers.length], [[FRAME_MS], 1, 0]);
+    expect("While a scramble runs a render asks for one frame 40ms on, once, and for the next after that one fired; after it, none", [during, next, cx.notified, cx.timers.length], [[FRAME_MS], [FRAME_MS], 2, 0]);
     shift = 0;
   },
 
@@ -2552,6 +2556,10 @@ const CASES = {
     host.keys = host.keys.filter((k) => k.section !== "layout:herdr-kai");
     expect("and a global key when the layout binds none", named(), "or hold the eye to peek · Ctrl+Alt+G");
     host.keys = [];
+    host.agents = [{ address: "t1", status: "working" }];
+    const counted = gpui.text(new Privacy().render(cx));
+    host.agents = [{ address: "t1", status: "blocked" }, { address: "t2", status: "working" }, { address: "t3", status: "working" }];
+    expect("The cover counts only the statuses some agent has", ["working", "need you", "done", "idle"].map((word) => counted.includes(word)), [true, false, false, false]);
 
     // Off: the same one step back.
     click(new Privacy().render(cx), "privacy-show", cx);
@@ -2594,6 +2602,14 @@ const CASES = {
     await tick();
     cx.fireTimers();
     expect("A short press toggles instead", /** @type {any} */ (sharedState.get("privacy")).on, false);
+    button().handlers["on_mouse_down:left"]({}, cx);
+    const offWaits = cx.timers.length;
+    cx.fireTimers();
+    button().handlers["on_mouse_up:left"]({}, cx);
+    await tick();
+    expect("A long press while off turns privacy on, as a click does, and peeks at nothing", [offWaits, /** @type {any} */ (sharedState.get("privacy")).on, /** @type {any} */ (sharedState.get("privacy")).peek ?? false], [0, true, false]);
+    sharedState.set("privacy", { on: false, at: 0 });
+    actions.splice(0);
 
     // Sliding off the eye during a peek ends it, and a press that slid off toggles nothing.
     sharedState.set("privacy", { on: true, at: 0 });
