@@ -145,7 +145,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 
 <img src="docs/features/privacy.png" width="700" alt="Privacy mode: every space, folder, archived space, agent and tab name is a short run of dots, the git counts, statuses and times stay, and the terminal gives way to a Privacy mode screen with the agents' counts by status and Show everything">
 
-- An eye sits right of the tab bar's `+`. Click it, or press `cmd-shift-h`: every name the window shows turns into a short run of dots. That covers spaces, folders, avatars' letters, branches, archived spaces, agents, workflows, other machines, tabs, pane headers, inbox cards, the new tab menu and toasts. The number of dots comes from the name, not its length, so a name can't be guessed from it.
+- An eye sits right of the tab bar's `+`, before Minimize, Maximize and Close where Herdr draws no title bar. Click it, or press `cmd-shift-h`: every name the window shows turns into a short run of dots. That covers spaces, folders, avatars' letters, branches, archived spaces, agents, workflows, other machines, tabs, pane headers, inbox cards, the new tab menu and toasts. The number of dots comes from the name, not its length, so a name can't be guessed from it.
 - Statuses, colors, counts and times stay, so you still see which agent needs you.
 - The terminal gives way to a Privacy mode screen with the agents' counts by status and Show everything, and a sub-agent's terminal opened from the agents list closes. Nothing stops: terminals and agents run on.
 - Turning it on, a sweep covers each name with cipher glyphs, then they are retyped as dots. Turning it off, the dots grow back into glyphs and a sweep uncovers the letters, in place in the tab bar and pane headers too.

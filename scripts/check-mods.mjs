@@ -2575,6 +2575,36 @@ const CASES = {
     expect("A start while on puts the cover back", actions.splice(0), [["layout.select", { stack: "privacy-view", child: COVER }]]);
   },
 
+  async "privacy-window-buttons"() {
+    const { default: Privacy } = await import("../mods/privacy/main.js");
+    const { default: TabBar } = await import("../mods/tab-bar/main.js");
+    const block = { id: "privacy", size: { px: 34 } };
+    host.layout = { id: "root", children: [{ id: "view", active: "main" }, block] };
+    host.props = {};
+    host.spaces = [{ id: "s1", name: "web", active: true, tabs: [{ id: "a", active: true }] }];
+    host.panes = [];
+    host.agents = [];
+    host.terminals = [];
+    const cx = gpui.context();
+    /** @param {unknown} tree */
+    const ids = (tree) => ["privacy-eye", "minimize", "maximize", "close-window"].filter((id) => gpui.byId(tree, id));
+    host.window = {};
+    const alone = ids(new Privacy().render(cx));
+    expect("Without window buttons the eye is alone and its block keeps its width", [alone, actions.splice(0)], [["privacy-eye"], []]);
+    host.window = { buttons: true };
+    const eye = new Privacy().render(cx);
+    const order = [...gpui.walk(eye)].map((el) => el.props?.id).filter((id) => ids(eye).includes(id));
+    expect("With window buttons the eye draws Minimize, Maximize and Close after itself and widens its block to hold them", [order, actions.splice(0)], [
+      ["privacy-eye", "minimize", "maximize", "close-window"], [["layout.resize", { id: "privacy", px: 124 }]],
+    ]);
+    block.size.px = 124;
+    new Privacy().render(cx);
+    expect("and resizes nothing once the block is that wide", actions.splice(0), []);
+    const bar = new TabBar();
+    bar.init({}, gpui.context());
+    expect("The tab bar leaves the window buttons to the eye when the layout holds it", ids(bar.render()), []);
+  },
+
   async "privacy-peek"() {
     const { default: Privacy, COVER, HOLD_MS } = await import("../mods/privacy/main.js");
     const { mask } = await import("../mods/privacy/privacy.js");

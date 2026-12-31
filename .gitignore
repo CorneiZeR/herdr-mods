@@ -20,3 +20,4 @@ jsconfig.json
 /mods/*/hover.js
 /mods/*/keys.js
 /mods/*/privacy.js
+/mods/*/window-buttons.js

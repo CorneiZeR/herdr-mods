@@ -11,17 +11,21 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, layout, nextCommand, props, run, setShared, theme } from "herdr";
+import { agents, layout, nextCommand, props, run, setShared, theme, window } from "herdr";
 import { PRIVACY, privacy } from "./privacy.js";
 import { shortcut } from "./keys.js";
+import { WINDOW_BUTTONS_PX, windowButtons } from "./window-buttons.js";
 
-/** @typedef {{ id?: string, type?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
+/** @typedef {{ id?: string, type?: string, active?: string, size?: { px?: number }, children?: LayoutNode[] }} LayoutNode */
 // Herdr's `theme()` names every color as a plain string; each one is a `#rrggbb` or `#rrggbbaa` value.
 /** @typedef {Record<string, import("gpui-kit").Color>} Theme */
 /** @typedef {import("gpui-kit").Context} Context */
 
 // Held this long, a press peeks instead of toggling.
 export const HOLD_MS = 350;
+// The eye's block in the layout, and its width with the eye alone.
+const EYE = "privacy";
+const EYE_PX = 34;
 // The terminal's stand-in.
 export const COVER = "privacy-cover";
 /** @type {[string, string][]} */
@@ -50,6 +54,22 @@ export function stackOf(child) {
     return null;
   };
   return walk(/** @type {LayoutNode | undefined} */ (layout()));
+}
+
+// The layout node `id`, as the live layout has it.
+/**
+ * @param {string} id
+ * @param {LayoutNode | undefined} node
+ * @returns {LayoutNode | null}
+ */
+function nodeOf(id, node = /** @type {LayoutNode | undefined} */ (layout())) {
+  if (!node || typeof node !== "object") return null;
+  if (node.id === id) return node;
+  for (const c of Array.isArray(node.children) ? node.children : []) {
+    const found = nodeOf(id, c);
+    if (found) return found;
+  }
+  return null;
 }
 
 // Shows the cover (`hide`), or the terminal, the stack's one other child.
@@ -134,10 +154,16 @@ export default class Privacy extends View {
     const t = /** @type {Theme} */ (theme());
     const on = Boolean(privacy().on);
     const label = on ? "Show names (hold to peek)" : "Hide names";
+    // When Herdr asks the mods to draw the window buttons, they go after the eye, so Close keeps the corner, and the block widens to hold them.
+    const win = window();
+    const px = EYE_PX + (win?.buttons ? WINDOW_BUTTONS_PX : 0);
+    const block = nodeOf(EYE);
+    if (block && block.size?.px !== px) run("layout.resize", { id: EYE, px });
     // Right of the tab bar's last button, 4px after it as its buttons are, and 8px from the window's edge.
     return h_flex()
       .size_full()
       .items_center()
+      .gap(4)
       .pr(8)
       .bg(t.chrome)
       .child(div()
@@ -157,7 +183,8 @@ export default class Privacy extends View {
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.press(cx); })
         .on_mouse_up("left", () => this.release())
         .on_hover((over) => { if (!over) this.leave(); })
-        .child(svg(`mods/privacy/${on ? "eye-off" : "eye"}.svg`).size(15)));
+        .child(svg(`mods/privacy/${on ? "eye-off" : "eye"}.svg`).size(15)))
+      .when(Boolean(win?.buttons), (el) => el.children(windowButtons(t, /** @type {NonNullable<typeof win>} */ (win))));
   }
 
   // In the terminal's place: that it is hidden, how to bring it back, and how the agents are doing.

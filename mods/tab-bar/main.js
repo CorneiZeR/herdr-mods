@@ -7,6 +7,7 @@ import { spaces, panes, agents, terminals, focused, run, openOverlay, theme, win
 import { namer } from "./name.js";
 import { ownStatus, subAgents, treeStatus } from "./tree.js";
 import { animatePrivacy, mask } from "./privacy.js";
+import { windowButtons } from "./window-buttons.js";
 
 /** @typedef {{ id?: string, active?: string, hidden?: boolean, size?: { px?: number }, traffic_lights?: number[], children?: LayoutNode[] }} LayoutNode */
 // Herdr's `theme()` names every color as a plain string; each one is a `#rrggbb` or `#rrggbbaa` value.
@@ -207,11 +208,7 @@ export default class TabBar extends View {
       .when(Boolean(find(tree, "view")), (el) => el.child(button("view-toggle", svg(`mods/workspace-chrome/${agentView() ? "layers" : "square"}.svg`).size(14), switchView)
         .role("button").accessibility_label(agentView() ? "Show tabs" : "Show one agent")))
       .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(14), () => run("tab.new")))
-      .when(Boolean(w?.buttons), (el) => {
-        const win = /** @type {NonNullable<ReturnType<typeof window>>} */ (w);
-        return el.child(button("minimize", win.platform === "windows" ? svg("mods/tab-bar/win-min.svg").size(16) : "−", () => run("window.minimize")))
-          .child(button("maximize", win.platform === "windows" ? svg(`mods/tab-bar/${win.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
-          .child(button("close-window", win.platform === "windows" ? svg("mods/tab-bar/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close")));
-      });
+      // With the privacy eye right of this block, its mod draws the window buttons after the eye, so Close keeps the corner.
+      .when(Boolean(w?.buttons) && !find(tree, "privacy"), (el) => el.children(windowButtons(t, /** @type {NonNullable<ReturnType<typeof window>>} */ (w))));
   }
 }

@@ -50,7 +50,7 @@ _load: _providers
 #  `shared/keys.js`, for the key its cover names.
 _providers:
     for mod in mods/folders mods/agent-list mods/tab-bar mods/pane-head mods/new-tab mods/inbox; do rm -rf "$mod/providers" && cp -r providers "$mod/providers" && cp shared/*.js "$mod/"; done
-    cp shared/privacy.js mods/toast-filter/ && cp shared/privacy.js shared/keys.js mods/privacy/
+    cp shared/privacy.js mods/toast-filter/ && cp shared/privacy.js shared/keys.js shared/window-buttons.js mods/privacy/
 
 [group("docs")]
 [doc("Build the docs site into site/, failing on any warning")]
