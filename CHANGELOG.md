@@ -1,5 +1,29 @@
 # Changelog
 
+## [3.0.0](https://github.com/Danipulok/herdr-kai/compare/v2.0.0...v3.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ui:** the mods need `herdr-app 0.1.18` or newer; on an older one `just deploy` and Update stop before copying anything.
+* **folders:** the folders file moves from `~/.config/herdr-space-folders.json` to `~/.config/herdr-kai/folders.json` the first time the mods read it, so the herdr-space-folders mod no longer sees these folders. If the old path is a link, its content is copied and the link is left alone, so point the link at the new path. Update herdr-kai on every machine at once: an older version reads the old path, finds nothing there and shows no folders. Any other program that reads the folders file must read it at the new path.
+* **folders:** the folders file and `agents.json` are rewritten with the new keys, which an older version of herdr-kai does not read: it shows no spaces in their folders, no archive, and no title rule for the agent. Update herdr-kai on every machine at once. Any other program that reads these files must use the new keys.
+* **layout:** the layout is now `herdr-kai` and its keys sit in the `layout:herdr-kai` section, with `sidebar-head.sidebar`, `tab-bar.view` and `inbox.settle` in place of the `t3-chrome`, `t3-tabs` and `t3-inbox` commands. The first `just deploy` copies the keys you added to `layout:my-t3`, the sizes, theme and hidden parts set on it and the inbox state, then switches the app once; going back to `my-t3` stays. A hand edit of `layouts/my-t3.json` and keys outside `layout:my-t3` are not carried over. Tabs, pane headers and inbox cards now name an agent the way the agents list does.
+
+### Features
+
+* **agent-list:** group agents by folder ([#9](https://github.com/Danipulok/herdr-kai/issues/9)) ([21076ce](https://github.com/Danipulok/herdr-kai/commit/21076ce0763353934a165265113e0ed1cb07112b))
+* **folders:** path variables such as {PROJECTS_DIR} in start folders, rules and a space's folder ([#27](https://github.com/Danipulok/herdr-kai/issues/27)) ([4d6beff](https://github.com/Danipulok/herdr-kai/commit/4d6beff4f0e501a9a763bb4fc00c7a240cae482e)), closes [#26](https://github.com/Danipulok/herdr-kai/issues/26)
+* **folders:** edit path variables and an agent's other names, account variables and lookup in Mod settings ([#60](https://github.com/Danipulok/herdr-kai/issues/60)) ([db400e0](https://github.com/Danipulok/herdr-kai/commit/db400e0cf098d3cd41f181dc64aaa0e0b596a2b1))
+* **folders:** move the folders file to `~/.config/herdr-kai/folders.json` and store every key in `snake_case` ([#58](https://github.com/Danipulok/herdr-kai/issues/58)) ([67ee208](https://github.com/Danipulok/herdr-kai/commit/67ee208276abaf16f22cdc42ab6780d4a0e77b7a))
+* **layout:** ship the `herdr-kai` layout on mods of our own, with no herdr-t3 mods to install ([#54](https://github.com/Danipulok/herdr-kai/issues/54)) ([5659d74](https://github.com/Danipulok/herdr-kai/commit/5659d7480b572fcd91382883194fe2018eaeb7ad))
+
+
+### Bug Fixes
+
+* **ui:** let a stuck hovered row or lit button go once the pointer moves outside it ([#62](https://github.com/Danipulok/herdr-kai/issues/62)) ([690a709](https://github.com/Danipulok/herdr-kai/commit/690a709e1c5a762d84d654ab6fea012ea1ec07fd))
+* **folders:** keep a folder dialog's hints in step with what is typed while folders are looked up ([#66](https://github.com/Danipulok/herdr-kai/issues/66)) ([ef8c445](https://github.com/Danipulok/herdr-kai/commit/ef8c445c489680a6fc6ee7453011d65159e4997e))
+
 ## [2.0.0](https://github.com/Danipulok/herdr-kai/compare/v1.5.0...v2.0.0) (2026-12-22)
 
 

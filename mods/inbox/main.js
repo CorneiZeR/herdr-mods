@@ -562,7 +562,7 @@ export default class Inbox extends View {
             if (justDropped()) return;
             // A click is no sweep. Its release stops here, so the sidebar's mouse-up won't end the one the press began.
             this.sweep = null;
-            // The card moves away without a pointer-leave event.
+            // A press keeps Herdr from reporting the pointer leaving (hover.js).
             this.hovered = null;
             settle([a], cx);
             cx.notify();
