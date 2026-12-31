@@ -3,7 +3,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, SliderState, Slider, SliderTrack, SliderIndicator, SliderThumb } from "gpui-base";
 import { run, closeOverlay, exec, theme, pickFolder, home } from "herdr";
-import { agents, expand, fillVars, folders, homes, isFolder, key, localId, nesting, paintSpace, panes, pathVars, pin, saveFolders, settled, shared, sidebarJob, spaces, unknownVar, withParent } from "./store.js";
+import { agents, expand, fillVars, folders, homes, isFolder, key, localId, nesting, paintSpace, panes, pathVars, pin, saveFolders, shared, sidebarJob, spaces, unknownVar, withParent } from "./store.js";
 import { MODE_NAME } from "./restore.js";
 import { HEX, MARK, fillOf, hexHsl, hslHex } from "./colors.js";
 import { agentStartFolder, place } from "./rules.js";
@@ -543,7 +543,7 @@ export class EditDialog {
       // A folder deleted while its dialog was open isn't made again; a new one is made now. A folder it can no longer
       //  go in (deleted, or moved too deep meanwhile) leaves it where it was.
       saveFolders(machine, (f) => {
-        const list = settled(fresh && !f.list.some((x) => x.id === id) ? [...f.list, { id, name: NEW_FOLDER, folded: false }] : f.list);
+        const list = fresh && !f.list.some((x) => x.id === id) ? [...f.list, { id, name: NEW_FOLDER, folded: false }] : f.list;
         const shape = nesting(list), stored = shape.up.get(id) ?? null;
         const wanted = !fresh && this.chosenParent === this.shownParent ? stored : this.chosenParent;
         const parent = !wanted || shape.homesFor(id).some((x) => x.id === wanted) ? wanted : stored;

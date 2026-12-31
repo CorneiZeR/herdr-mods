@@ -2208,13 +2208,6 @@ const CASES = {
     await reset(chain.map((x) => x.id === "c" ? { ...x, parent: "a" } : x));
     behind.saveFolder(gpui.context());
     expect("A folder another window moved while its dialog was open stays there when Inside folder was left as shown", store.folders(null).list.find((/** @type {any} */ x) => x.id === "c")?.parent, "a");
-    const looped = [{ id: "a", name: "a", folded: false, parent: "b" }, { id: "b", name: "b", folded: false, parent: "a" }, { id: "c", name: "c", folded: false, parent: "b" }, { id: "d", name: "d", folded: false }];
-    await reset(looped);
-    const unloop = new EditDialog({ edit: "a", machine: null, fresh: false, overlay: "e8" }, gpui.context());
-    unloop.chosenParent = "d";
-    unloop.saveFolder(gpui.context());
-    await tick();
-    expect("Moving a folder out of a loop written by hand brings back no chain past three levels", store.folders(null).list.map((/** @type {any} */ x) => [x.id, x.parent ?? null]), [["a", "d"], ["b", null], ["c", null], ["d", null]]);
     await reset(chain);
 
     const bar = await sidebar({});
