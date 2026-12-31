@@ -682,6 +682,18 @@ const CASES = {
     expect("While a check runs, Check now is dimmed and does nothing, and Update to waits; the block redraws as it starts and as it ends",
       [...busy, drawnAtOnce, cx.notified - drawnBeforeEnd], ["Checking GitHub…", false, 0.5, 1, 1, 1]);
 
+    const lastReal = sharedState.get(STATE);
+    sharedState.set(STATE, { checked: Date.now() - 180 * 60000, failed: null });
+    globalThis.fetch = () => new Promise(() => {});
+    click(dialog.view(t), "settings-check-now", cx);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const cutShort = [sharedState.get(STATE).checked < Date.now() - 170 * 60000];
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() - 2 * 60000 });
+    cutShort.push(status());
+    cx.tasks.length = 0;
+    sharedState.set(STATE, lastReal);
+    expect("A check a reload cut short keeps the time and answer of the last check that ended", cutShort, [true, "Up to date. Checked 3 h ago."]);
+
     fetches = 0;
     sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now(), notified: Date.now() });
     const elsewhere = [status(), updateShown()];

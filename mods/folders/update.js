@@ -42,11 +42,12 @@ export async function checkUpdate({ now = false, toast = true } = {}) {
   if (now && toast) remember({ notified: 0 });
   if (running() || (!now && (every === 0 || since("checked") < every * HOUR))) return;
 
-  remember({ checked: Date.now(), running: Date.now() });
+  // `checked` lands only once the check ends, so one a reload cut short keeps the last real check's time and answer.
+  remember({ running: Date.now() });
   try {
     await ask(toast);
   } finally {
-    remember({ running: 0 });
+    remember({ checked: Date.now(), running: 0 });
   }
 }
 
