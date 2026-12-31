@@ -74,7 +74,7 @@ const MIN_ARC = 36;
 // The stats popup lists this many spaces, the busiest first, and folds the rest into one row.
 const SPACES_SHOWN = 8;
 // Background shares Working's color in the list, where the section names tell them apart; in the ring, which has no
-//  names, it is Working's color at half strength, and Waiting is Idle's at half strength.
+//  names, it is Working's color at half strength. Waiting is the muted grey, since Idle at half strength fades into the background.
 /**
  * @param {Theme} t
  * @param {number} rank
@@ -82,7 +82,7 @@ const SPACES_SHOWN = 8;
 const ringColor = (t, rank) => {
   if (rank === 1) return t.idle ?? t.dim;
   if (rank === BACKGROUND) return alpha(t.working, "80");
-  if (rank === PARKED) return alpha(t.idle ?? t.dim, "80");
+  if (rank === PARKED) return t.muted;
   return t[SECTION_STATUS[rank]] ?? t.dim;
 };
 
@@ -665,19 +665,6 @@ export default class Agents extends View {
     /** @param {Agent} a */
     const rankOf = (a) => urgency.get(a.address) ?? 0;
     // Counted once per render, published only when it changed.
-    /** @type {Stats} */
-    const stats = { total: list.length, sections: {}, spaces: [] };
-    // By the space's id, as the list groups them: two spaces of one folder often share a name.
-    /** @type {Map<string, [string, number]>} */
-    const perSpace = new Map();
-    const marks = this.waiting;
-    for (const a of list) {
-      const r = a.address in marks ? PARKED : rankOf(a) || RANK.idle;
-      stats.sections[r] = (stats.sections[r] ?? 0) + 1;
-      perSpace.set(a.space, [a.space_name, (perSpace.get(a.space)?.[1] ?? 0) + 1]);
-    }
-    stats.spaces = [...perSpace.values()].sort((x, y) => y[1] - x[1]);
-    if (JSON.stringify(stats) !== JSON.stringify(shared(STATS))) setShared(STATS, stats);
     /**
      * @param {Agent} x
      * @param {Agent} y
@@ -699,6 +686,18 @@ export default class Agents extends View {
     const waits = this.waiting;
     /** @param {Agent} a */
     const parked = (a) => a.address in waits;
+    /** @type {Stats} */
+    const stats = { total: list.length, sections: {}, spaces: [] };
+    // By the space's id, as the list groups them: two spaces of one folder often share a name.
+    /** @type {Map<string, [string, number]>} */
+    const perSpace = new Map();
+    for (const a of list) {
+      const r = parked(a) ? PARKED : rankOf(a) || RANK.idle;
+      stats.sections[r] = (stats.sections[r] ?? 0) + 1;
+      perSpace.set(a.space, [a.space_name, (perSpace.get(a.space)?.[1] ?? 0) + 1]);
+    }
+    stats.spaces = [...perSpace.values()].sort((x, y) => y[1] - x[1]);
+    if (JSON.stringify(stats) !== JSON.stringify(shared(STATS))) setShared(STATS, stats);
     const pinned = this.pins.map((p) => list.find((a) => a.address === p)).filter((a) => a !== undefined).filter((a) => !parked(a));
     let rest = list.filter((a) => !this.pins.includes(a.address) && !parked(a));
     // By folder the groups reorder the agents, so the order next and prev walk is taken after them.

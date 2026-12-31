@@ -584,8 +584,10 @@ const CASES = {
       { total: 4, sections: { 4: 1, 2: 1, 1.5: 1, 1: 1 }, spaces: [["acme-api", 3], ["acme-api", 1]] });
     sharedState.set("agents.waiting", { t0: 1 });
     const { root } = await agentList([agent(0, "blocked"), agent(1, "working")]);
-    expect("An agent marked Waiting counts under Waiting, never as needing you, and its arc comes last, in Idle's colour", [sharedState.get("agents.stats").sections, arcs(gpui.byId(root, "ag-stats")).map(([colour]) => colour)],
-      [{ 2: 1, 0.5: 1 }, ["theme.working", "theme.idle"]]);
+    expect("An agent marked Waiting counts under Waiting, never as needing you, and its arc comes last, in the muted grey", [sharedState.get("agents.stats").sections, arcs(gpui.byId(root, "ag-stats")).map(([colour]) => colour)],
+      [{ 2: 1, 0.5: 1 }, ["theme.working", "theme.muted"]]);
+    expect("The popup lists Waiting last among the sections, with its count and share", gpui.text((await agentList([], { statsMenu: true })).root).split(" | By space")[0],
+      "2 | agents | Working | 1 | 50% | Waiting | 1 | 50%");
     sharedState.set("agents.waiting", {});
   },
 
