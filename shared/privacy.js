@@ -6,7 +6,7 @@
 //  glyphs as long as the name, then a sweep uncovers its letters.
 import { shared } from "herdr";
 
-/** @typedef {{ on?: boolean, at?: number, peek?: boolean, back?: string }} Privacy */
+/** @typedef {{ on?: boolean, at?: number, peek?: boolean }} Privacy */
 
 export const PRIVACY = "privacy";
 export const ANIMATE_MS = 900;
@@ -42,7 +42,7 @@ function scramble() {
 }
 
 /** @param {number} x */
-export const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 
 // A name as privacy mode shows it. Anything not a non-empty string passes through.
 /**

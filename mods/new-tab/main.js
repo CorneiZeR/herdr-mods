@@ -1,34 +1,15 @@
 // New: pick the space (or a new one) and open a terminal tab there.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { theme, spaces, panes, run, closeOverlay, props, window, keys, shared, home, layout } from "herdr";
+import { theme, spaces, panes, run, closeOverlay, props, shared, home, layout } from "herdr";
 import { MARK } from "./colors.js";
 import { animatePrivacy, mask, maskInitial } from "./privacy.js";
+import { shortcut } from "./keys.js";
 
 /** @typedef {{ id?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
 // Herdr's `theme()` names every color as a plain string; each one is a `#rrggbb` or `#rrggbbaa` value.
 /** @typedef {Record<string, import("gpui-kit").Color>} Theme */
 /** @typedef {import("herdr").SpaceInfo | typeof NEW} Item */
-
-/** @param {string} name */
-function shortcut(name) {
-  const k = keys().find((b) => b.section === "global" && b.action === name);
-  if (!k?.keys.trim()) return "";
-  const mac = window()?.platform === "macos";
-  /** @type {Record<string, string>} */
-  const names = mac ? { ctrl: "⌃", alt: "⌥", shift: "⇧", cmd: "⌘", fn: "fn" } : { ctrl: "Ctrl", alt: "Alt", shift: "Shift", cmd: "Super", fn: "Fn" };
-  /** @type {Record<string, string>} */
-  const alias = { secondary: mac ? "cmd" : "ctrl", super: "cmd", win: "cmd" };
-  return k.keys.trim().split(/\s+/).map((stroke) => {
-    const parts = stroke.split("-");
-    let key = parts.pop() ?? "";
-    if (key === "") { key = "-"; parts.pop(); }
-    const held = new Set(parts.map((m) => alias[m.toLowerCase()] ?? m.toLowerCase()));
-    if (/^[A-Z]$/.test(key)) held.add("shift");
-    const label = key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1).toLowerCase();
-    return [...Object.keys(names).filter((m) => held.has(m)).map((m) => names[m]), label].join(mac ? "" : "+");
-  }).join(" ");
-}
 
 // Where a space is now, as the spaces list says it.
 /**

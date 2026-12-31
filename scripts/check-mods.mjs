@@ -2393,7 +2393,11 @@ const CASES = {
     expect("A toast title masks only the name, so an error still says what went wrong, and any other title is masked whole", [
       /^Can't pull •{4,10}$/.test(toastTitle("Can't pull acme-api")), /^•{4,10}: no command for claude$/.test(toastTitle("acme-api: no command for claude")),
       /^•{4,10} needs you$/.test(toastTitle("Draft the release post needs you")), /^•{4,10}$/.test(toastTitle("acme-api")),
-    ], [true, true, true, true]);
+      /^Can't restore •{4,10}$/.test(toastTitle("Can't restore acme-api")), /^Pulled •{4,10}$/.test(toastTitle("Pulled acme-api")), /^•{4,10} finished$/.test(toastTitle("acme-api finished")),
+    ], [true, true, true, true, true, true, true]);
+    host.props = { overlay: "o", level: "warning", title: "Done", body: "Draft the release post" };
+    const tips = [...gpui.walk(new Toast().draw(gpui.context()))].map((el) => el.props?.tooltip).filter(Boolean);
+    expect("A toast body's tooltip is masked too", [tips.length > 0, tips.some((tip) => secret.test(tip))], [true, false]);
 
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [
@@ -2413,6 +2417,7 @@ const CASES = {
     }
     const sub = list.subRow(t, { k: { address: "t9", name: "acme-review", program: { key: "claude", name: "Claude Code" } }, depth: 0, lines: [] }, null);
     hides("A sub-agent row", sub);
+    expect("A sub-agent row's screen reader label is masked", secret.test(gpui.byId(sub, "sub-t9")?.props.accessibility_label ?? "acme"), false);
     actions.splice(0);
     click(sub, "sub-t9", gpui.context());
     expect("Clicking a sub-agent row while names are hidden peeks at nothing, since its terminal would show over the cover", actions.splice(0), []);
@@ -2477,15 +2482,19 @@ const CASES = {
     eye.init({}, cx);
     await tick();
     const state = /** @type {any} */ (sharedState.get("privacy"));
-    expect("The toggle key turns names to dots and puts the cover in the terminal's place at once, remembering what the stack showed", [state.on, state.at > 0, opened.splice(0), actions.splice(0), state.back], [
-      true, true, [], [["layout.select", { stack: "privacy-view", child: COVER }]], "view",
+    expect("The toggle key turns names to dots and puts the cover in the terminal's place at once", [state.on, state.at > 0, opened.splice(0), actions.splice(0)], [
+      true, true, [], [["layout.select", { stack: "privacy-view", child: COVER }]],
     ]);
     stack.active = COVER;
     host.props = { cover: true };
     const drawn = gpui.text(new Privacy().render(cx));
     expect("The cover says what is hidden and counts the agents by status, with no key named while none is bound", ["Privacy mode", "need you", "working", "Show everything", "or hold the eye to peek"].every((s) => drawn.includes(s)) && drawn.includes("2") && !drawn.includes("peek ·"), true);
-    host.keys = [{ section: "layout:herdr-kai", keys: "ctrl-alt-h", action: "privacy.toggle" }];
-    expect("The cover names the key bound to privacy.toggle", gpui.text(new Privacy().render(cx)).includes("or hold the eye to peek · ctrl-alt-h"), true);
+    host.keys = [{ section: "layout:other", keys: "ctrl-alt-j", action: "privacy.toggle" }, { section: "global", keys: "ctrl-alt-h", action: "privacy.toggle" }];
+    const named = () => { const text = gpui.text(new Privacy().render(cx)); return text.slice(text.indexOf("or hold the eye")); };
+    host.platform = "macos";
+    const mac = named();
+    host.platform = "linux";
+    expect("The cover names the global key bound to privacy.toggle as a menu shows it", [named(), mac], ["or hold the eye to peek · Ctrl+Alt+H", "or hold the eye to peek · ⌃⌥H"]);
     host.keys = [];
 
     // Off: the same one step back.
@@ -2510,7 +2519,7 @@ const CASES = {
     const stack = { id: "privacy-view", type: "stack", active: COVER, children: [{ id: "view" }, { id: COVER }] };
     host.layout = { id: "root", children: [stack] };
     host.props = {};
-    sharedState.set("privacy", { on: true, at: 0, back: "view" });
+    sharedState.set("privacy", { on: true, at: 0 });
     const eye = new Privacy();
     const cx = gpui.context();
     eye.init({}, cx);
@@ -2531,7 +2540,7 @@ const CASES = {
     expect("A short press toggles instead", /** @type {any} */ (sharedState.get("privacy")).on, false);
 
     // Sliding off the eye during a peek ends it, and a press that slid off toggles nothing.
-    sharedState.set("privacy", { on: true, at: 0, back: "view" });
+    sharedState.set("privacy", { on: true, at: 0 });
     actions.splice(0);
     button().handlers["on_mouse_down:left"]({}, cx);
     cx.fireTimers();
@@ -2552,10 +2561,26 @@ const CASES = {
     expect("A peek ending after the key turned privacy off leaves the terminal", [/** @type {any} */ (sharedState.get("privacy")).peek, actions.splice(0)], [false, []]);
 
     // A quit during a peek: the next start hides the names again.
-    sharedState.set("privacy", { on: true, at: 0, peek: true, back: "view" });
+    sharedState.set("privacy", { on: true, at: 0, peek: true });
     stack.active = "view";
     new Privacy().init({}, gpui.context());
     expect("A start after a quit mid-peek hides the names and puts the cover back", [mask("acme-api") === "acme-api", actions.splice(0)], [false, [["layout.select", { stack: "privacy-view", child: COVER }]]]);
+
+    // The cover is this mod too: its start leaves the state and the layout to the eye.
+    sharedState.set("privacy", { on: true, at: 0, peek: true });
+    stack.active = "view";
+    host.props = { cover: true };
+    new Privacy().init({ cover: true }, gpui.context());
+    host.props = {};
+    expect("The cover's start changes nothing", [/** @type {any} */ (sharedState.get("privacy")).peek, actions.splice(0)], [true, []]);
+
+    // A peek right after turning it on ends on dots at once, not on the rest of the scramble.
+    sharedState.set("privacy", { on: true, at: Date.now() });
+    stack.active = COVER;
+    button().handlers["on_mouse_down:left"]({}, cx);
+    cx.fireTimers();
+    button().handlers["on_mouse_up:left"]({}, cx);
+    expect("A peek during the scramble ends on dots", /^•{4,10}$/.test(mask("acme-api")), true);
   },
 
   async "path-variables-dialog"() {

@@ -1,18 +1,19 @@
 // Privacy: an eye beside the tab bar that hides names in the other mods, for a screen others can see (a coworking
 //  space, a call, a talk). Click: names turn into dots, statuses stay. Hold it: names show while held. The shared
-//  state `privacy` ({ on, at, peek, back }) carries it; every mod drawing names masks through `privacy.js`, copied in
+//  state `privacy` ({ on, at, peek }) carries it; every mod drawing names masks through `privacy.js`, copied in
 //  from `shared/`. `privacy.toggle` (cmd-shift-h in keys.json) flips it from the keyboard.
 //
 // The terminal shows what it shows, so while on, the stack holding the layout's `privacy-cover` block shows that block
 //  (this mod with `cover`: what is hidden, and the agents' statuses) in place of the terminal. That stack wraps the
 //  terminal's own: Herdr brings the focused terminal's block back in its nearest stack, so a cover beside it would
-//  last a moment. Nothing stops: the terminals and agents run on, and off brings back what the stack showed before.
+//  last a moment. Nothing stops: the terminals and agents run on, and off brings the terminal back.
 //  Herdr swaps a stack's child at once, so the terminal and the cover swap without a fade while the names scramble.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, keys, layout, nextCommand, props, run, setShared, theme } from "herdr";
+import { agents, layout, nextCommand, props, run, setShared, theme } from "herdr";
 import { PRIVACY, animatePrivacy, privacy } from "./privacy.js";
+import { shortcut } from "./keys.js";
 
 /** @typedef {{ id?: string, type?: string, active?: string, children?: LayoutNode[] }} LayoutNode */
 // Herdr's `theme()` names every color as a plain string; each one is a `#rrggbb` or `#rrggbbaa` value.
@@ -51,13 +52,12 @@ export function stackOf(child) {
   return walk(/** @type {LayoutNode | undefined} */ (layout()));
 }
 
-// Shows the cover (`hide`), or what its stack showed before.
+// Shows the cover (`hide`), or the terminal, the stack's one other child.
 /** @param {boolean} hide */
 function cover(hide) {
   const stack = stackOf(COVER);
   if (!stack) return;
-  if (hide && stack.active !== COVER) setShared(PRIVACY, { ...privacy(), back: stack.active });
-  run("layout.select", { stack: stack.id, child: hide ? COVER : privacy().back ?? stack.first });
+  run("layout.select", { stack: stack.id, child: hide ? COVER : stack.first });
 }
 
 // One step either way: the names scramble (into dots, or back into letters) and the terminal swaps with the cover.
@@ -165,8 +165,8 @@ export default class Privacy extends View {
   cover() {
     const t = /** @type {Theme} */ (theme());
     const all = agents();
-    // The key bound to the toggle now, as keys.json has it, so a changed binding, or none on Linux, reads right.
-    const key = keys().find((k) => k.action === "privacy.toggle")?.keys;
+    // The key bound to the toggle now, so a changed binding, or none on Linux, reads right.
+    const key = shortcut("privacy.toggle");
     const counts = COUNTED.map(([status, word]) => /** @type {[string, string, number]} */ ([status, word, all.filter((a) => a.status === status).length])).filter(([, , n]) => n > 0);
     const card = v_flex()
       .size_full()
