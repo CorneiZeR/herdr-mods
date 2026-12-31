@@ -147,7 +147,7 @@ Read https://github.com/Danipulok/herdr-kai and install it into my Herdr app, wi
 
 - An eye sits right of the tab bar's `+`. Click it, or press `cmd-shift-h`: every name the window shows turns into a short run of dots. That covers spaces, folders, avatars' letters, branches, archived spaces, agents, workflows, other machines, tabs, pane headers, inbox cards, the new tab menu and toasts. The number of dots comes from the name, not its length, so a name can't be guessed from it.
 - Statuses, colors, counts and times stay, so you still see which agent needs you.
-- The terminal gives way to a Privacy mode screen with the agents' counts by status and Show everything. Nothing stops: terminals and agents run on.
+- The terminal gives way to a Privacy mode screen with the agents' counts by status and Show everything, and a sub-agent's terminal opened from the agents list closes. Nothing stops: terminals and agents run on.
 - Turning it on, a sweep covers each name with cipher glyphs, then they are retyped as dots. Turning it off, the dots grow back into glyphs and a sweep uncovers the letters, in place in the tab bar and pane headers too.
 - Hold the eye to peek: names and the terminal show while it is held.
 - Search in the inbox does nothing while names are hidden, since Herdr's own picker would list them. An Edit dialog shows the name it edits, and Herdr's picker opened by its own key lists every name.

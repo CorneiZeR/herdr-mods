@@ -64,6 +64,8 @@ function cover(hide) {
 function toggle() {
   const on = !privacy().on;
   setShared(PRIVACY, { ...privacy(), on, at: Date.now(), peek: false });
+  // A sub-agent's terminal peeked at from the agents list is an overlay above the cover, so it closes too.
+  if (on) run("overlay.close", { id: "terminal-peek" });
   cover(on);
 }
 

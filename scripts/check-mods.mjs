@@ -2538,8 +2538,8 @@ const CASES = {
     eye.init({}, cx);
     await tick();
     const state = /** @type {any} */ (sharedState.get("privacy"));
-    expect("The toggle key turns names to dots and puts the cover in the terminal's place at once", [state.on, state.at > 0, opened.splice(0), actions.splice(0)], [
-      true, true, [], [["layout.select", { stack: "privacy-view", child: COVER }]],
+    expect("The toggle key turns names to dots, closes a sub-agent's peeked terminal and puts the cover in the terminal's place at once", [state.on, state.at > 0, opened.splice(0), actions.splice(0)], [
+      true, true, [], [["overlay.close", { id: "terminal-peek" }], ["layout.select", { stack: "privacy-view", child: COVER }]],
     ]);
     stack.active = COVER;
     host.props = { cover: true };
