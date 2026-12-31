@@ -677,8 +677,12 @@ const CASES = {
     await new Promise((resolve) => setTimeout(resolve, 0));
     const busy = [status(), updateShown(), gpui.byId(dialog.view(t), "settings-check-now").props.opacity, fetches];
     const drawnBeforeEnd = cx.notified;
+    const startedAt = sharedState.get(STATE).running;
+    await new Promise((resolve) => setTimeout(resolve, 5));
     answer(release("v0.0.1"));
     await cx.settle();
+    expect("A check is stamped with the time it started, so the update_check interval does not slip by the request's length",
+      sharedState.get(STATE).checked, startedAt);
     expect("While a check runs, Check now is dimmed and does nothing, and Update to waits; the block redraws as it starts and as it ends",
       [...busy, drawnAtOnce, cx.notified - drawnBeforeEnd], ["Checking GitHub…", false, 0.5, 1, 1, 1]);
 

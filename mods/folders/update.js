@@ -42,12 +42,14 @@ export async function checkUpdate({ now = false, toast = true } = {}) {
   if (now && toast) remember({ notified: 0 });
   if (running() || (!now && (every === 0 || since("checked") < every * HOUR))) return;
 
-  // `checked` lands only once the check ends, so one a reload cut short keeps the last real check's time and answer.
-  remember({ running: Date.now() });
+  // `checked` lands only once the check ends, so one a reload cut short keeps the last real check's time and answer;
+  //  it is the start time, so the hourly timer's `update_check` interval does not slip by the request's length.
+  const started = Date.now();
+  remember({ running: started });
   try {
     await ask(toast);
   } finally {
-    remember({ checked: Date.now(), running: 0 });
+    remember({ checked: started, running: 0 });
   }
 }
 
