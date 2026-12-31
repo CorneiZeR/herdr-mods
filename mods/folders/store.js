@@ -289,8 +289,10 @@ export const homes = {};
 export async function expand(machine, path) {
   path = path && fillVars(path, pathVars(folders(machine)));
   if (!path?.startsWith("~")) return path;
-  homes[key(machine)] ??= (await exec("sh", ["-c", 'printf %s "$HOME"'], { on: machine })).stdout.trim();
-  return homes[key(machine)] + path.slice(1);
+  const home = homes[key(machine)] || (await exec("sh", ["-c", 'printf %s "$HOME"'], { on: machine }))?.stdout.trim();
+  // An empty home would make `~/tmp` into `/tmp`.
+  if (!home) throw new Error(`the home folder of ${machine ?? "this computer"} could not be read`);
+  return (homes[key(machine)] = home) + path.slice(1);
 }
 
 /**
@@ -324,7 +326,7 @@ export function sidebarJob(job) {
 //  so a run that has not moved for STUCK ms is stranded: a new one takes the changes still waiting.
 const STUCK = 45000;
 /**
- * @typedef {{ change: (data: Folders) => Folders, shown: Folders, stored?: boolean }} Waiting
+ * @typedef {{ change: (data: Folders) => Folders, shown: Folders, done?: (stored: boolean) => void }} Waiting
  * @typedef {{ waiting: Waiting[], running: Promise<void> | null, moved: number, started: number }} Queue
  */
 /** @type {Record<string, Queue>} */
@@ -374,12 +376,14 @@ export function saveFolders(machine, change) {
     queue = saving[key(machine)] = { waiting: queue.waiting.splice(0), running: null, moved: 0, started: queue.started };
   }
 
-  /** @type {Waiting} */
-  const waiting = { change, shown };
-  queue.waiting.push(waiting);
+  // Its own promise, not the run's: a change moved off a stranded run is stored by the next one.
+  /** @type {(stored: boolean) => void} */
+  let done = () => {};
+  const stored = new Promise((resolve) => { done = resolve; });
+  queue.waiting.push({ change, shown, done });
   queue.started++;
   queue.running ??= drain(machine, queue);
-  return queue.running.then(() => waiting.stored === true);
+  return stored;
 }
 
 /**
@@ -393,7 +397,7 @@ async function drain(machine, queue) {
       const batch = queue.waiting.splice(0);
       let stored = false;
       const failure = await store(machine, queue, batch).then((problem) => { stored = problem === null; return problem; }, (error) => (error instanceof Broken ? null : `${where(machine)}: ${message(error)}`));
-      for (const waiting of batch) waiting.stored = stored;
+      for (const waiting of batch) waiting.done?.(stored);
       report(`folders write ${key(machine)}`, "Folders not saved", failure);
     }
   } finally {

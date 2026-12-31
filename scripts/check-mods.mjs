@@ -2488,6 +2488,52 @@ const CASES = {
     expect("OpenCode's chat is found by the title after its title_prefix", (await agentSession(null, "t1"))?.session, "ses-1");
   },
 
+  async "start-after-stranded-save"() {
+    const { FOLDERS_FILE } = herdr;
+    const start = { version: 4, folder_by_space: {}, archive: [], list: [], path_vars: { PROJECTS_DIR: "~/Projects" } };
+    files.set(FOLDERS_FILE, JSON.stringify(start));
+    sharedState.set("space-folders", { "": start });
+    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "{PROJECTS_DIR}/web" }));
+    const { readSettings } = await import(FOLDERS + "handoff.js");
+    await readSettings();
+    const { saveFolders } = await import(FOLDERS + "store.js");
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    dialog.section = "Path variables";
+    // A save whose read never settles, as a reload strands it.
+    hooks.afterRead = () => new Promise(() => {});
+    saveFolders(null, (data) => data);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    hooks.afterRead = null;
+    dialog.editVariable("PROJECTS_DIR", cx);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    const realNow = Date.now;
+    Date.now = () => realNow() + 46000;
+    saveFolders(null, (data) => data);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    Date.now = realNow;
+    expect("A rename held behind a stranded save reaches New space start folder once the next save stores it", [json(FOLDERS_FILE).path_vars, json(SETTINGS).space_start], [{ CODE: "~/Projects" }, "{CODE}/web"]);
+  },
+
+  async "start-empty-home"() {
+    sharedState.set("space-folders", { "": { version: 4, list: [], folder_by_space: {}, archive: [], path_vars: {} } });
+    host.spaces = [];
+    host.panes = [];
+    hooks.exec = (command, args) => {
+      if (command === "sh" && args[1].includes("$HOME")) return { code: 0, stdout: "", stderr: "" };
+      if (command === "test") return { code: args[1] === "/tmp" ? 0 : 1, stdout: "", stderr: "" };
+      return command === "sh" ? null : { code: 1, stdout: "", stderr: "" };
+    };
+    const { readSettings } = await import(FOLDERS + "handoff.js");
+    const { newSpaceIn } = await import(FOLDERS + "rules.js");
+    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "~/tmp" }));
+    await readSettings();
+    const before = notified.length;
+    await newSpaceIn(null, null);
+    expect("An empty home makes no space in /tmp for ~/tmp, and says the start folder could not be read", [actions.splice(0), notified.slice(before).map((toast) => toast.body)],
+      [[], ["Its start folder could not be read. Fix New space start folder in Mod settings."]]);
+  },
+
   async "path-variables-start"() {
     const { FOLDERS_FILE, remoteFiles } = herdr;
     const local = { version: 4, folder_by_space: {}, archive: [], list: [], path_vars: { PROJECTS_DIR: "~/Projects" } };
