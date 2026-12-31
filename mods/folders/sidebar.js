@@ -581,7 +581,7 @@ export class Sidebar {
       return { ...r, folder: parent, nested, depth: parent ? depth + shape.depth(parent) : depth };
     });
     for (const r of placed) {
-      const name = r.folder && list.some((x) => x.id === r.folder) ? shape.path(r.folder) : host;
+      const name = r.folder ? shape.path(r.folder) : host;
       for (const id of [r.w.id, ...(r.under ?? [])]) named.of[id] = name;
     }
     // Everything a folder's head speaks for: its spaces, its machines' and those of the folders in it.
