@@ -3639,8 +3639,8 @@ const CASES = {
     const rows = () => ids.map((id) => gpui.byId(list.draw(gpui.context()), `sort-${id}`));
     expect("Each sort in the popup shows its own icon", rows().map((el) => [...gpui.walk(el)].find((child) => child.props?.icon)?.props.icon),
       ["mods/workspace-chrome/clock.svg", "mods/workspace-chrome/layers.svg", "mods/workspace-chrome/folder.svg", "mods/agent-list/history.svg"]);
-    const highlighted = ids.map((id) => { sharedState.set("agents.sort", id); return rows().map((el) => el.props.bg ?? null); });
-    expect("Only the sort in use is highlighted, whichever it is", highlighted, ids.map((on) => ids.map((id) => (id === on ? "theme.selected" : null))));
+    const highlighted = ids.map((id) => { sharedState.set("agents.sort", id); return rows().map((el) => el?.props.bg ?? null); });
+    expect("Only the sort in use is highlighted, whichever it is", highlighted, ids.map((inUse) => ids.map((id) => (id === inUse ? "theme.selected" : null))));
     sharedState.set("agents.sort", "recent");
     host.props = {};
     click(list.draw(gpui.context()), "ag-sort");
