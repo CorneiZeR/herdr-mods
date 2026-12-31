@@ -262,7 +262,7 @@ const loops = (name, vars, seen = new Set(), done = new Set()) => {
   return found;
 };
 
-// `data` with "{name}" written as `by` in every folder's start folder and rules and in every variable's folder.
+// `data` with "{name}" written as `by` in every folder's start folder, rules and environment file and in every variable's folder.
 /**
  * @param {Folders} data
  * @param {string} name
@@ -274,7 +274,7 @@ export function replaceVar(data, name, by) {
   const swap = (text) => text.split(`{${name}}`).join(by);
   return {
     ...data,
-    list: data.list.map((f) => ({ ...f, ...f.path ? { path: swap(f.path) } : {}, ...f.match ? { match: swap(f.match) } : {} })),
+    list: data.list.map((f) => ({ ...f, ...f.path ? { path: swap(f.path) } : {}, ...f.match ? { match: swap(f.match) } : {}, ...f.env ? { env: swap(f.env) } : {} })),
     path_vars: Object.fromEntries(Object.entries(data.path_vars ?? {}).map(([other, value]) => [other, typeof value === "string" ? swap(value) : value])),
   };
 }

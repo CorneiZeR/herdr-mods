@@ -2379,7 +2379,7 @@ const CASES = {
     const { FOLDERS_FILE, remoteFiles } = herdr;
     const start = {
       version: 4, folder_by_space: {}, archive: [],
-      list: [{ id: "f1", name: "web", folded: false, path: "{PROJECTS_DIR}/web", match: "{PROJECTS_DIR}/web, api" }],
+      list: [{ id: "f1", name: "web", folded: false, path: "{PROJECTS_DIR}/web", match: "{PROJECTS_DIR}/web, api", env: "{PROJECTS_DIR}/web.env" }],
       path_vars: { PROJECTS_DIR: "~/Projects", CLIENTS_DIR: "{PROJECTS_DIR}/clients" },
     };
     files.set(FOLDERS_FILE, JSON.stringify(start));
@@ -2388,7 +2388,7 @@ const CASES = {
     const written = async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
       const { list, path_vars: vars } = json(FOLDERS_FILE);
-      return { path: list[0].path, match: list[0].match, vars };
+      return { path: list[0].path, match: list[0].match, env: list[0].env, vars };
     };
     dialog.section = "Path variables";
     expect("With no machine picked, the section is this computer's, null", dialog.variableMachineOf(), null);
@@ -2403,8 +2403,8 @@ const CASES = {
     click(dialog.view(t), "variable-PROJECTS_DIR", cx);
     dialog.variableName.set_value("CODE");
     click(dialog.view(t), "variable-save", cx);
-    expect("A rename is written into the folder's start folder and rules and into the variable that used it", await written(), {
-      path: "{CODE}/web", match: "{CODE}/web, api", vars: { CLIENTS_DIR: "{CODE}/clients", WORK: "{HOME_DIR}/work", CODE: "~/Projects" },
+    expect("A rename is written into the folder's start folder, rules and environment file and into the variable that used it", await written(), {
+      path: "{CODE}/web", match: "{CODE}/web, api", env: "{CODE}/web.env", vars: { CLIENTS_DIR: "{CODE}/clients", WORK: "{HOME_DIR}/work", CODE: "~/Projects" },
     });
 
     const before = files.get(FOLDERS_FILE);
@@ -2429,7 +2429,7 @@ const CASES = {
       'Delete the variable {CODE}? | Its folder, ~/Projects, is written in its place in the folder "web", {CLIENTS_DIR}. | Keep the variable | Delete variable');
     click(dialog.view(t), "variable-delete-confirm", cx);
     expect("A deleted variable's folder is written where it was used", await written(), {
-      path: "~/Projects/web", match: "~/Projects/web, api", vars: { CLIENTS_DIR: "~/Projects/clients", WORK: "{HOME_DIR}/work" },
+      path: "~/Projects/web", match: "~/Projects/web, api", env: "~/Projects/web.env", vars: { CLIENTS_DIR: "~/Projects/clients", WORK: "{HOME_DIR}/work" },
     });
 
     const typed = json(FOLDERS_FILE);
