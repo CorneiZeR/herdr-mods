@@ -669,25 +669,29 @@ const CASES = {
     /** @type {(value: any) => void} */
     let answer = () => {};
     globalThis.fetch = () => { fetches++; return new Promise((resolve) => { answer = resolve; }); };
+    const drawn = cx.notified;
     click(dialog.view(t), "settings-check-now", cx);
+    const drawnAtOnce = cx.notified - drawn;
     await new Promise((resolve) => setTimeout(resolve, 0));
     click(dialog.view(t), "settings-check-now", cx);
     await new Promise((resolve) => setTimeout(resolve, 0));
     const busy = [status(), updateShown(), gpui.byId(dialog.view(t), "settings-check-now").props.opacity, fetches];
+    const drawnBeforeEnd = cx.notified;
     answer(release("v0.0.1"));
     await cx.settle();
-    expect("While a check runs, Check now is dimmed and does nothing, and Update to waits", busy, ["Checking GitHub…", false, 0.5, 1]);
+    expect("While a check runs, Check now is dimmed and does nothing, and Update to waits; the block redraws as it starts and as it ends",
+      [...busy, drawnAtOnce, cx.notified - drawnBeforeEnd], ["Checking GitHub…", false, 0.5, 1, 1, 1]);
 
     fetches = 0;
-    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() });
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now(), notified: Date.now() });
     const elsewhere = [status(), updateShown()];
     click(dialog.view(t), "settings-check-now", cx);
     await cx.settle();
     await checkUpdate({ now: true });
-    const elsewhereFetches = fetches;
+    const elsewhereFetches = fetches, toastsAgain = sharedState.get(STATE).notified === 0;
     sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() - 2 * 60000 });
-    expect("A check started elsewhere shows as running, and neither Check now nor another check starts beside it; a mark a reload left behind does not",
-      [elsewhere, elsewhereFetches, status()], [["Checking GitHub…", false], 0, "Up to date. Checked just now."]);
+    expect("A check started elsewhere shows as running, and neither Check now nor another check starts beside it, though the command lets it toast again; a mark a reload left behind does not",
+      [elsewhere, elsewhereFetches, toastsAgain, status()], [["Checking GitHub…", false], 0, true, "Up to date. Checked just now."]);
 
     sharedState.delete("folders.update");
     const ago = (/** @type {number} */ minutes) => { sharedState.set(STATE, { checked: Date.now() - minutes * 60000, failed: null }); return status(); };

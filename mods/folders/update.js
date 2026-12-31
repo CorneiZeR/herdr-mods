@@ -37,9 +37,10 @@ const since = (key) => Date.now() - (memo()[key] ?? 0);
 //  whatever it says, whose release toasts again; with `toast` false, as Check now in Mod settings, which shows the answer itself.
 export async function checkUpdate({ now = false, toast = true } = {}) {
   const every = Number(setting("update_check"));
-  if (checking() || running()) return;
+  if (checking()) return;
+  // Asked for while a check runs, it lets that check toast again rather than start a second.
   if (now && toast) remember({ notified: 0 });
-  else if (!now && (every === 0 || since("checked") < every * HOUR)) return;
+  if (running() || (!now && (every === 0 || since("checked") < every * HOUR))) return;
 
   remember({ checked: Date.now(), running: Date.now() });
   try {
