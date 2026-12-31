@@ -617,7 +617,7 @@ const CASES = {
   },
 
   async "settings-update"() {
-    const { STATE, announceInstalled } = await import(FOLDERS + "update.js");
+    const { STATE, announceInstalled, checkUpdate } = await import(FOLDERS + "update.js");
     const { VERSION } = await import(FOLDERS + "version.js");
     const { dialog, cx } = await settingsDialog();
     expect("The version block shows only in the Updates section", Boolean(gpui.byId(dialog.view(t), "settings-version")), false);
@@ -677,6 +677,22 @@ const CASES = {
     answer(release("v0.0.1"));
     await cx.settle();
     expect("While a check runs, Check now is dimmed and does nothing, and Update to waits", busy, ["Checking GitHub…", false, 0.5, 1]);
+
+    fetches = 0;
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() });
+    const elsewhere = [status(), updateShown()];
+    click(dialog.view(t), "settings-check-now", cx);
+    await cx.settle();
+    await checkUpdate({ now: true });
+    const elsewhereFetches = fetches;
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() - 2 * 60000 });
+    expect("A check started elsewhere shows as running, and neither Check now nor another check starts beside it; a mark a reload left behind does not",
+      [elsewhere, elsewhereFetches, status()], [["Checking GitHub…", false], 0, "Up to date. Checked just now."]);
+
+    sharedState.delete("folders.update");
+    const ago = (/** @type {number} */ minutes) => { sharedState.set(STATE, { checked: Date.now() - minutes * 60000, failed: null }); return status(); };
+    expect("The age of the last check reads in minutes, hours and days", [ago(5), ago(180), ago(1440), ago(3 * 1440)],
+      ["Up to date. Checked 5 min ago.", "Up to date. Checked 3 h ago.", "Up to date. Checked 1 day ago.", "Up to date. Checked 3 days ago."]);
 
     globalThis.fetch = async () => /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200 }));
     click(dialog.view(t), "settings-check-now", cx);

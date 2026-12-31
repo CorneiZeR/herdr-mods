@@ -9,6 +9,7 @@ export const REPO = "https://github.com/Danipulok/herdr-kai";
 export const UPDATE = "folders.update";
 const LATEST = "https://api.github.com/repos/Danipulok/herdr-kai/releases/latest";
 const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
 const NOTIFY_MS = 24 * 60 * 60 * 1000;
 // Shared, not `localStorage`, which Herdr keeps per mod copy: the dialog stops and installs, the sidebar checks.
 export const STATE = "folders.update.state";
@@ -36,11 +37,23 @@ const since = (key) => Date.now() - (memo()[key] ?? 0);
 //  whatever it says, whose release toasts again; with `toast` false, as Check now in Mod settings, which shows the answer itself.
 export async function checkUpdate({ now = false, toast = true } = {}) {
   const every = Number(setting("update_check"));
-  if (checking()) return;
+  if (checking() || running()) return;
   if (now && toast) remember({ notified: 0 });
   else if (!now && (every === 0 || since("checked") < every * HOUR)) return;
 
-  remember({ checked: Date.now() });
+  remember({ checked: Date.now(), running: Date.now() });
+  try {
+    await ask(toast);
+  } finally {
+    remember({ running: 0 });
+  }
+}
+
+// A check still running, wherever it started; a mark older than a minute is one a reload of the mod cut short.
+export const running = () => since("running") < MINUTE;
+
+/** @param {boolean} toast */
+async function ask(toast) {
   // Herdr's `fetch` sends no `User-Agent`, which GitHub answers with 403.
   //  https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#user-agent-required
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "herdr-kai" };
