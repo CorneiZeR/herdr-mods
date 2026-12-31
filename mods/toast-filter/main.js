@@ -19,6 +19,21 @@ const BODY_MAX_H = 2 * BODY_LINE_H;
 /** @param {Record<string, any>} note */
 const fromHerdrFinish = (note) => !note.held && note.level === "info" && note.action?.name === "agent.focus" && / finished$/.test(note.title ?? "");
 
+// The titles that carry a name: Herdr's `<agent> finished` and `<agent> needs you`, and the folders mod's
+//  `Pulled <space>`, `Can't pull <space>`, `Can't restore <space>` and `<space>: no command for <agents>`. Privacy mode
+//  masks the name and keeps the words, so an error still says what went wrong; any other title may hold a name
+//  (an agent's own notification), so it is masked whole.
+//  Each pattern is the words before the name, the name, and the words after it.
+const NAMED = [/^(Pulled |Can't pull |Can't restore )(.+)()$/, /^()(.+?)( finished| needs you|: no command for .+)$/];
+/** @param {string | undefined} title */
+const maskTitle = (title) => {
+  for (const pattern of NAMED) {
+    const m = pattern.exec(title ?? "");
+    if (m) return `${m[1]}${mask(m[2])}${m[3]}`;
+  }
+  return mask(title ?? "");
+};
+
 export default class Toast extends View {
   init() {
     const note = props() ?? {};
@@ -69,7 +84,7 @@ export default class Toast extends View {
         v_flex()
           .flex_1()
           .overflow_hidden()
-          .child(div().truncate().font_semibold().text_size(13).text_color(t.foreground).child(login ? `${mask(login[1])} needs a login: run` : mask(p.title) ?? ""))
+          .child(div().truncate().font_semibold().text_size(13).text_color(t.foreground).child(login ? `${mask(login[1])} needs a login: run` : maskTitle(p.title)))
           .when(!login && Boolean(p.body), (el) => el.child(div().max_h(BODY_MAX_H).overflow_hidden().tooltip(mask(p.body)).text_size(12).line_height(`${BODY_LINE_H}px`).text_color(t.muted).child(mask(p.body) ?? "")))
           .when(Boolean(login), (el) => el.child(h_flex().gap(8).items_center()
             .child(div().flex_1().min_w(0).truncate().tooltip(shownCommand).text_size(12).text_color(t.muted).child(shownCommand))

@@ -2388,6 +2388,12 @@ const CASES = {
     const login = new Toast();
     click(login.draw(cx), "toast-login-copy", cx);
     expect("A login toast shows its machine masked, and Copy still copies the real command", [/vps/.test(gpui.text(login.draw(cx))), copied], [false, ["hc machine login vps"]]);
+    /** @param {string} title */
+    const toastTitle = (title) => { host.props = { overlay: "o", level: "error", title }; return gpui.text(new Toast().draw(gpui.context())); };
+    expect("A toast title masks only the name, so an error still says what went wrong, and any other title is masked whole", [
+      /^Can't pull •{4,10}$/.test(toastTitle("Can't pull acme-api")), /^•{4,10}: no command for claude$/.test(toastTitle("acme-api: no command for claude")),
+      /^•{4,10} needs you$/.test(toastTitle("Draft the release post needs you")), /^•{4,10}$/.test(toastTitle("acme-api")),
+    ], [true, true, true, true]);
 
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [
@@ -2405,11 +2411,20 @@ const CASES = {
       sharedState.set("space.folders", { order: ["acme"], of: { s1: "acme" } });
       hides(`The agents list by ${sort}`, list.draw(gpui.context()), sort === "priority" ? ["Needs you", "Working", "2/5"] : ["2/5"]);
     }
+    const sub = list.subRow(t, { k: { address: "t9", name: "acme-review", program: { key: "claude", name: "Claude Code" } }, depth: 0, lines: [] }, null);
+    hides("A sub-agent row", sub);
+    actions.splice(0);
+    click(sub, "sub-t9", gpui.context());
+    expect("Clicking a sub-agent row while names are hidden peeks at nothing, since its terminal would show over the cover", actions.splice(0), []);
 
     const bar2 = await sidebar({ space_git: "all" });
     const row = { w: { id: "s1", name: "acme-api", status: "blocked", tabs: [], active: false }, i: 0, g: { name: "blog", branch: "feat/login", ahead: 2, behind: 1, repo: "/r", linked: false }, tree: null, kids: 0, folder: null };
     hides("A space row", bar2.row(row, t), ["↑2", "↓1"]);
     hides("An archived row", bar2.archivedRow(null, { id: "a1", label: "acme-old", archived_at: 0 }, 8, t));
+    const { DeleteDialog } = await import("../mods/folders/dialogs.js");
+    sharedState.set("space-folders", { "": { version: 4, folder_by_space: {}, list: [{ id: "f1", name: "acme", folded: false }], archive: [{ id: "a1", label: "acme-old", archived_at: 0, tabs: [] }] } });
+    hides("The delete question of a folder", new DeleteDialog({ folder: "f1", archived: null, machine: null, overlay: "o" }).view(t), ["Delete folder"]);
+    hides("The delete question of an archived space", new DeleteDialog({ folder: null, archived: "a1", machine: null, overlay: "o" }).view(t), ["Delete space"]);
     const tile = gpui.text(bar2.row(row, t)).split(" | ")[0];
     expect("A space's avatar shows a dot for its initial", tile, "•");
   },

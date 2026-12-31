@@ -6,7 +6,7 @@ import { agents, terminals, spaces, focused, run, theme, shared, setShared, setA
 import { FinishAlerts } from "./finish.js";
 import { providerOf } from "./providers/index.js";
 import { namer } from "./name.js";
-import { animatePrivacy, mask } from "./privacy.js";
+import { animatePrivacy, hidden, mask } from "./privacy.js";
 import { descendants, kidStatus, kidTree, ownStatus, subAgents, treeStatus } from "./tree.js";
 import { BUSY, busyAgents, recordFailures, spaceFolders } from "./handoff.js";
 import { alpha } from "./color.js";
@@ -301,7 +301,8 @@ export default class Agents extends View {
       .role("button").accessibility_label(mask(name))
       .when(on, (el) => el.bg(t.selected))
       .when(!on, el => el.hover(s => s.bg(t.hover)))
-      .on_click(() => (this.listed.has(k.address) ? run("agent.focus", { terminal: k.address }) : this.peek(k.address)))
+      // A peek would show the sub-agent's terminal over privacy mode's cover.
+      .on_click(() => (this.listed.has(k.address) ? run("agent.focus", { terminal: k.address }) : hidden() ? null : this.peek(k.address)))
       // Upstream's 9px turn, hung from each ancestor's icon center (17px, then every 20px), ending 4px short of this icon.
       .children(s.lines.flatMap((l, j) => [
         l === "│" || l === "├" ? div().absolute().left(16.25 + 20 * j).top(0).bottom(0).w(1.5).bg(t.input) : null,
