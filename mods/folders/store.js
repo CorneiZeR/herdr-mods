@@ -322,7 +322,7 @@ export function sidebarJob(job) {
 //  so a run that has not moved for STUCK ms is stranded: a new one takes the changes still waiting.
 const STUCK = 45000;
 /**
- * @typedef {{ change: (data: Folders) => Folders, shown: Folders }} Waiting
+ * @typedef {{ change: (data: Folders) => Folders, shown: Folders, stored?: boolean }} Waiting
  * @typedef {{ waiting: Waiting[], running: Promise<void> | null, moved: number, started: number }} Queue
  */
 /** @type {Record<string, Queue>} */
@@ -356,9 +356,11 @@ export async function readSettled(machine) {
   return data;
 }
 
+// Shows `change` at once and queues its write; true once the file holds it.
 /**
  * @param {string | null} machine
  * @param {(data: Folders) => Folders} change
+ * @returns {Promise<boolean>}
  */
 export function saveFolders(machine, change) {
   const shown = apply(folders(machine), [{ change, shown: folders(machine) }]);
@@ -370,10 +372,12 @@ export function saveFolders(machine, change) {
     queue = saving[key(machine)] = { waiting: queue.waiting.splice(0), running: null, moved: 0, started: queue.started };
   }
 
-  queue.waiting.push({ change, shown });
+  /** @type {Waiting} */
+  const waiting = { change, shown };
+  queue.waiting.push(waiting);
   queue.started++;
   queue.running ??= drain(machine, queue);
-  return queue.running;
+  return queue.running.then(() => waiting.stored === true);
 }
 
 /**
@@ -384,7 +388,10 @@ async function drain(machine, queue) {
   queue.moved = Date.now();
   try {
     while (queue.waiting.length) {
-      const failure = await store(machine, queue, queue.waiting.splice(0)).catch((error) => (error instanceof Broken ? null : `${where(machine)}: ${message(error)}`));
+      const batch = queue.waiting.splice(0);
+      let stored = false;
+      const failure = await store(machine, queue, batch).then((problem) => { stored = problem === null; return problem; }, (error) => (error instanceof Broken ? null : `${where(machine)}: ${message(error)}`));
+      for (const waiting of batch) waiting.stored = stored;
       report(`folders write ${key(machine)}`, "Folders not saved", failure);
     }
   } finally {

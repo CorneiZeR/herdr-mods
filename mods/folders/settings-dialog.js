@@ -1029,9 +1029,9 @@ export class SettingsDialog {
     change(folders(machine));
     if (kept) return fail(kept);
 
-    saveFolders(machine, change).then(() => {
+    saveFolders(machine, change).then((stored) => {
       if (kept) notify({ title: "Variable not saved", body: kept, level: "error" });
-      else if (old && old !== name && !machine) this.swapStart(old, `{${name}}`);
+      else if (stored && old && old !== name && !machine) this.swapStart(old, `{${name}}`);
     });
     this.closeVariable();
     cx.notify();
@@ -1065,9 +1065,9 @@ export class SettingsDialog {
       const filled = replaceVar(data, name, value);
       const { [name]: _, ...others } = filled.path_vars ?? {};
       return { ...filled, path_vars: others };
-    }).then(() => {
+    }).then((stored) => {
       if (kept) notify({ title: "Variable not deleted", body: kept, level: "error" });
-      else if (folder !== null && !machine) this.swapStart(name, folder);
+      else if (stored && folder !== null && !machine) this.swapStart(name, folder);
     });
   }
 

@@ -1801,14 +1801,15 @@ const CASES = {
     await cx.settle();
     expect("Mod settings saves a typed start folder and refuses a blank one with a note", [typed, json(SETTINGS).space_start, dialog.settingProblems.space_start], ["~/code", "~/code", "A folder, such as ~ or ~/code."]);
     const notes = [];
-    for (const bad of ["{PROJECT_DIR}/web", "my code", "~/code*", "~/{PROJECTS_DIR}"]) {
+    for (const bad of ["{PROJECT_DIR}/web", "my code", "~/code*", "~/code}", "~/{PROJECTS_DIR}"]) {
       field.type(bad, cx);
       field.emit("blur", cx);
       await cx.settle();
       notes.push([json(SETTINGS).space_start, dialog.settingProblems.space_start]);
     }
-    expect("A start folder with an unknown variable, no ~ or / at its start, a * or a variable past its start is refused with a note, and nothing is saved", notes, [
+    expect("A start folder with an unknown variable, no ~ or / at its start, a *, a stray brace or a variable past its start is refused with a note, and nothing is saved", notes, [
       ["~/code", "{PROJECT_DIR} is not a path variable: add it in Mod settings, Path variables."],
+      ["~/code", "Start the folder with ~, / and a name, or a path variable, with no * or stray brace, e.g. ~/code."],
       ["~/code", "Start the folder with ~, / and a name, or a path variable, with no * or stray brace, e.g. ~/code."],
       ["~/code", "Start the folder with ~, / and a name, or a path variable, with no * or stray brace, e.g. ~/code."],
       ["~/code", "Use a variable only at the start of the folder, e.g. {CODE}/web."],
@@ -2416,6 +2417,68 @@ const CASES = {
     hooks.exec = (command, args) => (command === "sh" && args[1].startsWith("pid=$1") ? { code: 0, stdout: "6\n-\n", stderr: "" } : { code: 0, stdout: JSON.stringify(chats), stderr: "" });
     hooks.hc = () => ({ code: 0, stdout: JSON.stringify({ pid: 5, foreground: { pid: 6, name: "opencode", argv: ["opencode"], cwd: "/w" }, cwd: "/w", title: "OC | fix bug", status: { app: "opencode" } }), stderr: "" });
     expect("OpenCode's chat is found by the title after its title_prefix", (await agentSession(null, "t1"))?.session, "ses-1");
+  },
+
+  async "path-variables-start"() {
+    const { FOLDERS_FILE, remoteFiles } = herdr;
+    const local = { version: 4, folder_by_space: {}, archive: [], list: [], path_vars: { PROJECTS_DIR: "~/Projects" } };
+    const box = { version: 4, folder_by_space: {}, archive: [], list: [], path_vars: { PROJECTS_DIR: "/srv" } };
+    files.set(FOLDERS_FILE, JSON.stringify(local));
+    remoteFiles.set("box", JSON.stringify(box));
+    herdr.host.machines = [{ name: null, layout: "ready" }, { name: "box", layout: "ready" }];
+    sharedState.set("space-folders", { "": local, box });
+    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "{PROJECTS_DIR}/web" }));
+    const { readSettings } = await import(FOLDERS + "handoff.js");
+    await readSettings();
+    const { dialog, cx } = await settingsDialog({ version: 2 });
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 100));
+    dialog.section = "Path variables";
+
+    click(dialog.view(t), "variable-machine-box", cx);
+    dialog.editVariable("PROJECTS_DIR", cx);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    await settled();
+    const renamed = json(SETTINGS).space_start;
+    dialog.editVariable("CODE", cx);
+    dialog.variableName.set_value("PROJECTS_DIR");
+    click(dialog.view(t), "variable-save", cx);
+    await settled();
+    dialog.editVariable("PROJECTS_DIR", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    const question = gpui.text(dialog.view(t));
+    click(dialog.view(t), "variable-delete-confirm", cx);
+    await settled();
+    expect("Renaming or deleting another machine's variable of the same name leaves New space start folder, which is this computer's, alone",
+      [renamed, JSON.parse(remoteFiles.get("box") ?? "null")?.path_vars, question.includes("New space start folder"), json(SETTINGS).space_start], ["{PROJECTS_DIR}/web", {}, false, "{PROJECTS_DIR}/web"]);
+
+    dialog.variableMachine = "";
+    let edits = 0;
+    hooks.afterRead = () => { files.set(FOLDERS_FILE, JSON.stringify({ ...local, list: [{ id: "f1", name: `hand ${++edits}`, folded: false }] })); };
+    const unsaved = notified.length;
+    dialog.editVariable("PROJECTS_DIR", cx);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    await settled();
+    const notRenamed = json(SETTINGS).space_start;
+    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "{PROJECTS_DIR}/web", folder_delete: "now" }));
+    await readSettings();
+    dialog.editVariable("PROJECTS_DIR", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    await settled();
+    hooks.afterRead = null;
+    expect("A rename or a delete whose folders file could not be written leaves New space start folder naming the variable",
+      [json(FOLDERS_FILE).path_vars, notRenamed, json(SETTINGS).space_start, notified.slice(unsaved).map((toast) => toast.title)], [{ PROJECTS_DIR: "~/Projects" }, "{PROJECTS_DIR}/web", "{PROJECTS_DIR}/web", ["Folders not saved"]]);
+
+    sharedState.set("space-folders", { ...sharedState.get("space-folders"), "": json(FOLDERS_FILE) });
+    files.set(SETTINGS, "{ broken");
+    const broken = notified.length;
+    dialog.editVariable("PROJECTS_DIR", cx);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    await settled();
+    expect("A start folder that could not be rewritten says so in a toast, and the settings file is left as it was",
+      [json(FOLDERS_FILE).path_vars, files.get(SETTINGS), notified.slice(broken).map((toast) => toast.title)], [{ CODE: "~/Projects" }, "{ broken", ["Start folder not changed"]]);
   },
 
   async "path-variables-dialog"() {
