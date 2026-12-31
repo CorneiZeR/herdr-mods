@@ -2414,6 +2414,9 @@ const CASES = {
     };
     files.set(FOLDERS_FILE, JSON.stringify(start));
     sharedState.set("space-folders", { "": start });
+    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "{PROJECTS_DIR}/web" }));
+    const { readSettings } = await import(FOLDERS + "handoff.js");
+    await readSettings();
     const { dialog, cx } = await settingsDialog({ version: 2 });
     const written = async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -2436,6 +2439,7 @@ const CASES = {
     expect("A rename is written into the folder's start folder and rules and into the variable that used it", await written(), {
       path: "{CODE}/web", match: "{CODE}/web, api", vars: { CLIENTS_DIR: "{CODE}/clients", WORK: "{HOME_DIR}/work", CODE: "~/Projects" },
     });
+    expect("and into New space start folder", json(SETTINGS).space_start, "{CODE}/web");
 
     const before = files.get(FOLDERS_FILE);
     /** @param {string} name @param {string} folder */
@@ -2456,11 +2460,12 @@ const CASES = {
     dialog.editVariable("CODE", cx);
     click(dialog.view(t), "variable-delete", cx);
     expect("Delete asks first, naming the folders and variables that use it", gpui.text(dialog.view(t)),
-      'Delete the variable {CODE}? | Its folder, ~/Projects, is written in its place in the folder "web", {CLIENTS_DIR}. | Keep the variable | Delete variable');
+      'Delete the variable {CODE}? | Its folder, ~/Projects, is written in its place in the folder "web", {CLIENTS_DIR}, New space start folder. | Keep the variable | Delete variable');
     click(dialog.view(t), "variable-delete-confirm", cx);
     expect("A deleted variable's folder is written where it was used", await written(), {
       path: "~/Projects/web", match: "~/Projects/web, api", vars: { CLIENTS_DIR: "~/Projects/clients", WORK: "{HOME_DIR}/work" },
     });
+    expect("New space start folder included", json(SETTINGS).space_start, "~/Projects/web");
 
     const typed = json(FOLDERS_FILE);
     files.set(FOLDERS_FILE, JSON.stringify({ ...typed, path_vars: { ...typed.path_vars, SLASHED: "/srv/", BUILD: "{SLASHED}/build" } }));

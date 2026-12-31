@@ -150,12 +150,14 @@ class Refused extends Error {}
 /**
  * @param {import("./types.js").Folders} data
  * @param {string} name
+ * @param {string | null} machine
  */
-const usersIn = (data, name) => {
+const usersIn = (data, name, machine) => {
   const named = `{${name}}`;
   return [
     ...data.list.filter((f) => f.path?.includes(named) || f.match?.includes(named)).map((f) => `the folder "${f.name}"`),
     ...Object.entries(data.path_vars ?? {}).filter(([other, value]) => other !== name && typeof value === "string" && value.includes(named)).map(([other]) => `{${other}}`),
+    ...!machine && String(setting("space_start")).includes(named) ? ["New space start folder"] : [],
   ];
 };
 // This computer, or a machine that is connected now.
@@ -1013,6 +1015,7 @@ export class SettingsDialog {
 
     saveFolders(machine, change).then(() => {
       if (kept) notify({ title: "Variable not saved", body: kept, level: "error" });
+      else if (old && old !== name && !machine) this.swapStart(old, `{${name}}`);
     });
     this.closeVariable();
     cx.notify();
@@ -1030,13 +1033,16 @@ export class SettingsDialog {
 
     /** @type {string | null} */
     let kept = null;
+    /** @type {string | null} */
+    let folder = null;
     saveFolders(machine, (data) => {
       kept = null;
       if (typeof data.path_vars?.[name] !== "string") return data;
 
       const value = pathVars(data)[name];
+      folder = value;
       const ruled = data.list.filter((f) => f.match?.includes(`{${name}}`)).map((f) => `the folder "${f.name}"`);
-      if (asked && (data.path_vars[name] !== asked.value || usersIn(data, name).join() !== asked.users.join())) kept = `{${name}} changed in ${FILE}${machine ? ` on ${machine}` : ""} since you were asked, so it was kept; delete it again.`;
+      if (asked && (data.path_vars[name] !== asked.value || usersIn(data, name, machine).join() !== asked.users.join())) kept = `{${name}} changed in ${FILE}${machine ? ` on ${machine}` : ""} since you were asked, so it was kept; delete it again.`;
       else if (value.includes(",") && ruled.length) kept = `{${name}} is kept: its folder, ${value}, holds a comma, and written into the rules of ${ruled.join(", ")} it would split them in two. Take it out of those rules first.`;
       if (kept) return data;
 
@@ -1045,6 +1051,22 @@ export class SettingsDialog {
       return { ...filled, path_vars: others };
     }).then(() => {
       if (kept) notify({ title: "Variable not deleted", body: kept, level: "error" });
+      else if (folder !== null && !machine) this.swapStart(name, folder);
+    });
+  }
+
+  // New space start folder names this computer's variables as a folder does, so a renamed or deleted one is written
+  //  there too, as `replaceVar` writes the folders file.
+  /** @param {string} name @param {string} by */
+  swapStart(name, by) {
+    if (!String(setting("space_start")).includes(`{${name}}`)) return;
+    /** @param {unknown} start */
+    const swap = (start) => (typeof start === "string" ? start.split(`{${name}}`).join(by) : start);
+    const write = this.saving.then(async () => writeJson("settings", await readTextFile(SETTINGS_FILE).catch(() => null), (values) => ({ ...values, ...Object.hasOwn(values, "space_start") ? { space_start: swap(values.space_start) } : {} })));
+    this.saving = write.catch(() => null);
+    write.then(async (failure) => {
+      if (failure !== null) notify({ title: "Start folder not changed", body: `New space start folder still names {${name}}: ${notWritten(SETTINGS_FILE, failure)}`, level: "error" });
+      await readSettings();
     });
   }
 
@@ -1063,7 +1085,7 @@ export class SettingsDialog {
 
     this.closeVariable();
     const data = folders(machine);
-    if (setting("folder_delete") === "ask") this.variableDeleting = { name, machine, value: data.path_vars?.[name], users: usersIn(data, name) };
+    if (setting("folder_delete") === "ask") this.variableDeleting = { name, machine, value: data.path_vars?.[name], users: usersIn(data, name, machine) };
     else this.dropVariable(name, machine);
     cx.notify();
   }
