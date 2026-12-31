@@ -1776,7 +1776,7 @@ const CASES = {
     sharedState.set("agents.sort", "priority");
     expect("The switch shows its check mark only while it is on", [markedOn, markedOff], [true, false]);
     expect("The switch turns on and off and keeps the popup open; under Priority it is dim and does nothing", [on, sharedState.get("agents.sort.inner"), closed, row().props.text_color, Boolean(row().handlers.on_click)], ["priority", null, [], "theme.dim", false]);
-    expect("A screen reader hears whether the switch is on", [said, row().props.accessibility_label], ["Priority inside groups: on", "Priority inside groups: off"]);
+    expect("A screen reader hears whether the switch is on, and under Priority that it is unavailable", [said, row().props.accessibility_label], ["Priority inside groups: on", "Priority inside groups: off, unavailable while sorting by Priority"]);
     sharedState.set("agents.sort.inner", "priority");
     const mark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
     expect("Under Priority the check mark is dim too", mark?.props.text_color, "theme.dim");

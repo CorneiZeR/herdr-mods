@@ -235,7 +235,7 @@ export default class Agents extends View {
         .gap(8)
         .rounded(8)
         .items_center()
-        .role("check_box").accessibility_label(`Priority inside groups: ${innerPriority() ? "on" : "off"}`)
+        .role("check_box").accessibility_label(`Priority inside groups: ${innerPriority() ? "on" : "off"}${on === "priority" ? ", unavailable while sorting by Priority" : ""}`)
         .text_color(on === "priority" ? t.dim : t.foreground)
         .when(on !== "priority", el => el.hover(s => s.bg(t.hover)).on_click(() => setShared("agents.sort.inner", innerPriority() ? null : "priority")))
         .child(svg("mods/workspace-chrome/clock.svg").size(14).flex_none().text_color(t.muted))
