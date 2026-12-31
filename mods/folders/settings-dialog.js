@@ -6,7 +6,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, InputState, Popup, Textarea, TextareaState } from "gpui-base";
-import { closeOverlay, exec, home, knownAgents, notify, pickFolder, readTextFile, window } from "herdr";
+import { closeOverlay, exec, home, knownAgents, notify, openOverlay, pickFolder, readTextFile, shared, window } from "herdr";
 import { CUSTOM, PROVIDERS_DIR, aliasOf, aliasWith, mergeAgent, rereadAgents } from "./agents.js";
 import { STOCK } from "./providers/index.js";
 import { FIND_KEYS, object, valid } from "./agent-shape.js";
@@ -14,6 +14,8 @@ import { dialogParts, dirHints, varHints } from "./dialogs.js";
 import { menuItem as menuRow } from "./menus.js";
 import { SETTINGS, SETTINGS_FILE, readSettings, setting, settingTakes, settingsProblem } from "./handoff.js";
 import { parsed, unusable, writeJson } from "./migrations.js";
+import { UPDATE, checkUpdate, lastCheck } from "./update.js";
+import { VERSION } from "./version.js";
 import { FILE, NAME, folders, foldersProblem, machines, pathVars, replaceVar, saveFolders, unknownVar } from "./store.js";
 
 /** @typedef {import("./types.js").Theme} Theme */
@@ -194,6 +196,8 @@ export class SettingsDialog {
   constructor(overlay, cx) {
     this.overlay = overlay;
     this.section = SETTINGS[0].section;
+    // A Check now is running.
+    this.checking = false;
     /** @type {{ id: string | null, alias: boolean } | null} */
     this.editing = null;
     /** @type {string | null} */
@@ -731,9 +735,48 @@ export class SettingsDialog {
     const broken = settingsProblem();
     return [
       ...broken ? [div().text_size(12).text_color(t.ansi1).child(`${shown(SETTINGS_FILE)}: ${broken}. Every setting shows its default, and nothing is saved until it is fixed.`)] : [],
-      v_flex().id("settings-list").flex_1().min_h(0).overflow_y_scroll().gap(18).children(SETTINGS.filter((spec) => spec.section === this.section).map(row)),
+      v_flex().id("settings-list").flex_1().min_h(0).overflow_y_scroll().gap(18).children(SETTINGS.filter((spec) => spec.section === this.section).map(row))
+        .when(this.section === "Updates", (el) => el.child(this.versionView(t))),
       div().text_size(11.5).text_color(t.dim).child(`Changes are saved to ${shown(SETTINGS_FILE)} as you make them.`),
     ];
+  }
+
+  // The installed version, what the last check found, Check now, and Update, which opens the dialog the update toast opens.
+  /** @param {Theme} t */
+  versionView(t) {
+    const { button } = dialogParts(t), found = /** @type {{ latest: string } | null} */ (shared(UPDATE)), { checked, failed } = lastCheck();
+    const minutes = Math.floor((Date.now() - checked) / 60000);
+    const when = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
+    const [text, wrong] = this.checking ? ["Checking…", false]
+      : !checked ? ["Not checked yet.", false]
+      : found ? [`${found.latest} is out. Checked ${when}.`, false]
+      : failed ? [`Checked ${when}, but GitHub did not answer (${failed}).`, true]
+      : [`Up to date. Checked ${when}.`, false];
+    /**
+     * @param {unknown} _e
+     * @param {Context} cx
+     */
+    const check = (_e, cx) => {
+      if (this.checking) return;
+      this.checking = true;
+      cx.notify();
+      cx.spawn(async (cx) => {
+        await checkUpdate({ now: true, toast: false });
+        this.checking = false;
+        cx.notify();
+      });
+    };
+    return v_flex().id("settings-version").gap(4)
+      .child(div().text_size(12.5).text_color(t.muted).child("Version"))
+      .child(h_flex().gap(10).items_center()
+        .child(v_flex().flex_1().min_w(0).gap(2)
+          .child(div().text_size(13).child(`herdr-kai ${VERSION}`))
+          .child(div().id("settings-version-status").text_size(11.5).text_color(wrong ? t.ansi1 : t.dim).child(text)))
+        .child(button("settings-check-now", "Check now", false, check))
+        .when(Boolean(found) && !this.checking, (el) => el.child(button("settings-update", `Update to ${found?.latest}…`, true, () => {
+          closeOverlay(this.overlay);
+          openOverlay({ mod: "folders", kind: "dialog", width: 540, props: { update: true } });
+        }))));
   }
 
   /** @param {Theme} t */

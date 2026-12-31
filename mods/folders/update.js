@@ -33,12 +33,12 @@ const remember = (patch) => setShared(STATE, { ...memo(), ...patch });
 const since = (key) => Date.now() - (memo()[key] ?? 0);
 
 // A check as often as `update_check` says, or with `now`, as `herdr-app do folders.check-updates` asks, one right away
-//  whatever it says, whose release toasts again.
-export async function checkUpdate({ now = false } = {}) {
+//  whatever it says, whose release toasts again; with `toast` false, as Check now in Mod settings, which shows the answer itself.
+export async function checkUpdate({ now = false, toast = true } = {}) {
   const every = Number(setting("update_check"));
   if (checking()) return;
-  if (now) remember({ notified: 0 });
-  else if (every === 0 || since("checked") < every * HOUR) return;
+  if (now && toast) remember({ notified: 0 });
+  else if (!now && (every === 0 || since("checked") < every * HOUR)) return;
 
   remember({ checked: Date.now() });
   // Herdr's `fetch` sends no `User-Agent`, which GitHub answers with 403.
@@ -49,6 +49,7 @@ export async function checkUpdate({ now = false } = {}) {
   const latest = release?.tag_name?.replace(/^v/, "") ?? null;
 
   record({ kind: "update-check", installed: VERSION, latest, status: response.status });
+  remember({ failed: latest ? null : String(response.status) });
   if (!latest) return;
 
   if (!newer(latest, VERSION)) {
@@ -57,11 +58,14 @@ export async function checkUpdate({ now = false } = {}) {
   }
 
   setShared(UPDATE, { latest, url: release.html_url ?? REPO });
-  if (since("notified") < NOTIFY_MS) return;
+  if (!toast || since("notified") < NOTIFY_MS) return;
 
   remember({ notified: Date.now() });
   notify({ title: `herdr-kai ${latest} is out`, body: `This is ${VERSION}. Click to update.`, level: "info", action: { name: "folders.update" } });
 }
+
+// What the last check found, for Mod settings: when it ran (0 for never) and, when it got no release, the reason.
+export const lastCheck = () => ({ checked: Number(memo().checked ?? 0), failed: /** @type {string | null} */ (memo().failed ?? null) });
 
 /** @param {{ latest: string, url: string }} release */
 export const updatePrompt = ({ latest, url }) =>

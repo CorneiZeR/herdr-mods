@@ -616,6 +616,36 @@ const CASES = {
     expect("Mod settings shows hand edits of both files, and keeps a field the person typed in", [every.map((timer) => timer.ms), dialog.numbers.finish_wait.value(), dialog.numbers.recovery_wait.value(), dialog.agents().map((/** @type {any} */ row) => row.id)], [[3000, 5000], "10", "45", ["handmade", "claude"]]);
   },
 
+  async "settings-update"() {
+    const { dialog, cx } = await settingsDialog();
+    dialog.section = "Updates";
+    /** @type {any} */
+    let reply = null;
+    globalThis.fetch = async () => /** @type {Response} */ (/** @type {unknown} */ (reply));
+    const status = () => gpui.text(gpui.byId(dialog.view(t), "settings-version-status"));
+    const updateShown = () => Boolean(gpui.byId(dialog.view(t), "settings-update"));
+    /** @param {any} answer */
+    const checkWith = async (answer) => {
+      reply = answer;
+      click(dialog.view(t), "settings-check-now", cx);
+      await cx.settle();
+      return [status(), updateShown()];
+    };
+    const release = (/** @type {string} */ tag) => ({ ok: true, status: 200, json: async () => ({ tag_name: tag, html_url: "https://example.com/release" }) });
+    const before = [status(), updateShown()];
+    const newer = await checkWith(release("v99.0.0"));
+    const toasts = notified.length;
+    click(dialog.view(t), "settings-update", cx);
+    const handed = [closed.at(-1), opened.at(-1)?.props];
+    sharedState.delete("folders.update");
+    const failed = await checkWith({ ok: false, status: 503 });
+    const current = await checkWith(release("v0.0.1"));
+    expect("Updates in Mod settings checks at once, names what it found, and hands a newer release to the update dialog",
+      [before, newer, toasts, handed, failed, current],
+      [["Not checked yet.", false], ["99.0.0 is out. Checked just now.", true], 0, ["ov", { update: true }],
+        ["Checked just now, but GitHub did not answer (503).", false], ["Up to date. Checked just now.", false]]);
+  },
+
   async "empty-files"() {
     files.set(SETTINGS, "");
     files.set(CUSTOM, "");
