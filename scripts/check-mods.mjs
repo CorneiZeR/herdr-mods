@@ -551,7 +551,7 @@ const CASES = {
     host.agents = [{ address: "t1", space: "s1", status: "done", app: "claude-code" }, { address: "t2", space: "s1", status: "done", app: "claude-code" }];
     hooks.hc = (args) => ({ code: 0, stdout: `> done\n${"─".repeat(20)}\n⏵⏵ auto mode on${args[1] === "t1" ? " · 1 shell" : ""}\n`, stderr: "" });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { background: {}, workflows: {} });
+    Object.assign(list, { background: {}, workflows: {}, agentless: {}, ran: new Set() });
     const cx = gpui.context();
     list.readBackground(cx);
     await cx.settle();
@@ -2026,7 +2026,7 @@ const CASES = {
     sharedState.set("agents.pins", ["t7"]);
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: { "fo-home": true, gone: true }, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: { "fo-home": true, gone: true }, changed: {}, background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     const root = list.draw(gpui.context());
     const heads = [...gpui.walk(root)].map((el) => el.props?.id).filter((id) => /^(fo-|pinned$)/.test(id ?? ""));
     expect("Grouped by folder draws a section per folder in the Spaces list's order, then No folder, a folded section stays folded, and next and prev walk the agents as drawn",
@@ -2054,7 +2054,7 @@ const CASES = {
     sharedState.set("agents.pins", []);
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     const cx = gpui.context();
     const rowSides = sides((e) => gpui.byId(list.draw(cx), "ag-t1").handlers.on_window_mouse_move(e, cx), () => list.hovered, () => { list.hovered = "t1"; });
     expect("A hovered agent row lets go when the pointer moves outside it on any side", rowSides, outside.map(() => ["t1", null]));
@@ -2086,7 +2086,7 @@ const CASES = {
     host.terminals = [{ address: "t1", state: "live" }];
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     host.layout = { id: "root", children: [{ id: "sidebar-lists", active: "inbox" }] };
     host.order = [];
     list.draw(gpui.context());
@@ -2101,7 +2101,7 @@ const CASES = {
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
     hooks.hc = () => ({ code: 0, stdout: "> 1 thought\n", stderr: "" });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { background: {}, workflows: {} });
+    Object.assign(list, { background: {}, workflows: {}, agentless: {}, ran: new Set() });
     const cx = gpui.context();
     list.readBackground(cx);
     await cx.settle();
@@ -2840,7 +2840,7 @@ const CASES = {
     sharedState.set("agents.sort", "priority");
     sharedState.set("agents.pins", []);
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     const cx = gpui.context();
     const marked = () => Object.keys(sharedState.get("agents.waiting") ?? {}).sort();
     /** Draws the list after `ms` more, its terminal t1 running `app` (null: back to its shell). @param {number} ms @param {string | null} app */
@@ -3056,7 +3056,7 @@ const CASES = {
     sharedState.set("agents.waiting", { t2: Date.now() - 2 * 3600000 });
     const list = Object.create(Agents.prototype);
     // Waiting opened by hand, home folded: both keys must outlive `prune`.
-    Object.assign(list, { listed: new Map(), folded: { waiting: false, "fo-home": true, gone: true }, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: { waiting: false, "fo-home": true, gone: true }, changed: {}, background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     const root = list.draw(gpui.context());
     // Each row under the group header drawn above it.
     /** @type {Record<string, string[]>} */
@@ -3087,7 +3087,7 @@ const CASES = {
     const list = Object.create(Agents.prototype);
     // a4 changed state after a1, so it comes first among the idle ones.
     const changed = Object.fromEntries(host.agents.map((a) => [a.address, { s: a.status, at: a.address === "a4" ? 2000 : 1000 }]));
-    Object.assign(list, { listed: new Map(), hot: null, hovered: null, background: {}, workflows: {}, folded: {}, changed });
+    Object.assign(list, { listed: new Map(), hot: null, hovered: null, background: {}, workflows: {}, agentless: {}, ran: new Set(), folded: {}, changed });
     const order = () => [...gpui.walk(list.draw(gpui.context()))].map((el) => el.props?.id ?? "").filter((id) => /^(ag-[ab][0-9]$|sp-|fo-)/.test(id)).map((id) => id.replace(/^ag-/, "")).join(" ");
     sharedState.set("agents.sort", "grouped");
     const off = order();

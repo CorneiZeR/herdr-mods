@@ -256,11 +256,9 @@ export default class Agents extends View {
     const kept = this.pins.filter((p) => !heard.has(machine(p)) || live.has(p));
     if (kept.length !== this.pins.length) this.setPins(kept);
     const marked = Object.keys(this.waiting);
-    this.agentless ??= {};
     // Taken before a new agent's start can clear it: an agent started there after the grace still finds the mark gone.
-    const quit = new Set(marked.filter((p) => now - (this.agentless?.[p] ?? now) >= QUIT_GRACE));
+    const quit = new Set(marked.filter((p) => now - (this.agentless[p] ?? now) >= QUIT_GRACE));
     for (const p of Object.keys(this.agentless)) if (running.has(p) || quit.has(p) || !marked.includes(p)) delete this.agentless[p];
-    this.ran ??= new Set();
     for (const p of running) this.ran.add(p);
     for (const p of marked) if (live.has(p) && !running.has(p) && !quit.has(p) && this.ran.has(p)) this.agentless[p] ??= now;
     const over = marked.filter((p) => heard.has(machine(p)) && (!live.has(p) || quit.has(p)));
