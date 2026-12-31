@@ -3228,6 +3228,9 @@ const CASES = {
     sharedState.set("agents.sort.inner", "priority");
     const mark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
     expect("Under Priority the check mark is dim too", mark?.props.text_color, "theme.dim");
+    host.props = {};
+    click(list.draw(gpui.context()), "ag-sort");
+    expect("The agents sort button opens a popup tall enough for the sorts and the switch", opened.at(-1), { mod: "agent-list", kind: "popup", width: 200, height: 145, props: { sortMenu: true } });
   },
 };
 
