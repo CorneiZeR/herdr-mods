@@ -141,6 +141,9 @@ export default class Agents extends View {
     /** @type {Set<string>} */
     this.active = new Set();
     this.backgroundRead = false;
+    // The agents seen working, on their own or through a sub-agent, before the first read: their activity is of this run.
+    /** @type {Set<string>} */
+    this.confirmed = new Set();
     // Terminals marked Waiting that run no agent, and since when (ms): see prune.
     /** @type {Record<string, number>} */
     this.agentless = {};
@@ -170,7 +173,7 @@ export default class Agents extends View {
 
       const busy = Object.keys(found).filter((address) => found[address] || running[address].length > 0);
       // What ended while Herdr was closed has no known end, so the first read does not date it as ending now.
-      if (!this.backgroundRead) for (const address of busyAgents()) if (!busy.includes(address)) this.active.delete(address);
+      if (!this.backgroundRead) for (const address of busyAgents()) if (!busy.includes(address) && !this.confirmed.has(address)) this.active.delete(address);
       this.backgroundRead = true;
       if (JSON.stringify(busy) !== JSON.stringify(busyAgents())) setShared(BUSY, busy);
       if (JSON.stringify([found, running]) === JSON.stringify([this.background, this.workflows])) return;
@@ -221,7 +224,7 @@ export default class Agents extends View {
       if (last?.s === s && last.since === a.since) continue;
       const moved = !!last?.since && !!a.since && a.since > last.since && a.status !== "idle";
       if (last && last.s !== "working" && (s === "working" || moved) && a.address in this.waiting) answered.push(a.address);
-      this.changed[a.address] = { s, since: a.since, at: last?.s === s ? last.at : changedAt.get(a.tab) ?? now, active: last?.active };
+      this.changed[a.address] = { s, since: a.since, at: last?.s === s && !moved ? last.at : changedAt.get(a.tab) ?? now, active: last?.active };
       dirty = true;
     }
     if (answered.length) this.setWaiting(answered, false);
@@ -240,7 +243,10 @@ export default class Agents extends View {
   activeOf(list, all) {
     const under = subAgents(list, all);
     const busy = busyAgents();
-    return (/** @type {Agent} */ a) => ownStatus(a.status, a.address, all) === "working" || under(a.address).includes("working") || busy.includes(a.address);
+    /** @param {Agent} a */
+    const working = (a) => ownStatus(a.status, a.address, all) === "working" || under(a.address).includes("working");
+    if (!this.backgroundRead) for (const a of list) if (working(a)) this.confirmed.add(a.address);
+    return (/** @type {Agent} */ a) => working(a) || busy.includes(a.address);
   }
 
   // Stamps agents whose activity ended since the last look.

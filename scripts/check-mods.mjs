@@ -2130,7 +2130,7 @@ const CASES = {
     sharedState.set("agents.pins", ["t7"]);
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: { "fo-home": true, gone: true }, changed: {}, active: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: { "fo-home": true, gone: true }, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
     const root = list.draw(gpui.context());
     const heads = [...gpui.walk(root)].map((el) => el.props?.id).filter((id) => /^(fo-|pinned$)/.test(id ?? ""));
     expect("Grouped by folder draws a section per folder in the Spaces list's order, then No folder, a folded section stays folded, and next and prev walk the agents as drawn",
@@ -2158,7 +2158,7 @@ const CASES = {
     sharedState.set("agents.pins", []);
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
     const cx = gpui.context();
     const rowSides = sides((e) => gpui.byId(list.draw(cx), "ag-t1").handlers.on_window_mouse_move(e, cx), () => list.hovered, () => { list.hovered = "t1"; });
     expect("A hovered agent row lets go when the pointer moves outside it on any side", rowSides, outside.map(() => ["t1", null]));
@@ -2190,7 +2190,7 @@ const CASES = {
     host.terminals = [{ address: "t1", state: "live" }];
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
     host.layout = { id: "root", children: [{ id: "sidebar-lists", active: "inbox" }] };
     host.order = [];
     list.draw(gpui.context());
@@ -2205,7 +2205,7 @@ const CASES = {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = ["t1", "t2", "t3", "t4"].map((address) => ({ address, space: "s1", space_name: address, status: "working", app: "claude-code" }));
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), hot: null, hovered: null, dragPin: null, overPin: null, background: {}, workflows: {}, folded: {}, changed: {}, active: new Set() });
+    Object.assign(list, { listed: new Map(), hot: null, hovered: null, dragPin: null, overPin: null, background: {}, workflows: {}, folded: {}, changed: {}, active: new Set(), confirmed: new Set() });
     const cx = gpui.context();
     /**
      * @param {string} from
@@ -3078,7 +3078,7 @@ const CASES = {
     sharedState.set("agents.sort", "priority");
     sharedState.set("agents.pins", []);
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
     const cx = gpui.context();
     const marked = () => Object.keys(sharedState.get("agents.waiting") ?? {}).sort();
     /** Draws the list after `ms` more, its terminal t1 running `app` (null: back to its shell). @param {number} ms @param {string | null} app */
@@ -3237,7 +3237,7 @@ const CASES = {
     sharedState.set("agents.waiting", { t2: Date.now() - 2 * 3600000 });
     const list = Object.create(Agents.prototype);
     // Waiting opened by hand, home folded: both keys must outlive `prune`.
-    Object.assign(list, { listed: new Map(), folded: { waiting: false, "fo-home": true, gone: true }, changed: {}, active: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: { waiting: false, "fo-home": true, gone: true }, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, hot: null, hovered: null });
     const root = list.draw(gpui.context());
     // Each row under the group header drawn above it.
     /** @type {Record<string, string[]>} */
@@ -3387,6 +3387,29 @@ const CASES = {
     hooks.hc = () => ({ code: 0, stdout: "", stderr: "" });
     await readFooters();
     expect("A shell that ended while Herdr was closed is not dated as ending now; one that ends after the start is", [afterReopen, heads(reopened.draw(cx))], [["rec-older"], ["rec-hour"]]);
+
+    // Herdr starts with t1 still named busy and its sub-agent t8 working; t8 finishes before the first read of the footers.
+    stored.changed = JSON.stringify({ t1: { s: "idle", at: noon - 2 * 1440 * minute } });
+    sharedState.set("agents.busy", ["t1"]);
+    host.terminals = [{ address: "t1", state: "live" }, { address: "t8", parent: "t1", state: "live", status: "working" }];
+    const started = new Agents();
+    started.init(null, gpui.context());
+    started.draw(cx);
+    host.terminals = [{ address: "t1", state: "live" }, { address: "t8", parent: "t1", state: "live", status: "done" }];
+    /** @type {Promise<void>[]} */
+    const firstRead = [];
+    started.readBackground(/** @type {any} */ ({ spawn: (/** @type {any} */ job) => firstRead.push(job(cx)) }));
+    await Promise.all(firstRead);
+    expect("Work seen after the start that ends before the first read of the footers is dated", heads(started.draw(cx)), ["rec-hour"]);
+
+    // t1 was last seen asking two days ago; it has since worked and asks again, with a later `since`.
+    stored.changed = JSON.stringify({ t1: { s: "blocked", since: 5, at: noon - 2 * 1440 * minute } });
+    sharedState.set("agents.busy", []);
+    host.agents = [{ ...agent("t1", "blocked", 4), since: 9 }];
+    host.terminals = [{ address: "t1", state: "live" }];
+    const askedAgain = new Agents();
+    askedAgain.init(null, gpui.context());
+    expect("An agent that worked unseen and asks again is dated by its new question, not its old one", heads(askedAgain.draw(cx)), ["rec-hour"]);
   },
 
   async "sort-inner"() {
@@ -3404,7 +3427,7 @@ const CASES = {
     const list = Object.create(Agents.prototype);
     // a4 changed state after a1, so it comes first among the idle ones.
     const changed = Object.fromEntries(host.agents.map((a) => [a.address, { s: a.status, at: a.address === "a4" ? 2000 : 1000 }]));
-    Object.assign(list, { listed: new Map(), hot: null, hovered: null, background: {}, workflows: {}, folded: {}, changed, active: new Set() });
+    Object.assign(list, { listed: new Map(), hot: null, hovered: null, background: {}, workflows: {}, folded: {}, changed, active: new Set(), confirmed: new Set() });
     const order = () => [...gpui.walk(list.draw(gpui.context()))].map((el) => el.props?.id ?? "").filter((id) => /^(ag-[ab][0-9]$|sp-|fo-)/.test(id)).map((id) => id.replace(/^ag-/, "")).join(" ");
     sharedState.set("agents.sort", "grouped");
     const off = order();
