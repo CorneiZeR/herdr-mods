@@ -40,8 +40,6 @@ const isAgent = (k) => k.status != null || Boolean(k.program?.agent);
  */
 const running = (list, all) => new Set([...list.map((a) => a.address), ...all.filter(isAgent).map((k) => k.address)]);
 const sortOf = () => SORTS.find((s) => s.id === shared("agents.sort")) ?? SORTS[0];
-// A sort's icon: Herdr's own by name, or a path to one of this mod's.
-/** @param {{ icon: string }} s */
 // Recent activity's sections, by when an agent was last active.
 const RECENT = [
   { id: "rec-now", label: "Active now", status: "working" },

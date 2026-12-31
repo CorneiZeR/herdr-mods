@@ -3635,6 +3635,10 @@ const CASES = {
     sharedState.set("agents.sort", "recent");
     const recentMark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
     expect("Under Recent activity the switch is dim and does nothing too, since it has no groups to order inside", [row().props.text_color, Boolean(row().handlers.on_click), row().props.accessibility_label, recentMark?.props.text_color], ["theme.dim", false, "Priority inside groups: on, unavailable while sorting by Recent activity", "theme.dim"]);
+    const sorts = ["priority", "grouped", "folder", "recent"].map((id) => gpui.byId(list.draw(gpui.context()), `sort-${id}`));
+    expect("Each sort in the popup shows its own icon, and only the one in use is highlighted", sorts.map((el) => [[...gpui.walk(el)].find((child) => child.props?.icon)?.props.icon, el?.props.bg ?? null]), [
+      ["mods/workspace-chrome/clock.svg", null], ["mods/workspace-chrome/layers.svg", null], ["mods/workspace-chrome/folder.svg", null], ["mods/agent-list/history.svg", "theme.selected"],
+    ]);
     host.props = {};
     click(list.draw(gpui.context()), "ag-sort");
     expect("The agents sort button opens a popup tall enough for the sorts and the switch", opened.at(-1), { mod: "agent-list", kind: "popup", width: 200, height: 175, props: { sortMenu: true } });
