@@ -89,7 +89,7 @@ export async function writeTextFile(path, text, expected) {
  */
 export async function exec(command, args, options = {}) {
   const done = { code: 0, stdout: "", stderr: "" };
-  const answer = hooks.exec?.(command, args);
+  const answer = hooks.exec?.(command, args, options);
   if (answer) return answer;
   if (command !== "sh") throw new Error(`the stand-in herdr cannot run ${command} ${args.join(" ")}`);
 
@@ -119,10 +119,10 @@ export async function exec(command, args, options = {}) {
  * @type {{
  *   platform: string, active: boolean, window: Record<string, any>, commands: string[], props: Record<string, any>, agents: Record<string, any>[], terminals: Record<string, any>[],
  *   known: { key: string, name: string, installed: boolean }[], updates: { app: { ready: boolean } }, spaces: Record<string, any>[],
- *   order: string[], panes: Record<string, any>[], layout: Record<string, any>, picked: string | null,
+ *   order: string[], panes: Record<string, any>[], layout: Record<string, any>,
  * }}
  */
-export const host = { platform: "linux", active: true, window: {}, commands: [], props: {}, agents: [], terminals: [], known: [], updates: { app: { ready: false } }, spaces: [], order: [], panes: [], layout: {}, picked: null };
+export const host = { platform: "linux", active: true, window: {}, commands: [], props: {}, agents: [], terminals: [], known: [], updates: { app: { ready: false } }, machines: [], pick: null, spaces: [], order: [], panes: [], layout: {} };
 /** @type {unknown[]} */
 export const opened = [];
 /** @type {string[]} */
@@ -137,14 +137,14 @@ export const openOverlay = (spec) => { opened.push(spec); return null; };
 export const closeOverlay = (id) => { closed.push(id); return null; };
 export const knownAgents = async () => host.known;
 export const panes = () => host.panes;
-export const machines = () => [];
+export const machines = () => host.machines;
 export const terminals = () => host.terminals;
 export const layout = () => host.layout;
 export const focused = () => null;
 export const settings = () => ({});
 export const keys = () => [];
 export const updates = () => host.updates;
-export const pickFolder = async () => host.picked;
+export const pickFolder = async () => (host.pick ? host.pick() : null);
 export const playSound = () => null;
 // The agents next and prev step through, as the agents list last set them.
 /** @param {string[]} order */
