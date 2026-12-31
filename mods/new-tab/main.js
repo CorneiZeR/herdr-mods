@@ -13,7 +13,7 @@ const hiddenSidebar = () => Boolean(find(/** @type {LayoutNode} */ (layout()), "
 
 /** @param {string} name */
 function shortcut(name) {
-  const k = keys().find((b) => (b.section === "global" || b.section.startsWith("layout:")) && b.action === name);
+  const k = keys().find((b) => (b.section === "global" || b.section === `layout:${shared("layout")}`) && b.action === name);
   if (!k?.keys.trim()) return "";
   const mac = window()?.platform === "macos";
   /** @type {Record<string, string>} */
