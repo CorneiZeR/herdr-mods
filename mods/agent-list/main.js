@@ -664,7 +664,6 @@ export default class Agents extends View {
     const urgency = new Map(list.map((a) => [a.address, rankWithBackground(a, RANK[shownStatus(a) ?? ""] ?? 0)]));
     /** @param {Agent} a */
     const rankOf = (a) => urgency.get(a.address) ?? 0;
-    // Counted once per render, published only when it changed.
     /**
      * @param {Agent} x
      * @param {Agent} y
@@ -686,6 +685,7 @@ export default class Agents extends View {
     const waits = this.waiting;
     /** @param {Agent} a */
     const parked = (a) => a.address in waits;
+    // Counted once per render, published only when it changed.
     /** @type {Stats} */
     const stats = { total: list.length, sections: {}, spaces: [] };
     // By the space's id, as the list groups them: two spaces of one folder often share a name.
