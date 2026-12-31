@@ -591,7 +591,7 @@ const CASES = {
     /** @param {string[]} point */
     const degrees = ([x, y]) => Math.round((Math.atan2(parseFloat(y) - 50, parseFloat(x) - 50) * 180) / Math.PI + 450) % 360;
     const paths = [...gpui.walk(gpui.byId(root, "ag-stats"))].filter((el) => el.kind === "path").map((el) => el.props.path);
-    expect("Each arc starts where the one before ended, past a gap, and the long one takes the long way", paths.map((path) => [degrees(path.from), path.arcs[0].large]), [[5, false], [41, true]]);
+    expect("Each arc starts where the one before ended, past a gap, the long one takes the long way, and every arc runs clockwise", paths.map((path) => [degrees(path.from), path.arcs[0].large, path.arcs[0].sweep]), [[5, false, true], [41, true, true]]);
     /** @param {number} working */
     const mix = async (working) => arcs(gpui.byId((await agentList([agent(0, "blocked"), agent(1, "done"), agent(2, "idle"), ...Array.from({ length: working }, (_, i) => agent(i + 3, "working"))])).root, "ag-stats")).map(([, sweep]) => sweep);
     expect("Sections over a tenth of the ring take their share by count, less the gaps", await mix(5), [35, 35, 215, 35]);
@@ -599,7 +599,7 @@ const CASES = {
     const lifted = arcs(gpui.byId((await agentList([agent(0, "blocked"), ...Array.from({ length: 10 }, (_, i) => agent(i + 1, "done")), ...Array.from({ length: 89 }, (_, i) => agent(i + 11, "working"))])).root, "ag-stats")).map(([, sweep]) => sweep);
     expect("A section a lift pushed under a tenth is lifted too, never drawn smaller than a lifted one", lifted, [26, 26, 278]);
     const whole = [...gpui.walk((await agentList([agent(0, "working")])).root)].filter((el) => el.kind === "path");
-    expect("One section draws a whole ring as two half arcs", whole.map((el) => el.props.path.arcs.length), [2]);
+    expect("One section draws a whole ring as two clockwise half arcs", whole.map((el) => el.props.path.arcs.map((arc) => arc.sweep)), [[true, true]]);
     click(root, "ag-stats");
     expect("A click on the ring opens the stats popup", opened.at(-1)?.props, { statsMenu: true });
   },

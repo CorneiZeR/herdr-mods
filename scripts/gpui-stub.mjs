@@ -55,7 +55,7 @@ export const PathBuilder = {
     const path = { width, from: null, arcs: [] };
     const builder = {
       move_to(x, y) { path.from = [x, y]; return builder; },
-      arc_to(_rx, _ry, _rotation, large, _sweep, x, y) { path.arcs.push({ large, to: [x, y] }); return builder; },
+      arc_to(_rx, _ry, _rotation, large, sweep, x, y) { path.arcs.push({ large, sweep, to: [x, y] }); return builder; },
       build() { return path; },
     };
     return builder;
