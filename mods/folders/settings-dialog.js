@@ -747,10 +747,11 @@ export class SettingsDialog {
     const { button } = dialogParts(t), found = /** @type {{ latest: string } | null} */ (shared(UPDATE)), { checked, failed } = lastCheck();
     const minutes = Math.floor((Date.now() - checked) / 60000);
     const when = minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} days ago`;
-    const [text, wrong] = this.checking ? ["Checking…", false]
+    // A release found earlier stays out when a later check fails, so both are said.
+    const [text, wrong] = this.checking ? ["Checking GitHub…", false]
       : !checked ? ["Not checked yet.", false]
+      : failed ? [`${found ? `${found.latest} is out. ` : ""}The last check, ${when}, failed: ${failed}.`, true]
       : found ? [`${found.latest} is out. Checked ${when}.`, false]
-      : failed ? [`Checked ${when}, but GitHub did not answer (${failed}).`, true]
       : [`Up to date. Checked ${when}.`, false];
     /**
      * @param {unknown} _e
@@ -761,9 +762,12 @@ export class SettingsDialog {
       this.checking = true;
       cx.notify();
       cx.spawn(async (cx) => {
-        await checkUpdate({ now: true, toast: false });
-        this.checking = false;
-        cx.notify();
+        try {
+          await checkUpdate({ now: true, toast: false });
+        } finally {
+          this.checking = false;
+          cx.notify();
+        }
       });
     };
     return v_flex().id("settings-version").gap(4)
@@ -772,7 +776,7 @@ export class SettingsDialog {
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(div().text_size(13).child(`herdr-kai ${VERSION}`))
           .child(div().id("settings-version-status").text_size(11.5).text_color(wrong ? t.ansi1 : t.dim).child(text)))
-        .child(button("settings-check-now", "Check now", false, check))
+        .child(button("settings-check-now", "Check now", false, check).when(this.checking, (el) => el.opacity(0.5).cursor_default()))
         .when(Boolean(found) && !this.checking, (el) => el.child(button("settings-update", `Update to ${found?.latest}…`, true, () => {
           closeOverlay(this.overlay);
           openOverlay({ mod: "folders", kind: "dialog", width: 540, props: { update: true } });

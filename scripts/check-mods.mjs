@@ -617,33 +617,62 @@ const CASES = {
   },
 
   async "settings-update"() {
+    const { STATE } = await import(FOLDERS + "update.js");
     const { dialog, cx } = await settingsDialog();
+    expect("The version block shows only in the Updates section", Boolean(gpui.byId(dialog.view(t), "settings-version")), false);
     dialog.section = "Updates";
     /** @type {any} */
     let reply = null;
-    globalThis.fetch = async () => /** @type {Response} */ (/** @type {unknown} */ (reply));
-    const status = () => gpui.text(gpui.byId(dialog.view(t), "settings-version-status"));
+    let fetches = 0;
+    globalThis.fetch = async () => { fetches++; return /** @type {Response} */ (/** @type {unknown} */ (reply)); };
+    const statusEl = () => gpui.byId(dialog.view(t), "settings-version-status");
+    const status = () => gpui.text(statusEl());
+    const red = () => statusEl().props.text_color === t.ansi1;
     const updateShown = () => Boolean(gpui.byId(dialog.view(t), "settings-update"));
     /** @param {any} answer */
     const checkWith = async (answer) => {
       reply = answer;
       click(dialog.view(t), "settings-check-now", cx);
       await cx.settle();
-      return [status(), updateShown()];
+      return [status(), updateShown(), red()];
     };
     const release = (/** @type {string} */ tag) => ({ ok: true, status: 200, json: async () => ({ tag_name: tag, html_url: "https://example.com/release" }) });
-    const before = [status(), updateShown()];
+    const before = [status(), updateShown(), red()];
+    sharedState.set(STATE, { notified: 7 });
     const newer = await checkWith(release("v99.0.0"));
-    const toasts = notified.length;
+    const quiet = [notified.length, sharedState.get(STATE).notified];
     click(dialog.view(t), "settings-update", cx);
     const handed = [closed.at(-1), opened.at(-1)?.props];
+    const stillOut = await checkWith({ ok: false, status: 503 });
     sharedState.delete("folders.update");
     const failed = await checkWith({ ok: false, status: 503 });
+    const noTag = await checkWith({ ok: true, status: 200, json: async () => ({ tag_name: 5 }) });
     const current = await checkWith(release("v0.0.1"));
-    expect("Updates in Mod settings checks at once, names what it found, and hands a newer release to the update dialog",
-      [before, newer, toasts, handed, failed, current],
-      [["Not checked yet.", false], ["99.0.0 is out. Checked just now.", true], 0, ["ov", { update: true }],
-        ["Checked just now, but GitHub did not answer (503).", false], ["Up to date. Checked just now.", false]]);
+    expect("Updates in Mod settings checks at once and quietly, names what it found, and hands a newer release to the update dialog",
+      [before, newer, quiet, handed, stillOut, failed, noTag, current],
+      [["Not checked yet.", false, false], ["99.0.0 is out. Checked just now.", true, false], [0, 7], ["ov", { update: true }],
+        ["99.0.0 is out. The last check, just now, failed: GitHub did not answer (503).", true, true],
+        ["The last check, just now, failed: GitHub did not answer (503).", false, true],
+        ["The last check, just now, failed: GitHub named no release.", false, true], ["Up to date. Checked just now.", false, false]]);
+
+    sharedState.set("folders.update", { latest: "99.0.0", url: "https://example.com/release" });
+    fetches = 0;
+    /** @type {(value: any) => void} */
+    let answer = () => {};
+    globalThis.fetch = () => { fetches++; return new Promise((resolve) => { answer = resolve; }); };
+    click(dialog.view(t), "settings-check-now", cx);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    click(dialog.view(t), "settings-check-now", cx);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const busy = [status(), updateShown(), gpui.byId(dialog.view(t), "settings-check-now").props.opacity, fetches];
+    answer(release("v0.0.1"));
+    await cx.settle();
+    expect("While a check runs, Check now is dimmed and does nothing, and Update to waits", busy, ["Checking GitHub…", false, 0.5, 1]);
+
+    globalThis.fetch = async () => /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200 }));
+    click(dialog.view(t), "settings-check-now", cx);
+    const thrown = await cx.settle().then(() => "no throw", () => "threw");
+    expect("A check that throws still ends the Checking state", [thrown, dialog.checking, status().startsWith("Checking")], ["threw", false, false]);
   },
 
   async "empty-files"() {

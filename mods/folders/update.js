@@ -46,10 +46,10 @@ export async function checkUpdate({ now = false, toast = true } = {}) {
   const headers = { Accept: "application/vnd.github+json", "User-Agent": "herdr-kai" };
   const response = await fetch(LATEST, { headers }).catch((error) => ({ ok: /** @type {const} */ (false), status: String(error) }));
   const release = /** @type {any} */ (response.ok ? await response.json().catch(() => null) : null);
-  const latest = release?.tag_name?.replace(/^v/, "") ?? null;
+  const latest = typeof release?.tag_name === "string" ? release.tag_name.replace(/^v/, "") : null;
 
   record({ kind: "update-check", installed: VERSION, latest, status: response.status });
-  remember({ failed: latest ? null : String(response.status) });
+  remember({ failed: latest ? null : response.ok ? "GitHub named no release" : `GitHub did not answer (${response.status})` });
   if (!latest) return;
 
   if (!newer(latest, VERSION)) {
@@ -64,7 +64,7 @@ export async function checkUpdate({ now = false, toast = true } = {}) {
   notify({ title: `herdr-kai ${latest} is out`, body: `This is ${VERSION}. Click to update.`, level: "info", action: { name: "folders.update" } });
 }
 
-// What the last check found, for Mod settings: when it ran (0 for never) and, when it got no release, the reason.
+// What the last check found, for Mod settings: when it ran (0 for never) and, when it got no release, why.
 export const lastCheck = () => ({ checked: Number(memo().checked ?? 0), failed: /** @type {string | null} */ (memo().failed ?? null) });
 
 /** @param {{ latest: string, url: string }} release */
