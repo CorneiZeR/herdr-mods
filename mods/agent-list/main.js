@@ -49,6 +49,8 @@ const WAITING = "agents.waiting";
 // Groups that start folded: Idle, Earlier, and Waiting, which is there to be out of the way.
 /** @param {string} id */
 const foldedAtFirst = (id) => id === "sec-1" || id === "rec-older" || id === "waiting";
+// Grouped views keep the agents' own order inside a group unless this is on; then a group reads by priority too.
+const innerPriority = () => shared("agents.sort.inner") === "priority";
 // Off the whole numbers, so each stored `sec-<rank>` fold stays on its section.
 const BACKGROUND = 1.5;
 /** @type {Record<number, string>} */
@@ -332,7 +334,22 @@ export default class Agents extends View {
         })
         .child(svg(iconOf(s)).size(14).flex_none().text_color(t.muted))
         .child(div().flex_1().child(s.label))
-        .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))));
+        .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))))
+      // A switch, not a sort: it stays open, and the priority view has nothing to order inside its sections.
+      .child(div().mx(8).my(4).h(1).bg(t.border))
+      .child(h_flex()
+        .id("sort-inner")
+        .h(30)
+        .px(8)
+        .gap(8)
+        .rounded(8)
+        .items_center()
+        .role("check_box").accessibility_label(`Priority inside groups: ${innerPriority() ? "on" : "off"}${on === "priority" ? ", unavailable while sorting by Priority" : ""}`)
+        .text_color(on === "priority" ? t.dim : t.foreground)
+        .when(on !== "priority", el => el.hover(s => s.bg(t.hover)).on_click(() => setShared("agents.sort.inner", innerPriority() ? null : "priority")))
+        .child(svg("mods/workspace-chrome/clock.svg").size(14).flex_none().text_color(t.muted))
+        .child(div().flex_1().child("Priority inside groups"))
+        .when(innerPriority(), (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(on === "priority" ? t.dim : t.foreground))));
   }
 
   // One group per folder, the one the Spaces list draws each agent's space in. A folder's agents sit in several
@@ -501,7 +518,12 @@ export default class Agents extends View {
     const urgency = new Map(list.map((a) => [a.address, rankWithBackground(a, RANK[shownStatus(a) ?? ""] ?? 0)]));
     /** @param {Agent} a */
     const rankOf = (a) => urgency.get(a.address) ?? 0;
-    if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
+    /**
+     * @param {Agent} x
+     * @param {Agent} y
+     */
+    const urgent = (x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq;
+    if (byPriority) list = [...list].sort(urgent);
     // Last activity: now while active, else when that activity ended or its own last change of state, whichever is later.
     const activeNow = this.activeOf(every, all);
     this.stampActive(every, activeNow, now);
@@ -522,7 +544,13 @@ export default class Agents extends View {
     let rest = list.filter((a) => !this.pins.includes(a.address) && !parked(a));
     // By folder the groups reorder the agents, so the order next and prev walk is taken after them.
     const folderGroups = sort.id === "folder" ? this.byFolder(rest) : null;
+    if (folderGroups && innerPriority()) for (const g of folderGroups) g.members.sort(urgent);
     if (folderGroups) rest = folderGroups.flatMap((g) => g.members);
+    // By space the groups are neighbours, so the spaces keep their first place and only their agents reorder.
+    if (bySpace && innerPriority()) {
+      const places = rest.map((a) => a.space);
+      rest.sort((x, y) => places.indexOf(x.space) - places.indexOf(y.space) || urgent(x, y));
+    }
     const waiting = list.filter(parked);
     list = [...pinned, ...rest, ...waiting];
     // Only while this list shows: the inbox (`inbox`) sets its own.
@@ -616,7 +644,7 @@ export default class Agents extends View {
         .on_hover(glow(`pin-${a.address}`)).when(this.hot === `pin-${a.address}`, unlit(`pin-${a.address}`))
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          // Reordering can move the row without a pointer-leave event.
+          // A press keeps Herdr from reporting the pointer leaving (hover.js).
           this.hovered = this.hot = null;
           this.setPins(isPinned ? this.pins.filter((p) => p !== a.address) : [...this.pins, a.address]);
           cx.notify();
@@ -757,7 +785,7 @@ export default class Agents extends View {
                 .text_size(11)
                 .text_color(t.dim)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: 136, props: { sortMenu: true } }))
+                .on_click(() => openOverlay({ mod: "agent-list", kind: "popup", width: 200, height: 175, props: { sortMenu: true } }))
                 .child(svg(iconOf(sort)).size(14)),
             ),
       )
