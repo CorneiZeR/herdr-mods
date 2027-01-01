@@ -1878,6 +1878,36 @@ const CASES = {
       [installed, clickToasts], [[`${major}.98.0`, `${major}.97.0`], [`herdr-kai ${major}.96.0 is out`]]);
     await changedDuringCheck({ update_install: "start", update_check: 0 });
     expect("Update check turned off while the check on load waits for GitHub installs nothing", installed, [`${major}.98.0`, `${major}.97.0`]);
+
+    // A second check on load starts the moment the first one ends, while the first is still reading the settings.
+    offered = `${major}.95.0`;
+    files.set(SETTINGS, JSON.stringify({ version: 2, update_install: "start" }));
+    await readSettings();
+    sharedState.set(STATE, { checked: 0 });
+    const read = files.get.bind(files);
+    let slowRead = false;
+    files.get = (/** @type {string} */ path) => {
+      if (path !== SETTINGS || !slowRead) return read(path);
+      slowRead = false;
+      return new Promise((resolve) => setTimeout(() => resolve(read(path)), 50));
+    };
+    const share = sharedState.set.bind(sharedState);
+    /** @type {Promise<void> | null} */
+    let second = null;
+    sharedState.set = (/** @type {string} */ key, /** @type {any} */ value) => {
+      const result = share(key, value);
+      if (key === STATE && value?.running === 0 && !second) {
+        slowRead = true;
+        second = new Promise((resolve) => setTimeout(() => resolve(checkUpdate({ start: true })), 0));
+      }
+      return result;
+    };
+    await checkUpdate({ start: true });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await second;
+    files.get = read;
+    sharedState.set = share;
+    expect("Two checks on load, one starting as the other ends, install the release once", installed, [`${major}.98.0`, `${major}.97.0`, `${major}.95.0`]);
   },
 
   async "update-installing"() {
