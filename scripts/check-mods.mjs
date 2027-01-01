@@ -2260,7 +2260,7 @@ const CASES = {
     host.spaces = [...host.spaces, space("w2")];
     bar.repos.git['[null,"/w/w2"]'] = { name: "r", branch: "c", ahead: 0, behind: 0, repo, linked: true };
     // Only the share is checked here: the timer's other steps (closing, joining, git reads) have their own cases.
-    Object.assign(bar, { closed() {}, adopt() {}, join() {} });
+    Object.assign(bar, { closed() {}, join() {} });
     bar.repos.due = () => new Set();
     const timer = gpui.context();
     bar.checkNew(timer);
@@ -2726,11 +2726,21 @@ const CASES = {
     sharedState.set("space-folders.new", { machine: null, id: null, before: ["s1"], until: Number.MAX_SAFE_INTEGER });
     host.spaces = [{ ...host.spaces[0], active: false }, { ...host.spaces[1], active: true }];
     Object.assign(bar, { known: new Set(["s1"]), front: { id: "s1", machine: null, folder: "f1", near: null }, coming: {} });
+    sharedState.set("space-folders.made", null);
     (await import(FOLDERS + "rules.js")).adoptNew(host.spaces, 0);
     actions.splice(0);
     // The list's next check, which finds the record already taken by the footer.
     bar.join(host.spaces, 0);
     expect("A space made outside folders that the footer filed before the list saw it stays outside folders", [await stored(), actions.filter((a) => a[0] === "space.move")], [{}, []]);
+
+    start({});
+    sharedState.set("space-folders.new", { machine: null, id: null, before: ["s1"], until: Number.MAX_SAFE_INTEGER });
+    sharedState.set("space-folders.made", null);
+    // Only the order of filing and joining is checked here: the pass's other steps have their own cases.
+    Object.assign(bar, { repos: { due: () => new Set(), refreshGit() {} }, shareCheckouts() {}, closed() {}, shown: new Set(["s1"]), born: {}, seen: [], known: new Set(["s1"]), front: { id: "s1", machine: null, folder: "f1", near: null }, coming: {} });
+    actions.splice(0);
+    bar.checkOnce(gpui.context());
+    expect("A space made outside folders that the list's own pass finds first stays outside folders too", [await stored(), actions.filter((a) => a[0] === "space.move")], [{}, []]);
 
     const { agentSession } = await import(FOLDERS + "sessions.js");
     const chats = [{ id: "ses-1", directory: "/w", title: "fix bug" }, { id: "ses-2", directory: "/w", title: "other" }];
@@ -2866,6 +2876,26 @@ const CASES = {
     await settled();
     expect("A start folder that could not be rewritten says so in a toast, and the settings file is left as it was",
       [json(FOLDERS_FILE).path_vars, files.get(SETTINGS), notified.slice(broken).map((toast) => toast.title)], [{ CODE: "~/Projects" }, "{ broken", ["Start folder not changed"]]);
+
+    const boxCode = { ...box, path_vars: { CODE: "/srv" } };
+    remoteFiles.set("box", JSON.stringify(boxCode));
+    sharedState.set("space-folders", { "": json(FOLDERS_FILE), box: boxCode });
+    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "{CODE}/web" }));
+    await readSettings();
+    dialog.editVariable("CODE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    const shared = gpui.text(dialog.view(t));
+    click(dialog.view(t), "variable-delete-keep", cx);
+    expect("Deleting this computer's variable that New space start folder names says which connected machine has its own, and whose New space changes",
+      shared.includes("New space start folder is one setting for every machine: on box, which has its own {CODE}, New space will use this computer's folder instead."), true);
+    const warned = notified.length;
+    dialog.editVariable("CODE", cx);
+    dialog.variableName.set_value("APPS");
+    click(dialog.view(t), "variable-save", cx);
+    await settled();
+    expect("Renaming it says in a toast which connected machine lacks the new name, so New space there makes no space",
+      [json(SETTINGS).space_start, notified.slice(warned).map((toast) => toast.body)],
+      ["{APPS}/web", ["New space start folder is one setting for every machine and now names {APPS}. box has no {APPS}, so New space there makes no space until you add it there."]]);
   },
 
   async "path-variables-dialog"() {
