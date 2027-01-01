@@ -243,6 +243,16 @@ async function envFolder(text, dir) {
   return { home, file, folder: "f1" };
 }
 
+// The variables the stand-ins of `envFolder` print, dropped from the environment a case runs them in, so a value the
+//  developer's own shell sets cannot change what they print.
+const STUB_VARIABLES = ["CLAUDE_CONFIG_DIR", "KEY_A", "QWEN_HOME"];
+
+/** @param {Record<string, string>} extra */
+function stubEnv(extra) {
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !STUB_VARIABLES.includes(name)));
+  return { ...inherited, ...extra };
+}
+
 /** @type {Record<string, () => Promise<void>>} */
 const CASES = {
   async "open-folder"() {
@@ -3126,7 +3136,7 @@ const CASES = {
       // Herdr's `bash -ic '"$@"; exec "$0" -i' bash <argv>`, with a function of the agent's name from `~/.bashrc`, and a
       //  `claude` on the `PATH` for the shells that start it past any function.
       const script = 'claude() { echo "function ${CLAUDE_CONFIG_DIR-unset} ${KEY_A-unset} $*"; }; "$@"; echo "after ${KEY_A-unset}"';
-      const reply = spawnSync("bash", ["-c", script, "bash", ...argv], { encoding: "utf8", env: { ...process.env, PATH: `${home}/bin:${process.env.PATH}`, CLAUDE_CONFIG_DIR: "/herdr" } });
+      const reply = spawnSync("bash", ["-c", script, "bash", ...argv], { encoding: "utf8", env: stubEnv({ PATH: `${home}/bin:${process.env.PATH}`, CLAUDE_CONFIG_DIR: "/herdr" }) });
       return [argv, reply.stdout.trim()];
     };
     const read = `set -a && . '${file}' && set +a`;
@@ -3150,7 +3160,7 @@ const CASES = {
     envShell = "bash";
     await restore(null, { id: "a1", name: null, label: "s", folder, archived_at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "qwen", session: null, env: { QWEN_HOME: null } }] }, "resume");
     const qwen = /** @type {any} */ (actions.at(-1)?.[1]).argv;
-    const ran = spawnSync("bash", ["-c", '"$@"', "bash", ...qwen], { encoding: "utf8", env: { ...process.env, PATH: `${home}/bin:${process.env.PATH}` } });
+    const ran = spawnSync("bash", ["-c", '"$@"', "bash", ...qwen], { encoding: "utf8", env: stubEnv({ PATH: `${home}/bin:${process.env.PATH}` }) });
     expect("A tab with no chat to go back to starts a new one, on the file's account", ran.stdout.trim(), "qwen /file-acct");
     writeFileSync(file, 'KEY_A="from file"\n');
     expect("A new chat whose tab stored an account keeps it when the file sets none", await started("bash", { CLAUDE_CONFIG_DIR: "/acct c" }, "new"), [
@@ -3164,12 +3174,12 @@ const CASES = {
     const { restore } = await import(FOLDERS + "restore.js");
     await restore(null, { id: "a1", name: null, label: "s", folder, archived_at: 0, restore: null, color: null, pin: null, tabs: [{ name: null, cwd: "/", live: "/", agent: "claude", session: "chat-1", env: {} }] }, "resume");
     const argv = /** @type {any} */ (actions.at(-1)?.[1]).argv;
-    const reply = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", env: { ...process.env, PATH: `${home}/bin:${process.env.PATH}` } });
+    const reply = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", env: stubEnv({ PATH: `${home}/bin:${process.env.PATH}` }) });
     expect("A file whose path holds a quote is read through sh, even under bash", [argv[0], reply.stdout.trim()], ["sh", "binary unset quoted --resume chat-1"]);
     const { newSpaceIn } = await import(FOLDERS + "rules.js");
     await newSpaceIn(null, folder);
     const space = /** @type {any} */ (actions.at(-1)?.[1]).argv;
-    const shell = spawnSync("bash", ["-c", '"$@"', "bash", ...space], { encoding: "utf8", env: { ...process.env, SHELL: `${home}/bin/fake-shell` } });
+    const shell = spawnSync("bash", ["-c", '"$@"', "bash", ...space], { encoding: "utf8", env: stubEnv({ SHELL: `${home}/bin/fake-shell` }) });
     expect("A new space's file whose path holds a quote is read through sh, even under bash", [space[0], shell.stdout.trim()], ["sh", "fake shell quoted -i"]);
     rmSync(home, { recursive: true, force: true });
   },
@@ -3186,7 +3196,7 @@ const CASES = {
       // Herdr's wrapper, its `exec "$0" -i` standing for the shell the tab shows, here with no startup files, which
       //  would win over the file (see `shellArgv`).
       const script = '"$@"; exec "$0" -c \'echo "shell ${KEY_A-unset}"\'';
-      const reply = spawnSync("bash", ["-c", script, "bash", ...args.argv], { encoding: "utf8", env: { ...process.env, SHELL: `${home}/bin/fake-shell` } });
+      const reply = spawnSync("bash", ["-c", script, "bash", ...args.argv], { encoding: "utf8", env: stubEnv({ SHELL: `${home}/bin/fake-shell` }) });
       return [args.folder, args.argv, reply.stdout.trim()];
     };
     expect("A new space's first shell keeps the file's values, in bash after Herdr's exec and elsewhere in a shell under sh", [await opened("bash"), await opened("fish")], [
