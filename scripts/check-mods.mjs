@@ -551,7 +551,7 @@ const CASES = {
     host.agents = [{ address: "t1", space: "s1", status: "done", app: "claude-code" }, { address: "t2", space: "s1", status: "done", app: "claude-code" }];
     hooks.hc = (args) => ({ code: 0, stdout: `> done\n${"─".repeat(20)}\n⏵⏵ auto mode on${args[1] === "t1" ? " · 1 shell" : ""}\n`, stderr: "" });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { background: {}, workflows: {} });
+    Object.assign(list, { background: {}, workflows: {}, agentless: {}, ran: new Set() });
     const cx = gpui.context();
     list.readBackground(cx);
     await cx.settle();
@@ -614,6 +614,110 @@ const CASES = {
     for (const { fn } of every) fn(cx);
     await cx.settle();
     expect("Mod settings shows hand edits of both files, and keeps a field the person typed in", [every.map((timer) => timer.ms), dialog.numbers.finish_wait.value(), dialog.numbers.recovery_wait.value(), dialog.agents().map((/** @type {any} */ row) => row.id)], [[3000, 5000], "10", "45", ["handmade", "claude"]]);
+  },
+
+  async "settings-update"() {
+    const { STATE, announceInstalled, checkUpdate } = await import(FOLDERS + "update.js");
+    const { VERSION } = await import(FOLDERS + "version.js");
+    const { dialog, cx } = await settingsDialog();
+    expect("The version block shows only in the Updates section", Boolean(gpui.byId(dialog.view(t), "settings-version")), false);
+    dialog.section = "Updates";
+    sharedState.set("folders.update", { latest: VERSION, url: "https://example.com/release" });
+    announceInstalled();
+    const installed = [sharedState.get("folders.update"), Boolean(gpui.byId(dialog.view(t), "settings-update"))];
+    sharedState.set("folders.update", { latest: "99.0.0", url: "https://example.com/release" });
+    announceInstalled();
+    expect("A start drops a stored release no newer than the installed one, as after an update by hand, and keeps a newer one",
+      [installed, sharedState.get("folders.update")?.latest], [[null, false], "99.0.0"]);
+    sharedState.delete("folders.update");
+    /** @type {any} */
+    let reply = null;
+    let fetches = 0;
+    globalThis.fetch = async () => { fetches++; return /** @type {Response} */ (/** @type {unknown} */ (reply)); };
+    const statusEl = () => gpui.byId(dialog.view(t), "settings-version-status");
+    const status = () => gpui.text(statusEl());
+    const red = () => statusEl().props.text_color === t.ansi1;
+    const updateShown = () => Boolean(gpui.byId(dialog.view(t), "settings-update"));
+    /** @param {any} answer */
+    const checkWith = async (answer) => {
+      reply = answer;
+      click(dialog.view(t), "settings-check-now", cx);
+      await cx.settle();
+      return [status(), updateShown(), red()];
+    };
+    const release = (/** @type {string} */ tag) => ({ ok: true, status: 200, json: async () => ({ tag_name: tag, html_url: "https://example.com/release" }) });
+    const before = [status(), updateShown(), red()];
+    sharedState.set(STATE, { notified: 7 });
+    const newer = await checkWith(release("v99.0.0"));
+    const quiet = [notified.length, sharedState.get(STATE).notified];
+    click(dialog.view(t), "settings-update", cx);
+    const handed = [closed.at(-1), opened.at(-1)?.props];
+    const stillOut = await checkWith({ ok: false, status: 503 });
+    sharedState.delete("folders.update");
+    const failed = await checkWith({ ok: false, status: 503 });
+    const noTag = await checkWith({ ok: true, status: 200, json: async () => ({ tag_name: 5 }) });
+    const current = await checkWith(release("v0.0.1"));
+    expect("Updates in Mod settings checks at once and quietly, names what it found, and hands a newer release to the update dialog",
+      [before, newer, quiet, handed, stillOut, failed, noTag, current],
+      [["Not checked yet.", false, false], ["99.0.0 is out. Checked just now.", true, false], [0, 7], ["ov", { update: true }],
+        ["99.0.0 is out. The last check, just now, failed: GitHub did not answer (503).", true, true],
+        ["The last check, just now, failed: GitHub did not answer (503).", false, true],
+        ["The last check, just now, failed: GitHub named no release.", false, true], ["Up to date. Checked just now.", false, false]]);
+
+    sharedState.set("folders.update", { latest: "99.0.0", url: "https://example.com/release" });
+    fetches = 0;
+    /** @type {(value: any) => void} */
+    let answer = () => {};
+    globalThis.fetch = () => { fetches++; return new Promise((resolve) => { answer = resolve; }); };
+    const drawn = cx.notified;
+    click(dialog.view(t), "settings-check-now", cx);
+    const drawnAtOnce = cx.notified - drawn;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    click(dialog.view(t), "settings-check-now", cx);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const busy = [status(), updateShown(), gpui.byId(dialog.view(t), "settings-check-now").props.opacity, fetches];
+    const drawnBeforeEnd = cx.notified;
+    const startedAt = sharedState.get(STATE).running;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    answer(release("v0.0.1"));
+    await cx.settle();
+    expect("A check is stamped with the time it started, so the update_check interval does not slip by the request's length",
+      sharedState.get(STATE).checked, startedAt);
+    expect("While a check runs, Check now is dimmed and does nothing, and Update to waits; the block redraws as it starts and as it ends",
+      [...busy, drawnAtOnce, cx.notified - drawnBeforeEnd], ["Checking GitHub…", false, 0.5, 1, 1, 1]);
+
+    const lastReal = sharedState.get(STATE);
+    sharedState.set(STATE, { checked: Date.now() - 180 * 60000, failed: null });
+    globalThis.fetch = () => new Promise(() => {});
+    click(dialog.view(t), "settings-check-now", cx);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const cutShort = [sharedState.get(STATE).checked < Date.now() - 170 * 60000];
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() - 2 * 60000 });
+    cutShort.push(status());
+    cx.tasks.length = 0;
+    sharedState.set(STATE, lastReal);
+    expect("A check a reload cut short keeps the time and answer of the last check that ended", cutShort, [true, "Up to date. Checked 3 h ago."]);
+
+    fetches = 0;
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now(), notified: Date.now() });
+    const elsewhere = [status(), updateShown()];
+    click(dialog.view(t), "settings-check-now", cx);
+    await cx.settle();
+    await checkUpdate({ now: true });
+    const elsewhereFetches = fetches, toastsAgain = sharedState.get(STATE).notified === 0;
+    sharedState.set(STATE, { ...sharedState.get(STATE), running: Date.now() - 2 * 60000 });
+    expect("A check started elsewhere shows as running, and neither Check now nor another check starts beside it, though the command lets it toast again; a mark a reload left behind does not",
+      [elsewhere, elsewhereFetches, toastsAgain, status()], [["Checking GitHub…", false], 0, true, "Up to date. Checked just now."]);
+
+    sharedState.delete("folders.update");
+    const ago = (/** @type {number} */ minutes) => { sharedState.set(STATE, { checked: Date.now() - minutes * 60000, failed: null }); return status(); };
+    expect("The age of the last check reads in minutes, hours and days", [ago(5), ago(180), ago(1440), ago(3 * 1440)],
+      ["Up to date. Checked 5 min ago.", "Up to date. Checked 3 h ago.", "Up to date. Checked 1 day ago.", "Up to date. Checked 3 days ago."]);
+
+    globalThis.fetch = async () => /** @type {Response} */ (/** @type {unknown} */ ({ ok: true, status: 200 }));
+    click(dialog.view(t), "settings-check-now", cx);
+    const thrown = await cx.settle().then(() => "no throw", () => "threw");
+    expect("A check that throws still ends the Checking state", [thrown, status().startsWith("Checking")], ["threw", false]);
   },
 
   async "empty-files"() {
@@ -2026,7 +2130,7 @@ const CASES = {
     sharedState.set("agents.pins", ["t7"]);
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: { "fo-home": true, gone: true }, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: { "fo-home": true, gone: true }, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     const root = list.draw(gpui.context());
     const heads = [...gpui.walk(root)].map((el) => el.props?.id).filter((id) => /^(fo-|pinned$)/.test(id ?? ""));
     expect("Grouped by folder draws a section per folder in the Spaces list's order, then No folder, a folded section stays folded, and next and prev walk the agents as drawn",
@@ -2054,7 +2158,7 @@ const CASES = {
     sharedState.set("agents.pins", []);
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     const cx = gpui.context();
     const rowSides = sides((e) => gpui.byId(list.draw(cx), "ag-t1").handlers.on_window_mouse_move(e, cx), () => list.hovered, () => { list.hovered = "t1"; });
     expect("A hovered agent row lets go when the pointer moves outside it on any side", rowSides, outside.map(() => ["t1", null]));
@@ -2086,7 +2190,7 @@ const CASES = {
     host.terminals = [{ address: "t1", state: "live" }];
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, background: {}, workflows: {}, hot: null, hovered: null });
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
     host.layout = { id: "root", children: [{ id: "sidebar-lists", active: "inbox" }] };
     host.order = [];
     list.draw(gpui.context());
@@ -2096,12 +2200,146 @@ const CASES = {
     expect("The agents list sets the order next and prev walk only while it shows, since the inbox sets its own", [underInbox, host.order], [[], ["t1"]]);
   },
 
+  async "pin-drag"() {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    host.agents = ["t1", "t2", "t3", "t4"].map((address) => ({ address, space: "s1", space_name: address, status: "working", app: "claude-code" }));
+    const list = Object.create(Agents.prototype);
+    Object.assign(list, { listed: new Map(), hot: null, hovered: null, dragPin: null, overPin: null, background: {}, workflows: {}, agentless: {}, ran: new Set(), folded: {}, changed: {}, active: new Set(), confirmed: new Set() });
+    const cx = gpui.context();
+    /**
+     * @param {string} from
+     * @param {string} to
+     */
+    const drag = (from, to) => {
+      gpui.byId(list.draw(cx), `ag-${from}`).handlers["on_mouse_down:left"]({}, cx);
+      const target = gpui.byId(list.draw(cx), `ag-${to}`);
+      target.handlers.on_mouse_move({ pressed_button: "left" }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left" }, cx);
+      const view = list.draw(cx);
+      const lines = [...gpui.walk(view)].filter((el) => el.props?.bg === "theme.accent").map((el) => ("top" in el.props ? "top" : "bottom"));
+      const dimmed = gpui.byId(view, `ag-${from}`).props.opacity ?? 1;
+      gpui.byId(list.draw(cx), `ag-${to}`).handlers["on_mouse_up:left"]({}, cx);
+      return { lines, dimmed };
+    };
+    sharedState.set("agents.pins", ["t1", "t2", "t3"]);
+    const down = drag("t1", "t3");
+    const afterDown = sharedState.get("agents.pins");
+    const up = drag("t1", "t3");
+    expect("A pinned row dragged onto another lands after it going down and before it going up, dimmed, with a line on the side it goes", [down, afterDown, up, sharedState.get("agents.pins")], [
+      { lines: ["bottom"], dimmed: 0.5 }, ["t2", "t3", "t1"], { lines: ["top"], dimmed: 0.5 }, ["t2", "t1", "t3"],
+    ]);
+
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-list").handlers["on_mouse_up:left"]({}, cx);
+    expect("A release over the list but on no row ends the drag and moves nothing", [list.dragPin, sharedState.get("agents.pins")], [null, ["t2", "t1", "t3"]]);
+
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_down:left"]({}, cx);
+    const pressed = list.draw(cx);
+    const pressedLook = [[...gpui.walk(pressed)].filter((el) => el.props?.bg === "theme.accent").length, gpui.byId(pressed, "ag-t2").props.opacity ?? 1];
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_up:left"]({}, cx);
+    expect("A click on a pinned row draws no line, dims nothing and keeps the order", [pressedLook, sharedState.get("agents.pins")], [[0, 1], ["t2", "t1", "t3"]]);
+
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_down:left"]({}, cx);
+    sharedState.set("agents.pins", ["t1", "t3"]);
+    gpui.byId(list.draw(cx), "ag-t3").handlers["on_mouse_up:left"]({}, cx);
+    expect("An agent unpinned while it is dragged is not pinned again by the drop", sharedState.get("agents.pins"), ["t1", "t3"]);
+    sharedState.set("agents.pins", ["t2", "t1", "t3"]);
+
+    gpui.byId(list.draw(cx), "ag-t4").handlers["on_mouse_down:left"]?.({}, cx);
+    expect("An unpinned row starts no drag", list.dragPin, null);
+
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_mouse_move({ pressed_button: "left" }, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_hover(false, cx);
+    const left = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
+    list.endPinDrag();
+    expect("Leaving a pinned row for a header takes its line away", left, 0);
+
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({}, cx);
+    expect("A drag released outside the list ends on the next move without the button", [list.dragPin, list.overPin], [null, null]);
+
+    gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_hover(true, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_mouse_move({ pressed_button: "left" }, cx);
+    gpui.byId(list.draw(cx), "ag-t3").handlers.on_window_mouse_move({ pressed_button: "left", local_position: { x: 20, y: -80 }, bounds: { x: 0, y: 0, width: 200, height: 30 } }, cx);
+    const gone = [...gpui.walk(list.draw(cx))].filter((el) => el.props?.bg === "theme.accent").length;
+    list.endPinDrag();
+    expect("A pinned row the pointer left with no hover event takes its line away", [gone, list.overPin], [0, null]);
+
+    gpui.byId(list.draw(cx), "ag-t2").handlers["on_mouse_down:left"]({}, cx);
+    gpui.byId(list.draw(cx), "ag-list").handlers.on_mouse_down_out({}, cx);
+    expect("A press outside the list ends a drag whose release fell outside", [list.dragPin, sharedState.get("agents.pins")], [null, ["t2", "t1", "t3"]]);
+
+    actions.splice(0);
+    /** @param {number} y */
+    const pressAndRelease = (y) => {
+      gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({ position: { x: 20, y: 10 } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 20, y } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 20, y: 10 } }, cx);
+      gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_up:left"]({}, cx);
+      gpui.byId(list.draw(cx), "ag-t1").handlers.on_click({}, cx);
+      return actions.splice(0).length;
+    };
+    expect("A drag dropped back on its own row focuses nothing, while a click that barely moves focuses the agent", [pressAndRelease(70), pressAndRelease(13)], [0, 1]);
+    // An activation with no press, as from a screen reader, focuses even after a drag, released on its row or off it.
+    const activate = () => {
+      gpui.byId(list.draw(cx), "ag-t1").handlers.on_click({}, cx);
+      return actions.splice(0).length;
+    };
+    const releasedOff = () => {
+      gpui.byId(list.draw(cx), "ag-t1").handlers["on_mouse_down:left"]({ position: { x: 20, y: 10 } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ pressed_button: "left", position: { x: 20, y: 400 } }, cx);
+      gpui.byId(list.draw(cx), "ag-list").handlers.on_window_mouse_move({ position: { x: 20, y: 400 } }, cx);
+      return actions.splice(0).length;
+    };
+    expect("An activation with no press focuses the agent after a drag ends on its own row or off it", [pressAndRelease(70), activate(), releasedOff(), activate()], [0, 1, 0, 1]);
+
+    // A press goes from the element under the pointer out to the list, until a handler stops it.
+    /**
+     * @param {any} root
+     * @param {string} id
+     * @returns {any[]}
+     */
+    const pathTo = (root, id) => {
+      if (root?.props?.id === id) return [root];
+      for (const kid of root?.kids ?? []) {
+        const found = pathTo(kid, id);
+        if (found.length) return [...found, root];
+      }
+      return [];
+    };
+    /** @param {string} id */
+    const pressOn = (id) => {
+      let stopped = false;
+      const press = { ...cx, stop_propagation: () => { stopped = true; } };
+      for (const el of pathTo(list.draw(cx), id)) {
+        el.handlers["on_mouse_down:left"]?.({}, press);
+        if (stopped) break;
+      }
+    };
+    list.hovered = "t1";
+    pressOn("pin-t1");
+    expect("A press on a pinned row's Unpin button starts no drag", list.dragPin, null);
+    list.hovered = null;
+    host.terminals = [...host.agents, { address: "k1", parent: "t1", status: "working" }].map((k) => ({ ...k, state: "live" }));
+    for (const id of ["fold-t1", "agent-fold-t1"]) {
+      pressOn(id);
+      expect(`A press on ${id} starts no drag`, [pathTo(list.draw(cx), id).length > 0, list.dragPin], [true, null]);
+      list.endPinDrag();
+    }
+    host.terminals = [];
+
+    expect("A drop on an unpinned row changes no pin", [drag("t2", "t4"), sharedState.get("agents.pins"), list.dragPin], [{ lines: [], dimmed: 0.5 }, ["t2", "t1", "t3"], null]);
+  },
+
   async "busy-claude-only"() {
     const { default: Agents } = await import("../mods/agent-list/main.js");
     host.agents = [{ address: "t1", space: "s1", status: "idle", app: "opencode" }];
     hooks.hc = () => ({ code: 0, stdout: "> 1 thought\n", stderr: "" });
     const list = Object.create(Agents.prototype);
-    Object.assign(list, { background: {}, workflows: {} });
+    Object.assign(list, { background: {}, workflows: {}, agentless: {}, ran: new Set() });
     const cx = gpui.context();
     list.readBackground(cx);
     await cx.settle();
@@ -2832,6 +3070,410 @@ const CASES = {
     expect("The agent's own CLAUDE_CONFIG_DIR is read, not a line inside another value", [found?.session, found?.env], ["chat-1", { CLAUDE_CONFIG_DIR: `${home}/acct` }]);
   },
 
+  async "waiting-follows-agent"() {
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    /** @param {string} address @param {string} [app] */
+    const agent = (address, app = "claude-code") => ({ address, space: "s1", space_name: "s1", status: "idle", app, tab: `c-${address}`, seq: 1 });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    sharedState.set("agents.sort", "priority");
+    sharedState.set("agents.pins", []);
+    const list = Object.create(Agents.prototype);
+    Object.assign(list, { listed: new Map(), folded: {}, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
+    const cx = gpui.context();
+    const marked = () => Object.keys(sharedState.get("agents.waiting") ?? {}).sort();
+    /** Draws the list after `ms` more, its terminal t1 running `app` (null: back to its shell). @param {number} ms @param {string | null} app */
+    const after = (ms, app) => {
+      shift += ms;
+      host.agents = [...(app ? [agent("t1", app)] : []), agent("t2")];
+      host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "live" }];
+      list.draw(cx);
+    };
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    after(0, "claude-code");
+    after(1000, null);
+    expect("An agent marked Waiting that just quit to its shell keeps its mark for a moment", marked(), ["t1", "t2"]);
+    after(1000, "codex");
+    after(5000, "codex");
+    expect("An agent back in its terminal within the moment keeps the mark, whichever agent it is", marked(), ["t1", "t2"]);
+
+    after(0, null);
+    shift += 2000;
+    list.draw(cx);
+    expect("A terminal left without an agent for the moment loses its mark, the other agent's mark stays", marked(), ["t2"]);
+    after(1000, "opencode");
+    expect("The next agent started in that terminal is not waiting", marked(), ["t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    after(0, null);
+    after(3000, "claude-code");
+    expect("An agent started after the moment, with nothing drawn in between, finds the mark gone", marked(), ["t2"]);
+    sharedState.set("agents.waiting", {});
+    shift = 0;
+  },
+
+  async "waiting-quit-unseen"() {
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    /** @param {string} address */
+    const agent = (address) => ({ address, space: "s1", space_name: "s1", status: "idle", app: "claude-code", tab: `c-${address}`, seq: 1 });
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    sharedState.set("agents.sort", "priority");
+    sharedState.set("agents.pins", []);
+    const marked = () => Object.keys(sharedState.get("agents.waiting") ?? {}).sort();
+    /** A fresh list, as after a start of Herdr, and its every-second check. */
+    const start = () => {
+      const cx = gpui.context();
+      /** @type {((cx: any) => void)[]} */
+      const every = [];
+      cx.timer.every = (/** @type {number} */ _ms, /** @type {(cx: any) => void} */ fn) => { every.push(fn); return { cancel() {} }; };
+      const list = new Agents();
+      list.init(null, cx);
+      const check = every.find((fn) => String(fn).includes("prune"));
+      return { list, cx, check: () => check?.(cx) };
+    };
+    /** Sets terminal t1 to run an agent or not (`program`: Herdr knows it runs one, though it reports no status yet). @param {"listed" | "program" | null} t1 */
+    const set = (t1) => {
+      host.agents = [...(t1 === "listed" ? [agent("t1")] : []), agent("t2")];
+      host.terminals = [{ address: "t1", state: "live", ...(t1 === "program" ? { program: { agent: true } } : {}) }, { address: "t2", state: "live" }];
+    };
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    let { check } = start();
+    set("listed");
+    check();
+    set(null);
+    for (let n = 0; n < 3; n++) { shift += 1000; check(); }
+    expect("An agent that quit while the list was not drawn loses its mark, the other agent's mark stays", marked(), ["t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    ({ check } = start());
+    set("listed");
+    check();
+    set(null);
+    for (let n = 0; n < 6; n++) { shift += 500; check(); }
+    expect("A mark goes once its grace ends, however often the list looks in between", marked(), ["t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    ({ check } = start());
+    set("listed");
+    check();
+    set("program");
+    for (let n = 0; n < 4; n++) { shift += 1000; check(); }
+    expect("A terminal Herdr knows runs an agent keeps its mark before the agent reports a status", marked(), ["t1", "t2"]);
+
+    sharedState.set("agents.waiting", { t1: 1, t2: 1 });
+    ({ check } = start());
+    set(null);
+    for (let n = 0; n < 5; n++) { shift += 1000; check(); }
+    set("listed");
+    shift += 1000;
+    check();
+    expect("After a restart a chat brought back into its terminal's bare shell some seconds later keeps its mark", marked(), ["t1", "t2"]);
+    sharedState.set("agents.waiting", {});
+    shift = 0;
+  },
+
+  async "agent-waiting"() {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    const agent = (/** @type {string} */ address, /** @type {string} */ status, /** @type {number} */ seq) => ({ address, space: "s1", space_name: "api", status, app: "claude-code", seq });
+    host.agents = [agent("t1", "blocked", 1), agent("t2", "idle", 2)];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    const cx = gpui.context();
+    /** @type {((cx: any) => void)[]} */
+    const every = [];
+    cx.timer.every = (/** @type {number} */ _ms, /** @type {(cx: any) => void} */ fn) => { every.push(fn); return { cancel() {} }; };
+    const list = new Agents();
+    list.init(null, cx);
+    /** @param {any} root */
+    const groups = (root) => ["pinned", "sec-4", "sec-1", "waiting"].filter((id) => gpui.byId(root, id));
+    const row = gpui.byId(list.draw(cx), "ag-t1");
+    row.handlers.on_hover(true, cx);
+    row.handlers["on_mouse_down:right"]({}, cx);
+    host.props = { .../** @type {any} */ (opened[0]).props, overlay: "m" };
+    const menu = new Agents();
+    menu.init(null, cx);
+    click(menu.draw(cx), "agent-waiting", cx);
+    host.props = {};
+    const marked = list.draw(cx);
+    expect("Waiting for a reply moves the agent out of Needs you into a Waiting group, folded at first", [closed, Object.keys(sharedState.get("agents.waiting") ?? {}), groups(marked), Boolean(gpui.byId(marked, "ag-t1"))], [["m"], ["t1"], ["sec-1", "waiting"], false]);
+    click(marked, "waiting", cx);
+    const unfolded = list.draw(cx);
+    expect("The marked row shows its time, not the pin button its hover left behind", [Boolean(gpui.byId(unfolded, "when-t1")), Boolean(gpui.byId(unfolded, "pin-t1"))], [true, false]);
+    click(unfolded, "waiting", cx);
+
+    host.agents = [agent("t1", "working", 1), agent("t2", "idle", 2)];
+    const answered = groups(list.draw(cx));
+    expect("The mark goes once the agent works again", [Object.keys(sharedState.get("agents.waiting") ?? {}), answered], [[], ["sec-1"]]);
+
+    sharedState.set("agents.waiting", { t2: 1 });
+    host.agents = [agent("t1", "working", 1), agent("t2", "working", 2)];
+    for (const run of every) run(cx);
+    expect("An agent answered while the list is not drawn loses its mark too", sharedState.get("agents.waiting"), {});
+
+    /** @param {Record<string, any>[]} terminals */
+    const headerBlocked = (terminals) => {
+      host.terminals = terminals;
+      const header = gpui.byId(list.draw(cx), "waiting");
+      return [...gpui.walk(header)].some((element) => element.props?.text_color === "theme.blocked");
+    };
+    host.agents = [agent("t1", "blocked", 1), agent("t2", "idle", 2)];
+    sharedState.set("agents.waiting", { t1: 1 });
+    const live = [{ address: "t1", state: "live" }, { address: "t2", state: "live" }];
+    expect("The folded Waiting header marks a sub-agent that needs you, never the agent's own question", [headerBlocked(live), headerBlocked([...live, { address: "t3", parent: "t1", state: "live", status: "blocked" }])], [false, true]);
+
+    sharedState.set("agents.waiting", { t2: 1 });
+    host.terminals = [{ address: "t1", state: "live" }, { address: "t2", state: "exited" }];
+    list.draw(cx);
+    expect("An ended agent loses its mark", sharedState.get("agents.waiting"), {});
+
+    host.agents = [agent("t1", "idle", 1), agent("t2", "idle", 2)];
+    host.terminals = live;
+    sharedState.set("agents.pins", ["t1"]);
+    sharedState.set("agents.waiting", { t1: Date.now() - 2 * 3600000, "box/t9": 1 });
+    click(list.draw(cx), "waiting", cx);
+    list.draw(cx);
+    const parked = list.draw(cx);
+    expect("A marked agent leaves Pinned, comes last in the agent order and counts from the mark; its opened group stays open, and a machine not heard from keeps its marks", [groups(parked), host.order, gpui.text(gpui.byId(parked, "when-t1")), Object.keys(sharedState.get("agents.waiting") ?? {})], [["sec-1", "waiting"], ["t2", "t1"], "2h", ["t1", "box/t9"]]);
+
+    sharedState.set("agents.sort", "grouped");
+    sharedState.set("agents.pins", []);
+    const bySpace = list.draw(cx);
+    sharedState.set("agents.pins", ["t1"]);
+    host.props = { agentMenu: "t1", overlay: "m" };
+    const menuOf = new Agents();
+    menuOf.init(null, cx);
+    const ticked = [...gpui.walk(menuOf.draw(cx))].some((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
+    host.props = {};
+    sharedState.set("agents.sort", "priority");
+    expect("Grouped by space, the open Waiting group shows its count and the row its space; the menu ticks Waiting for a reply", [gpui.text(gpui.byId(bySpace, "waiting")), gpui.text(gpui.byId(bySpace, "ag-t1")), ticked], ["Waiting | 1", "t1 | api | 2h", true]);
+
+    /** @param {string} id */
+    const pick = (id) => {
+      host.props = { agentMenu: "t1", overlay: "m" };
+      const popup = new Agents();
+      popup.init(null, cx);
+      click(popup.draw(cx), id, cx);
+      host.props = {};
+      return [sharedState.get("agents.pins"), Object.keys(sharedState.get("agents.waiting") ?? {})];
+    };
+    expect("The menu unpins, pins and clears the mark", [pick("agent-pin"), pick("agent-pin"), pick("agent-waiting")], [[[], ["t1", "box/t9"]], [["t1"], ["t1", "box/t9"]], [["t1"], ["box/t9"]]]);
+
+    host.agents = [agent("t1", "idle", 1), agent("k", "blocked", 3)];
+    host.terminals = [{ address: "t1", state: "live" }, { address: "k", parent: "t1", state: "live", status: "blocked" }];
+    sharedState.set("agents.pins", ["k"]);
+    sharedState.set("agents.waiting", { k: 1 });
+    const pinnedAndMarked = groups(list.draw(cx));
+    sharedState.set("agents.pins", []);
+    expect("A marked sub-agent keeps its row in Waiting once unpinned", [pinnedAndMarked, groups(list.draw(cx))], [["sec-4", "waiting"], ["sec-4", "waiting"]]);
+    /** @param {[string, string, number][]} states */
+    const seen = (states) => list.track(states.map(([address, status, since], i) => ({ ...agent(address, status, 10 + i), since })), Date.now());
+    sharedState.set("agents.waiting", {});
+    seen([["w1", "blocked", 100], ["w2", "blocked", 100], ["w3", "idle", 100], ["w4", "working", 100], ["w5", "idle", 100]]);
+    sharedState.set("agents.waiting", { w1: 1, w2: 1, w3: 1, w4: 1, w5: 1 });
+    seen([["w1", "blocked", 300], ["w2", "idle", 300], ["w3", "done", 300], ["w4", "done", 300], ["w5", "idle", 100]]);
+    expect("Unseen work clears a mark (a new question, a new finish); a dismissed question, a turn already running and no change keep it", Object.keys(sharedState.get("agents.waiting") ?? {}), ["w2", "w4", "w5"]);
+
+    sharedState.set("agents.waiting", {});
+    host.agents = [{ ...agent("t1", "blocked", 1), since: 100 }];
+    host.terminals = [{ address: "t1", state: "live" }];
+    list.changed = { t1: { s: "blocked", at: Date.now() - 5 * 3600000 } };
+    expect("An entry stored before `since` was kept keeps its time on the row", gpui.text(gpui.byId(list.draw(cx), "when-t1")), "5h");
+  },
+
+  async "agent-waiting-folder"() {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    const agent = (/** @type {string} */ address, /** @type {string} */ space) => ({ address, space, space_name: `${space}-name`, status: "idle", app: "claude-code", tab: `c-${address}`, seq: 1 });
+    host.agents = [agent("t1", "s1"), agent("t2", "s1"), agent("t3", "s2")];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    host.layout = {};
+    sharedState.set("space.folders", { order: ["work", "home"], of: { s1: "work", s2: "home" } });
+    sharedState.set("agents.sort", "folder");
+    sharedState.set("agents.pins", []);
+    sharedState.set("agents.waiting", { t2: Date.now() - 2 * 3600000 });
+    const list = Object.create(Agents.prototype);
+    // Waiting opened by hand, home folded: both keys must outlive `prune`.
+    Object.assign(list, { listed: new Map(), folded: { waiting: false, "fo-home": true, gone: true }, changed: {}, active: new Set(), confirmed: new Set(), background: {}, workflows: {}, agentless: {}, ran: new Set(), hot: null, hovered: null });
+    const root = list.draw(gpui.context());
+    // Each row under the group header drawn above it.
+    /** @type {Record<string, string[]>} */
+    const under = {};
+    let head = "";
+    for (const element of gpui.walk(root)) {
+      const id = element.props?.id ?? "";
+      if (/^(fo-|waiting$|pinned$)/.test(id)) under[(head = id)] = [];
+      else if (/^ag-/.test(id) && head) under[head].push(id.slice(3));
+    }
+    expect("Grouped by folder, a waiting agent leaves its folder's group for Waiting at the bottom, comes last in the agent order, and the fold keys of both stay",
+      [under, host.order, list.folded], [{ "fo-work": ["t1"], "fo-home": [], waiting: ["t2"] }, ["t1", "t3", "t2"], { waiting: false, "fo-home": true }]);
+    expect("Grouped by folder, a waiting row names its space and counts from the mark", [gpui.text(gpui.byId(root, "ag-t2")).includes("s1-name"), gpui.text(gpui.byId(root, "when-t2"))], [true, "2h"]);
+  },
+
+  async "agent-recent"() {
+    const noon = new Date(2026, 5, 15, 12).getTime();
+    Date.now = () => noon;
+    const minute = 60000;
+    /** @type {Record<string, string>} */
+    const stored = {
+      changed: JSON.stringify({ t2: { s: "idle", at: noon - 10 * minute }, t3: { s: "blocked", at: noon - 2 * 1440 * minute }, t4: { s: "idle", at: noon - 2 * 1440 * minute }, t5: { s: "idle", at: noon - 120 * minute } }),
+      folded: JSON.stringify({ "rec-older": false }),
+    };
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (/** @type {string} */ key) => stored[key] ?? null, setItem: (/** @type {string} */ key, /** @type {string} */ value) => { stored[key] = value; } } });
+    const { default: Agents } = await import("../mods/agent-list/main.js");
+    const agent = (/** @type {string} */ address, /** @type {string} */ status, /** @type {number} */ seq) => ({ address, space: `s${seq}`, space_name: `api${seq}`, status, app: "claude-code", seq });
+    host.agents = [agent("t4", "idle", 1), agent("t1", "working", 2), agent("t2", "idle", 3), agent("t3", "blocked", 4), agent("t5", "idle", 5)];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    sharedState.set("agents.busy", ["t3"]);
+    const cx = gpui.context();
+    // The 1s checks that run while the list is not drawn.
+    /** @type {(() => void)[]} */
+    const everySecond = [];
+    cx.timer.every = (/** @type {number} */ ms, /** @type {() => void} */ fn) => {
+      if (ms === 1000) everySecond.push(fn);
+      return { cancel() {} };
+    };
+    host.props = { sortMenu: true, overlay: "s" };
+    const menu = new Agents();
+    menu.init(null, cx);
+    const sortMenu = menu.draw(cx);
+    const icon = [...gpui.walk(gpui.byId(sortMenu, "sort-recent"))].find((element) => element.kind === "svg")?.props.icon;
+    click(sortMenu, "sort-recent", cx);
+    host.props = {};
+    expect("The sort menu offers Recent activity with its own icon, and picks it", [sharedState.get("agents.sort"), closed, icon], ["recent", ["s"], "mods/agent-list/history.svg"]);
+
+    // With no fold stored, Earlier starts folded.
+    const { folded } = stored;
+    delete stored.folded;
+    const fresh = new Agents();
+    fresh.init(null, gpui.context());
+    const freshIds = [...gpui.walk(fresh.draw(cx))].map((element) => element.props?.id);
+    stored.folded = folded;
+    expect("Earlier starts folded", [freshIds.includes("rec-older"), freshIds.includes("ag-t4")], [true, false]);
+
+    const list = new Agents();
+    list.init(null, cx);
+    const root = list.draw(cx);
+    const ids = [...gpui.walk(root)].map((element) => element.props?.id).filter((id) => /^(rec-|ag-t)/.test(id ?? ""));
+    expect("Recent activity puts working and busy agents first, newest first, then by last change, in Active now, Last hour, Today and Earlier, whose opened fold is kept", [ids, JSON.parse(stored.folded)], [["rec-now", "ag-t3", "ag-t1", "rec-hour", "ag-t2", "rec-today", "ag-t5", "rec-older", "ag-t4"], { "rec-older": false }]);
+    expect("Its rows name their space and its section heads their count", [gpui.text(gpui.byId(root, "ag-t2")).includes("api3"), gpui.text(gpui.byId(root, "rec-now"))], [true, "Active now | 2"]);
+    click(root, "ag-sort", cx);
+    const buttonIcon = [...gpui.walk(gpui.byId(root, "ag-sort"))].find((element) => element.kind === "svg")?.props.icon;
+    const nowColor = gpui.byId(root, "rec-now").kids[0].props.text_color;
+    expect("The sort button shows Recent activity's icon and opens a menu tall enough for four sorts and the Priority inside groups switch; Active now is in the working color", [buttonIcon, /** @type {any} */ (opened.at(-1)).height, nowColor], ["mods/agent-list/history.svg", 175, "theme.working"]);
+
+    // The section an agent's row is drawn under, and the section heads in order.
+    const sectionOf = (/** @type {any} */ view, /** @type {string} */ address) => {
+      let section = null;
+      for (const element of gpui.walk(view)) {
+        const id = element.props?.id ?? "";
+        if (id.startsWith("rec-")) section = id;
+        if (id === `ag-${address}`) return section;
+      }
+      return null;
+    };
+    const heads = (/** @type {any} */ view) => [...gpui.walk(view)].map((element) => element.props?.id ?? "").filter((id) => id.startsWith("rec-"));
+    sharedState.set("agents.busy", []);
+    const ended = list.draw(cx);
+    // t3's `since` moves with no change of state, which rewrites its stored entry.
+    host.agents = [agent("t4", "working", 1), { ...agent("t3", "blocked", 2), since: 7 }, agent("t2", "done", 3), agent("t1", "working", 4), agent("t5", "idle", 5)];
+    host.terminals = [...host.agents.map(({ address }) => ({ address, state: "live" })), { address: "t6", parent: "t4", state: "live", status: "blocked" }, { address: "t7", parent: "t2", state: "live", status: "working" }];
+    const kids = list.draw(cx);
+    expect("An agent whose shell just ended moves to Last hour, not by its older stop, and stays there when its entry is rewritten; a working agent whose sub-agent asks, and a finished one whose sub-agent works, stay in Active now; no section is drawn twice", [sectionOf(ended, "t3"), sectionOf(kids, "t3"), sectionOf(kids, "t4"), sectionOf(kids, "t2"), heads(kids)], ["rec-hour", "rec-hour", "rec-now", "rec-now", ["rec-now", "rec-hour", "rec-today"]]);
+    expect("Past Active now, a row shows the time since it was last active, not since its older stop", gpui.text(gpui.byId(ended, "ag-t3")).includes("<1m"), true);
+
+    sharedState.set("agents.sort", "priority");
+    expect("By priority, the same row still shows the time in its state", gpui.text(gpui.byId(list.draw(cx), "when-t3")), "2d");
+    sharedState.set("agents.sort", "recent");
+    list.changed.t5 = { s: "idle", at: noon + 5000 };
+    expect("A change stamped ahead of this clock (another machine's) splits no section", heads(list.draw(cx)), ["rec-now", "rec-hour"]);
+
+    // Two agents finish 10 minutes apart while the list is not drawn (the inbox shows) and a third keeps working; it is drawn again 2 hours later.
+    host.agents = [agent("t4", "working", 1), agent("t1", "working", 4), agent("t5", "working", 5)];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    list.draw(cx);
+    const offScreen = (/** @type {number} */ at, /** @type {string} */ address) => {
+      Date.now = () => at;
+      host.agents = host.agents.map((a) => (a.address === address ? { ...a, status: "idle" } : a));
+      for (const fn of everySecond) fn();
+    };
+    offScreen(noon + 10 * minute, "t1");
+    offScreen(noon + 20 * minute, "t4");
+    Date.now = () => noon + 120 * minute;
+    const back = list.draw(cx);
+    const order = [...gpui.walk(back)].map((element) => element.props?.id ?? "").filter((id) => /^(rec-|ag-t)/.test(id));
+    expect("Agents that finished while the list was not drawn keep when they finished, latest first; one in Active now shows the time in its state", [order, gpui.text(gpui.byId(back, "ag-t1")).includes("1h"), gpui.text(gpui.byId(back, "ag-t5")).includes("2h")], [["rec-now", "ag-t5", "rec-today", "ag-t4", "ag-t1"], true, true]);
+
+    // t1's shell ends while the list is not drawn, then Herdr restarts; t4's state changed after its stamp.
+    host.agents = [agent("t4", "idle", 1), agent("t1", "idle", 4)];
+    host.terminals = host.agents.map(({ address }) => ({ address, state: "live" }));
+    sharedState.set("agents.busy", ["t1"]);
+    Date.now = () => noon + 130 * minute;
+    for (const fn of everySecond) fn();
+    sharedState.set("agents.busy", []);
+    Date.now = () => noon + 140 * minute;
+    for (const fn of everySecond) fn();
+    const restarted = new Agents();
+    restarted.init(null, gpui.context());
+    restarted.changed.t4.at = noon + 145 * minute;
+    Date.now = () => noon + 150 * minute;
+    const afterRestart = [...gpui.walk(restarted.draw(cx))].map((element) => element.props?.id ?? "").filter((id) => /^(rec-|ag-t)/.test(id));
+    expect("When an activity ended is kept across a restart, and a later change of state wins over it", afterRestart, ["rec-hour", "ag-t4", "ag-t1"]);
+
+    // t1's shell ends while Herdr is closed: the stored busy list still names it until the first read of the footers.
+    stored.changed = JSON.stringify({ t1: { s: "idle", at: noon - 2 * 1440 * minute } });
+    sharedState.set("agents.busy", ["t1"]);
+    hooks.hc = () => ({ code: 0, stdout: "", stderr: "" });
+    host.agents = [agent("t1", "idle", 4)];
+    host.terminals = [{ address: "t1", state: "live" }];
+    const reopened = new Agents();
+    reopened.init(null, gpui.context());
+    reopened.draw(cx);
+    const readFooters = async () => {
+      /** @type {Promise<void>[]} */
+      const reads = [];
+      reopened.readBackground(/** @type {any} */ ({ spawn: (/** @type {any} */ job) => reads.push(job(cx)) }));
+      await Promise.all(reads);
+    };
+    await readFooters();
+    const afterReopen = heads(reopened.draw(cx));
+    // Then a shell starts and ends after the start: that end is still dated.
+    hooks.hc = () => ({ code: 0, stdout: `> done\n${"─".repeat(20)}\n⏵⏵ auto mode on · 1 shell\n`, stderr: "" });
+    await readFooters();
+    reopened.draw(cx);
+    hooks.hc = () => ({ code: 0, stdout: "", stderr: "" });
+    await readFooters();
+    expect("A shell that ended while Herdr was closed is not dated as ending now; one that ends after the start is", [afterReopen, heads(reopened.draw(cx))], [["rec-older"], ["rec-hour"]]);
+
+    // Herdr starts with t1 still named busy and its sub-agent t8 working; t8 finishes before the first read of the footers.
+    stored.changed = JSON.stringify({ t1: { s: "idle", at: noon - 2 * 1440 * minute } });
+    sharedState.set("agents.busy", ["t1"]);
+    host.terminals = [{ address: "t1", state: "live" }, { address: "t8", parent: "t1", state: "live", status: "working" }];
+    const started = new Agents();
+    started.init(null, gpui.context());
+    started.draw(cx);
+    host.terminals = [{ address: "t1", state: "live" }, { address: "t8", parent: "t1", state: "live", status: "done" }];
+    /** @type {Promise<void>[]} */
+    const firstRead = [];
+    started.readBackground(/** @type {any} */ ({ spawn: (/** @type {any} */ job) => firstRead.push(job(cx)) }));
+    await Promise.all(firstRead);
+    expect("Work seen after the start that ends before the first read of the footers is dated", heads(started.draw(cx)), ["rec-hour"]);
+
+    // t1 was last seen asking two days ago; it has since worked and asks again, with a later `since`.
+    stored.changed = JSON.stringify({ t1: { s: "blocked", since: 5, at: noon - 2 * 1440 * minute } });
+    sharedState.set("agents.busy", []);
+    host.agents = [{ ...agent("t1", "blocked", 4), since: 9 }];
+    host.terminals = [{ address: "t1", state: "live" }];
+    const askedAgain = new Agents();
+    askedAgain.init(null, gpui.context());
+    expect("An agent that worked unseen and asks again is dated by its new question, not its old one", heads(askedAgain.draw(cx)), ["rec-hour"]);
+    stored.changed = JSON.stringify({ t1: { s: "idle", since: 5, at: noon - 2 * 1440 * minute } });
+    host.agents = [{ ...agent("t1", "done", 4), since: 9 }];
+    const finishedAgain = new Agents();
+    finishedAgain.init(null, gpui.context());
+    expect("An agent that worked unseen and finished again is dated by its new finish", heads(finishedAgain.draw(cx)), ["rec-hour"]);
+  },
+
   async "sort-inner"() {
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => null, setItem: () => {} } });
     const { default: Agents } = await import("../mods/agent-list/main.js");
@@ -2847,7 +3489,7 @@ const CASES = {
     const list = Object.create(Agents.prototype);
     // a4 changed state after a1, so it comes first among the idle ones.
     const changed = Object.fromEntries(host.agents.map((a) => [a.address, { s: a.status, at: a.address === "a4" ? 2000 : 1000 }]));
-    Object.assign(list, { listed: new Map(), hot: null, hovered: null, background: {}, workflows: {}, folded: {}, changed });
+    Object.assign(list, { listed: new Map(), hot: null, hovered: null, background: {}, workflows: {}, agentless: {}, ran: new Set(), folded: {}, changed, active: new Set(), confirmed: new Set() });
     const order = () => [...gpui.walk(list.draw(gpui.context()))].map((el) => el.props?.id ?? "").filter((id) => /^(ag-[ab][0-9]$|sp-|fo-)/.test(id)).map((id) => id.replace(/^ag-/, "")).join(" ");
     sharedState.set("agents.sort", "grouped");
     const off = order();
@@ -2878,6 +3520,9 @@ const CASES = {
     sharedState.set("agents.sort.inner", "priority");
     const mark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
     expect("Under Priority the check mark is dim too", mark?.props.text_color, "theme.dim");
+    sharedState.set("agents.sort", "recent");
+    const recentMark = [...gpui.walk(row())].find((el) => el.props?.icon === "mods/workspace-chrome/check.svg");
+    expect("Under Recent activity the switch is dim and does nothing too, since it has no groups to order inside", [row().props.text_color, Boolean(row().handlers.on_click), row().props.accessibility_label, recentMark?.props.text_color], ["theme.dim", false, "Priority inside groups: on, unavailable while sorting by Recent activity", "theme.dim"]);
   },
 };
 
