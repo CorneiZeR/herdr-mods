@@ -1849,6 +1849,22 @@ const CASES = {
     const { checkUpdate } = await import(FOLDERS + "update.js");
     await checkUpdate({ start: true });
     expect("A release that failed to install is not tried again at the next start", installed, [`${major}.98.0`]);
+
+    const { install } = await import(FOLDERS + "update.js");
+    offered = `${major}.97.0`;
+    await install(offered);
+    await checkUpdate({ start: true });
+    expect("A release that failed to install from the update dialog is not tried again at the next start", installed, [`${major}.98.0`, `${major}.97.0`]);
+
+    offered = `${major}.96.0`;
+    const answer = globalThis.fetch;
+    globalThis.fetch = /** @type {any} */ (async () => {
+      files.set(SETTINGS, JSON.stringify({ version: 2, update_install: "click" }));
+      return answer("");
+    });
+    await checkUpdate({ start: true });
+    globalThis.fetch = answer;
+    expect("Update install turned to On a click while the check on load waits for GitHub installs nothing", installed, [`${major}.98.0`, `${major}.97.0`]);
   },
 
   async "update-installing"() {

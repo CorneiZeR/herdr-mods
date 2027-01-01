@@ -3,7 +3,7 @@
 //  found when the mod starts installs without a click.
 
 import { checking, exec, notify, setShared, shared } from "herdr";
-import { record, setting } from "./handoff.js";
+import { readSettings, record, setting } from "./handoff.js";
 import { VERSION } from "./version.js";
 
 export const REPO = "https://github.com/Danipulok/herdr-kai";
@@ -57,7 +57,11 @@ export async function checkUpdate({ now = false, toast = true, start = false } =
   }
   // The install starts once the check is stamped: a finished one reloads this mod, and a reload leaves this copy's
   //  pending work unsettled for good (see `STUCK` in store.js), so a mark held across it would never clear.
-  if (release) await autoInstall(release);
+  if (!release) return;
+
+  // Update check or Update install may have changed while GitHub answered.
+  await readSettings();
+  if (Number(setting("update_check")) !== 0 && setting("update_install") === "start") await autoInstall(release);
 }
 
 // A check still running, wherever it started; a mark older than a minute is one a reload of the mod cut short.
@@ -126,7 +130,7 @@ export async function install(latest) {
   const result = await exec("sh", ["-c", INSTALL, "sh", latest]).catch((error) => ({ code: -1, stdout: "", stderr: String(error) }));
   if (result.code === 0) return null;
 
-  remember({ installing: null });
+  remember({ installing: null, failedInstall: latest });
   record({ kind: "update-install", latest, code: result.code, stderr: result.stderr });
   return `${result.stdout}${result.stderr}`.trim().split("\n").slice(-6).join("\n") || `the install exited with ${result.code}`;
 }
@@ -139,7 +143,7 @@ async function autoInstall(latest) {
   const failure = await install(latest);
   if (!failure) return;
 
-  remember({ failedInstall: latest, notified: Date.now() });
+  remember({ notified: Date.now() });
   notify({ title: `herdr-kai ${latest} did not install`, body: failure, level: "error", action: { name: "folders.update" } });
 }
 
