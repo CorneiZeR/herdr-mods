@@ -57,11 +57,7 @@ export async function checkUpdate({ now = false, toast = true, start = false } =
   }
   // The install starts once the check is stamped: a finished one reloads this mod, and a reload leaves this copy's
   //  pending work unsettled for good (see `STUCK` in store.js), so a mark held across it would never clear.
-  if (!release) return;
-
-  // Update check or Update install may have changed while GitHub answered.
-  await readSettings();
-  if (Number(setting("update_check")) !== 0 && setting("update_install") === "start") await autoInstall(release);
+  if (release) await autoInstall(release);
 }
 
 // A check still running, wherever it started; a mark older than a minute is one a reload of the mod cut short.
@@ -95,6 +91,13 @@ async function ask(toast, auto) {
   }
 
   setShared(UPDATE, { latest, url: release.html_url ?? REPO });
+
+  // Update check or Update install may have changed while GitHub answered.
+  if (auto) {
+    await readSettings();
+    auto = Number(setting("update_check")) !== 0 && setting("update_install") === "start";
+  }
+
   // A new major release may drop something people rely on, so it waits for a click. So does one still marked
   //  `installing`: its install runs in another copy of this mod, was cut short, or ended without bringing it, and
   //  starting it again would race the first or reload forever. An install of an older release under way holds it back too.

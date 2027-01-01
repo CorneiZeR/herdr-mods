@@ -1851,6 +1851,7 @@ const CASES = {
     expect("A release that failed to install is not tried again at the next start", installed, [`${major}.98.0`]);
 
     const { install } = await import(FOLDERS + "update.js");
+    const { readSettings } = await import(FOLDERS + "handoff.js");
     offered = `${major}.97.0`;
     await install(offered);
     await checkUpdate({ start: true });
@@ -1858,13 +1859,25 @@ const CASES = {
 
     offered = `${major}.96.0`;
     const answer = globalThis.fetch;
-    globalThis.fetch = /** @type {any} */ (async () => {
-      files.set(SETTINGS, JSON.stringify({ version: 2, update_install: "click" }));
-      return answer("");
-    });
-    await checkUpdate({ start: true });
-    globalThis.fetch = answer;
-    expect("Update install turned to On a click while the check on load waits for GitHub installs nothing", installed, [`${major}.98.0`, `${major}.97.0`]);
+    /** @param {Record<string, unknown>} settings */
+    const changedDuringCheck = async (settings) => {
+      files.set(SETTINGS, JSON.stringify({ version: 2, update_install: "start" }));
+      await readSettings();
+      sharedState.set(STATE, { ...sharedState.get(STATE), notified: 0 });
+      globalThis.fetch = /** @type {any} */ (async () => {
+        files.set(SETTINGS, JSON.stringify({ version: 2, ...settings }));
+        return answer("");
+      });
+      const toasts = notified.length;
+      await checkUpdate({ start: true });
+      globalThis.fetch = answer;
+      return notified.slice(toasts).map((/** @type {any} */ toast) => toast.title);
+    };
+    const clickToasts = await changedDuringCheck({ update_install: "click" });
+    expect("Update install turned to On a click while the check on load waits for GitHub installs nothing and toasts the release",
+      [installed, clickToasts], [[`${major}.98.0`, `${major}.97.0`], [`herdr-kai ${major}.96.0 is out`]]);
+    await changedDuringCheck({ update_install: "start", update_check: 0 });
+    expect("Update check turned off while the check on load waits for GitHub installs nothing", installed, [`${major}.98.0`, `${major}.97.0`]);
   },
 
   async "update-installing"() {
