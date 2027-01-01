@@ -2877,25 +2877,56 @@ const CASES = {
     expect("A start folder that could not be rewritten says so in a toast, and the settings file is left as it was",
       [json(FOLDERS_FILE).path_vars, files.get(SETTINGS), notified.slice(broken).map((toast) => toast.title)], [{ CODE: "~/Projects" }, "{ broken", ["Start folder not changed"]]);
 
-    const boxCode = { ...box, path_vars: { CODE: "/srv" } };
-    remoteFiles.set("box", JSON.stringify(boxCode));
-    sharedState.set("space-folders", { "": json(FOLDERS_FILE), box: boxCode });
-    files.set(SETTINGS, JSON.stringify({ version: 2, space_start: "{CODE}/web" }));
-    await readSettings();
+    /** @param {Record<string, string>} vars @param {string} start @param {string} [remove] */
+    const onBox = async (vars, start, remove = "ask") => {
+      const boxVars = { ...box, path_vars: vars };
+      remoteFiles.set("box", JSON.stringify(boxVars));
+      sharedState.set("space-folders", { "": json(FOLDERS_FILE), box: boxVars });
+      files.set(SETTINGS, JSON.stringify({ version: 2, space_start: start, folder_delete: remove }));
+      await readSettings();
+      return notified.length;
+    };
+    const toasts = (from) => notified.slice(from).map((toast) => toast.body);
+
+    await onBox({ CODE: "/srv" }, "{CODE}/web");
     dialog.editVariable("CODE", cx);
     click(dialog.view(t), "variable-delete", cx);
     const shared = gpui.text(dialog.view(t));
     click(dialog.view(t), "variable-delete-keep", cx);
-    expect("Deleting this computer's variable that New space start folder names says which connected machine has its own, and whose New space changes",
-      shared.includes("New space start folder is one setting for every machine: on box, which has its own {CODE}, New space will use this computer's folder instead."), true);
-    const warned = notified.length;
+    expect("Deleting this computer's variable that New space start folder names says, before it deletes, where New space will start on each connected machine it moves",
+      shared.includes("New space start folder is one setting for every machine, so on box New space will start in ~/Projects/web instead of /srv/web."), true);
+
+    let warned = await onBox({ CODE: "/srv" }, "{CODE}/web");
     dialog.editVariable("CODE", cx);
     dialog.variableName.set_value("APPS");
     click(dialog.view(t), "variable-save", cx);
     await settled();
-    expect("Renaming it says in a toast which connected machine lacks the new name, so New space there makes no space",
-      [json(SETTINGS).space_start, notified.slice(warned).map((toast) => toast.body)],
-      ["{APPS}/web", ["New space start folder is one setting for every machine and now names {APPS}. box has no {APPS}, so New space there makes no space until you add it there."]]);
+    expect("Renaming it to a name box lacks says in a toast that New space there makes no space",
+      [json(SETTINGS).space_start, toasts(warned)], ["{APPS}/web", ["New space start folder is one setting for every machine, so on box New space will make no space, since {APPS}/web has no folder there."]]);
+
+    warned = await onBox({ APPS: "/srv/apps", CODE: "/srv/code" }, "{APPS}/web");
+    dialog.editVariable("APPS", cx);
+    dialog.variableName.set_value("CODE");
+    click(dialog.view(t), "variable-save", cx);
+    await settled();
+    expect("Renaming it to a name box has with another folder says where New space there moves",
+      toasts(warned), ["New space start folder is one setting for every machine, so on box New space will start in /srv/code/web instead of /srv/apps/web."]);
+
+    warned = await onBox({ CODE: "/srv/code" }, "{CODE}/web", "now");
+    dialog.editVariable("CODE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    await settled();
+    expect("Deleting it with no question says the same in a toast",
+      [json(SETTINGS).space_start, toasts(warned)], ["~/Projects/web", ["New space start folder is one setting for every machine, so on box New space will start in ~/Projects/web instead of /srv/code/web."]]);
+
+    files.set(FOLDERS_FILE, JSON.stringify({ ...local, path_vars: { BASE: "~/b", CODE: "{BASE}/code" } }));
+    await onBox({ CODE: "/srv/code" }, "{CODE}/web");
+    dialog.editVariable("CODE", cx);
+    click(dialog.view(t), "variable-delete", cx);
+    const nested = gpui.text(dialog.view(t));
+    click(dialog.view(t), "variable-delete-keep", cx);
+    expect("A deleted variable built on another is written as it is, so the question says box, which lacks that other one, makes no space",
+      nested.includes("on box New space will make no space, since {BASE}/code/web has no folder there."), true);
   },
 
   async "path-variables-dialog"() {
