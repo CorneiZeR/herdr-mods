@@ -3076,10 +3076,13 @@ const CASES = {
     handEdit((data) => ({ ...data, list: [{ ...data.list[0], path: "{GHOST}/a" }], path_vars: { ...data.path_vars, GHOST: "/ghost" } }));
     const { GHOST: _, ...withoutGhost } = json(FOLDERS_FILE).path_vars;
     files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: withoutGhost }));
+    files.set(SETTINGS, JSON.stringify({ ...json(SETTINGS), space_start: "{GHOST}/s" }));
+    await readSettings();
     dialog.editVariable("GHOST", cx);
     click(dialog.view(t), "variable-delete", cx);
     click(dialog.view(t), "variable-delete-confirm", cx);
-    expect("Deleting a variable already removed from the file by hand leaves its uses as they are", (await written()).path, "{GHOST}/a");
+    expect("Deleting a variable already removed from the file by hand leaves its uses as they are, New space start folder included",
+      [(await written()).path, json(SETTINGS).space_start], ["{GHOST}/a", "{GHOST}/s"]);
 
     files.set(FOLDERS_FILE, JSON.stringify({ ...json(FOLDERS_FILE), path_vars: { ...json(FOLDERS_FILE).path_vars, HAND: "/hand" } }));
     dialog.editVariable(null, cx);

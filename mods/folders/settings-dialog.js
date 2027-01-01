@@ -1108,6 +1108,7 @@ export class SettingsDialog {
     let folder = null;
     saveFolders(machine, (data) => {
       kept = null;
+      folder = null;
       if (typeof data.path_vars?.[name] !== "string") return data;
 
       const value = pathVars(data)[name];
