@@ -326,7 +326,8 @@ export class Sidebar {
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
     this.closed(sp);
-    this.join(sp, now, adoptNew(sp, now));
+    adoptNew(sp, now);
+    this.join(sp, now);
     const due = this.repos.due(now, sp, panes(), this.folded);
     if (due.size) this.repos.refreshGit(due, cx);
     const fresh = sp.some((s) => !this.shown.has(s.id));
@@ -480,17 +481,16 @@ export class Sidebar {
   // A space made from the one in front (Herdr's new-space keys, the palette)
   // goes right under it (see settle): a new space that comes up in front
   // within a few seconds, on the same machine, the only one that appeared then.
-  // Not one a + made (`made`), nor the spaces of a machine coming in.
+  // Not one a + made (`space-folders.made`), nor the spaces of a machine coming in.
   /**
    * @param {Space[]} sp
    * @param {number} now
-   * @param {string | null} made
    */
-  join(sp, now, made) {
+  join(sp, now) {
     const fresh = sp.filter((s) => !this.known.has(s.id));
     for (const s of fresh) {
       this.known.add(s.id);
-      if (fresh.length === 1 && s.id !== made && s.id !== shared("space-folders.made") && this.front) this.coming[s.id] = { at: now, from: this.front };
+      if (fresh.length === 1 && s.id !== shared("space-folders.made") && this.front) this.coming[s.id] = { at: now, from: this.front };
     }
     for (const [id, c] of Object.entries(this.coming)) if (now - c.at > 3000) delete this.coming[id];
     const front = sp.find((s) => s.active), c = front && this.coming[front.id];

@@ -2729,7 +2729,7 @@ const CASES = {
     (await import(FOLDERS + "rules.js")).adoptNew(host.spaces, 0);
     actions.splice(0);
     // The list's next check, which finds the record already taken by the footer.
-    bar.join(host.spaces, 0, null);
+    bar.join(host.spaces, 0);
     expect("A space made outside folders that the footer filed before the list saw it stays outside folders", [await stored(), actions.filter((a) => a[0] === "space.move")], [{}, []]);
 
     const { agentSession } = await import(FOLDERS + "sessions.js");

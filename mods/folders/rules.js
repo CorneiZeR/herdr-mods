@@ -154,22 +154,20 @@ async function startFolder(machine, id) {
 }
 
 // Files the space `restore` in `restore.js` or `newSpaceIn` below made once Herdr shows it: the first new space on that
-//  machine goes in the folder it was made for. Returns that space's id, also for one made in no folder. The Spaces list
-//  runs it on its timer, and the footer before a New space while the inbox hides the list, so a second press finds the
-//  first space filed.
+//  machine goes in the folder it was made for. The Spaces list runs it on its timer, and the footer before a New space
+//  while the inbox hides the list, so a second press finds the first space filed.
 /**
  * @param {Space[]} sp
  * @param {number} now
- * @returns {string | null}
  */
 export function adoptNew(sp, now) {
   // What `restore` in `restore.js` and `newSpaceIn` in `rules.js` leave for the space they make.
   const want = /** @type {{ machine: string | null, id: string | null, before: string[], until: number, restored?: string,
     tabs?: Record<string, unknown>[], own?: Partial<Record<"restores" | "colors" | "pins", string | null>> } | null} */ (shared("space-folders.new"));
-  if (!want) return null;
+  if (!want) return;
   const before = new Set(want.before), fresh = sp.find((s) => !before.has(s.id) && (s.machine ?? null) === (want.machine ?? null));
   if (fresh || now > want.until) setShared("space-folders.new", null);
-  if (!fresh) return null;
+  if (!fresh) return;
   // The footer adopts too while the inbox shows, so the list learns that space was made by a press, not from the front one.
   setShared("space-folders.made", fresh.id);
 
@@ -178,14 +176,13 @@ export function adoptNew(sp, now) {
 
   const spaceId = localId(fresh), inFolder = folders(want.machine).list.some((x) => x.id === want.id);
   const own = /** @type {["restores" | "colors" | "pins", string][]} */ (Object.entries(want.own ?? {}).filter(([, value]) => value));
-  if (!inFolder && own.length === 0) return fresh.id;
+  if (!inFolder && own.length === 0) return;
 
   saveFolders(want.machine, (data) => ({
     ...data,
     ...(inFolder && want.id ? { folder_by_space: { ...data.folder_by_space, [spaceId]: want.id } } : {}),
     ...Object.fromEntries(own.map(([map, value]) => [map, { ...data[map], [spaceId]: value }])),
   }));
-  return fresh.id;
 }
 
 // Herdr names no id back, so the sidebar gives the first space that appears on that machine its place (see `adoptNew` above).
