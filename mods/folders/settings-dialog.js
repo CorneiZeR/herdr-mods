@@ -171,6 +171,10 @@ const usersIn = (data, name, machine) => {
     ...!machine && String(setting("space_start")).includes(named) ? ["New space start folder"] : [],
   ];
 };
+// The connected machines whose own folders file has `{name}`: New space start folder is one setting for all of them,
+//  so a rename or delete of this computer's variable changes New space there too.
+/** @param {string} name */
+const definedElsewhere = (name) => machines().flatMap((each) => (each.name && each.layout === "ready" && typeof folders(each.name).path_vars?.[name] === "string" ? [each.name] : []));
 // This computer, or a machine that is connected now.
 /** @param {string | null} machine */
 const connected = (machine) => !machine || machines().some((each) => each.name === machine && each.layout === "ready");
@@ -1075,7 +1079,10 @@ export class SettingsDialog {
 
     saveFolders(machine, change).then((stored) => {
       if (kept) notify({ title: "Variable not saved", body: kept, level: "error" });
-      else if (stored && old && old !== name && !machine) this.swapStart(old, `{${name}}`);
+      else if (stored && old && old !== name && !machine) {
+        const stranded = definedElsewhere(old).filter((other) => !definedElsewhere(name).includes(other));
+        this.swapStart(old, `{${name}}`, stranded.length ? `New space start folder is one setting for every machine and now names {${name}}. ${stranded.join(", ")} ${stranded.length > 1 ? "have" : "has"} no {${name}}, so New space there makes no space until you add it there.` : "");
+      }
     });
     this.closeVariable();
     cx.notify();
@@ -1117,8 +1124,8 @@ export class SettingsDialog {
 
   // New space start folder names this computer's variables as a folder does, so a renamed or deleted one is written
   //  there too, as `replaceVar` writes the folders file.
-  /** @param {string} name @param {string} by */
-  swapStart(name, by) {
+  /** @param {string} name @param {string} by @param {string} [changed] what the rewrite means for the other machines */
+  swapStart(name, by, changed = "") {
     /** @param {unknown} start */
     const swap = (start) => (typeof start === "string" ? start.split(`{${name}}`).join(by) : start);
     // Asked of the file inside the queue, not of the settings read before it: a rename queued right after another
@@ -1126,12 +1133,13 @@ export class SettingsDialog {
     const write = this.saving.then(async () => {
       const before = await readTextFile(SETTINGS_FILE).catch(() => null);
       // A file that does not parse goes on to `writeJson`, which refuses it and says so.
-      if (unusable(before) === null && !String(parsed(before).space_start ?? "").includes(`{${name}}`)) return null;
+      if (unusable(before) === null && !String(parsed(before).space_start ?? "").includes(`{${name}}`)) return undefined;
       return writeJson("settings", before, (values) => ({ ...values, ...Object.hasOwn(values, "space_start") ? { space_start: swap(values.space_start) } : {} }));
     });
     this.saving = write.catch(() => null);
     write.then(async (failure) => {
-      if (failure !== null) notify({ title: "Start folder not changed", body: `New space start folder still names {${name}}: ${notWritten(SETTINGS_FILE, failure)}`, level: "error" });
+      if (failure === null && changed) notify({ title: "Start folder changed on other machines", body: changed, level: "warning" });
+      if (typeof failure === "string") notify({ title: "Start folder not changed", body: `New space start folder still names {${name}}: ${notWritten(SETTINGS_FILE, failure)}`, level: "error" });
       await readSettings();
     });
   }
@@ -1224,7 +1232,9 @@ export class SettingsDialog {
    */
   variableDeleteView(t, deleting) {
     const { name, machine, value, users } = deleting;
-    const body = users.length ? `Its folder, ${value ?? ""}, is written in its place in ${users.join(", ")}.` : "No folder or variable uses it.";
+    const others = !machine && users.includes("New space start folder") ? definedElsewhere(name) : [];
+    const shared = others.length ? ` New space start folder is one setting for every machine: on ${others.join(", ")}, which ${others.length > 1 ? "have" : "has"} its own {${name}}, New space will use this computer's folder instead.` : "";
+    const body = (users.length ? `Its folder, ${value ?? ""}, is written in its place in ${users.join(", ")}.` : "No folder or variable uses it.") + shared;
     return dialogParts(t).question("variable-delete-ask", "variable-delete", {
       title: `Delete the variable {${name}}${machine ? ` on ${machine}` : ""}?`, body, keep: "Keep the variable", confirm: "Delete variable",
     }, (cx) => { this.variableDeleting = null; cx.notify(); }, (cx) => { this.variableDeleting = null; this.dropVariable(name, machine, deleting); cx.notify(); });
